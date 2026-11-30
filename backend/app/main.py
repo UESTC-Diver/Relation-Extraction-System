@@ -36,11 +36,10 @@ from .routers import (
     quality,
     review,
     rules,
-    verify as verify_router,
 )
 
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
-VERSION = "2.8.0"
+VERSION = "2.9.0"
 
 
 @asynccontextmanager
@@ -52,7 +51,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="文本关系抽取与信息甄别系统 API",
+    title="文本关系抽取系统 API",
     description=(
         "基于词典与词法规则的中文实体识别 + 关系抽取服务。\n\n"
         "识别实体：人物 / 组织机构 / 地理位置 / 时间 / 金额 / 产品技术\n"
@@ -155,7 +154,6 @@ app.include_router(review.router)
 app.include_router(annotation.router)
 app.include_router(dossier_router.router)
 app.include_router(mining.router)
-app.include_router(verify_router.router)
 # delivery 里含 /report/{id} 独立只读页，必须注册在 SPA catch-all 之前
 app.include_router(delivery.router)
 
@@ -167,7 +165,7 @@ def root():
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
     return JSONResponse(
         {
-            "service": "文本关系抽取与信息甄别系统",
+            "service": "文本关系抽取系统",
             "docs": "/docs",
             "hint": "前端未构建：在 frontend 目录执行 npm install && npm run build，或 npm run dev",
         }

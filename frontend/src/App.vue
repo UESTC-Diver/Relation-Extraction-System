@@ -9,8 +9,6 @@
 
       <DossierPage v-else-if="page === 'cases'" />
 
-      <VerifyPage v-else-if="page === 'verify'" />
-
       <div v-else-if="page === 'missing'" class="missing" role="main">
     <p class="missing-code">404</p>
     <h1 class="missing-title">这一页不存在</h1>
@@ -26,7 +24,7 @@
     <a class="skip-link" href="#result-panel">跳到抽取结果</a>
 
     <header class="appbar">
-      <a class="appbar-brand" href="/" title="返回首页" aria-label="文本关系抽取与信息甄别系统，返回首页">
+      <a class="appbar-brand" href="/" title="返回首页" aria-label="文本关系抽取系统，返回首页">
         <svg class="appbar-logo" viewBox="0 0 26 26" fill="none" aria-hidden="true">
           <path
             d="M8.1 8.4 L18.1 11 M8.5 10 L11.2 17.2 M18.4 12.6 L14.6 18.2"
@@ -38,7 +36,7 @@
           <circle cx="20.2" cy="10.6" r="3.1" fill="#201e19" />
           <circle cx="13" cy="20" r="3.1" fill="#a8322a" />
         </svg>
-        <h1 class="appbar-name">文本关系抽取与信息甄别系统</h1>
+        <h1 class="appbar-name">文本关系抽取系统</h1>
       </a>
 
       <div class="appbar-right">
@@ -92,10 +90,6 @@
                 <span class="exp-label">尽调案卷</span>
                 <span class="exp-hint">多份材料归档成一个标的的关联方核查档案</span>
               </el-dropdown-item>
-              <el-dropdown-item command="verify">
-                <span class="exp-label">信息甄别</span>
-                <span class="exp-hint">网传消息分层核查，标出可疑措辞与证据线索</span>
-              </el-dropdown-item>
               <el-dropdown-item command="annotate">
                 <span class="exp-label">金标准标注</span>
                 <span class="exp-hint">判该抽 / 不该抽、补漏抽，算出自己材料上的 F1</span>
@@ -143,17 +137,7 @@
           <div><dt>字数</dt><dd>{{ result.stats.char_count }}</dd></div>
           <div><dt>句子</dt><dd>{{ result.stats.sentence_count }}</dd></div>
           <div><dt>实体</dt><dd>{{ result.stats.entity_count }}</dd></div>
-          <div>
-            <dt>关系</dt>
-            <dd>
-              {{ result.stats.relation_count }}
-              <span
-                v-if="result.stats.non_fact_relation_count"
-                class="cp-nonfact"
-                :title="`其中 ${result.stats.non_fact_relation_count} 条来自否认 / 传闻 / 条件句，不是事实陈述`"
-              >含 {{ result.stats.non_fact_relation_count }} 非事实</span>
-            </dd>
-          </div>
+          <div><dt>关系</dt><dd>{{ result.stats.relation_count }}</dd></div>
         </dl>
         <button class="btn-quiet cp-edit" type="button" @click="toggleCompact(false)">
           <el-icon :size="13"><EditPen /></el-icon>
@@ -505,8 +489,6 @@ const ReviewDialog = defineAsyncComponent(() => import('./components/ReviewDialo
 const DemoSandbox = defineAsyncComponent(() => import('./components/DemoSandbox.vue'))
 // 案卷页同样是独立整页：材料多、推断链长，塞进工作台的弹窗会把两者都挤变形。
 const DossierPage = defineAsyncComponent(() => import('./components/DossierPage.vue'))
-// 信息甄别是面向日常场景的独立整页，只在访问 /verify 时才下载。
-const VerifyPage = defineAsyncComponent(() => import('./components/VerifyPage.vue'))
 
 /**
  * 站点有五个入口：/ 落地页、/demo 静态试用、/app 工作台、/cases 尽调案卷，其余是品牌 404。
@@ -520,7 +502,6 @@ function resolvePage() {
   }
   if (p === '/demo' || p.startsWith('/demo/')) return 'demo'
   if (p === '/cases' || p.startsWith('/cases/')) return 'cases'
-  if (p === '/verify' || p.startsWith('/verify/')) return 'verify'
   if (p === '/app' || p.startsWith('/app/')) return 'app'
   return 'missing'
 }
@@ -530,32 +511,27 @@ const page = ref(resolvePage())
    不该被搜索引擎当内容页收录，静态试用页则应当可以索引。 */
 const PAGE_META = {
   landing: {
-    title: '文本关系抽取与信息甄别系统 · 把每一条关系追溯到原文',
-    description: '中英双引擎的文本关系抽取与信息甄别系统。中文用词典与规则模板，英文用 spaCy 依存句法；6 类实体、19 类关系，每条三元组都附带证据句、触发词与置信度。本机处理，效果可用金标准集复现。',
+    title: '文本关系抽取系统 · 把每一条关系追溯到原文',
+    description: '中英双引擎的文本关系抽取系统。中文用词典与规则模板，英文用 spaCy 依存句法；6 类实体、19 类关系，每条三元组都附带证据句、触发词与置信度。全程本机处理，效果可用金标准集复现。',
     robots: 'index, follow',
   },
   demo: {
-    title: '静态试用 · 文本关系抽取与信息甄别系统',
+    title: '静态试用 · 文本关系抽取系统',
     description: '不联网、不连后端，用四篇由本机抽取引擎真实运行导出的样例，预演实体、三元组、命中路径与导出结果。',
     robots: 'index, follow',
   },
   cases: {
-    title: '尽调案卷 · 文本关系抽取与信息甄别系统',
+    title: '尽调案卷 · 文本关系抽取系统',
     description: '把一个标的的多份材料收进一个案卷，按直接结论、推断关联与待补强疑点三层摆开，每条都能回到原句。',
     robots: 'noindex, nofollow',
   },
-  verify: {
-    title: '信息甄别 · 文本关系抽取与信息甄别系统',
-    description: '把一段网传消息拆成可核查的断言，按有据可查、存疑待核、无从核实分层，标出可疑措辞并给出证据线索。',
-    robots: 'index, follow',
-  },
   app: {
-    title: '工作台 · 文本关系抽取与信息甄别系统',
+    title: '工作台 · 文本关系抽取系统',
     description: '输入中文或英文文本，自动识别语言，抽取带出处的实体与关系三元组，逐条查看证据句与命中路径。',
     robots: 'noindex, nofollow',
   },
   missing: {
-    title: '页面不存在 · 文本关系抽取与信息甄别系统',
+    title: '页面不存在 · 文本关系抽取系统',
     description: '该地址没有对应的页面。',
     robots: 'noindex, nofollow',
   },
@@ -961,12 +937,6 @@ function applyResult(payload, recordId = null) {
  * 执行抽取。save=false 时只在内存中预览，不写历史记录 —— 页面初始化
  * 自动加载示例走的就是这条路，避免每次刷新都往库里塞一条重复数据。
  */
-/** 完成提示里补一句「有几条不是事实」，否则关系数会虚高。 */
-function nonFactHint(payload) {
-  const n = payload?.stats?.non_fact_relation_count || 0
-  return n ? `（其中 ${n} 条为否定 / 传闻 / 条件句，非事实）` : ''
-}
-
 async function runExtract({ save = true } = {}) {
   if (!text.value.trim()) {
     ElMessage.warning('请先输入或上传一段文本')
@@ -990,12 +960,10 @@ async function runExtract({ save = true } = {}) {
     const usedLang = res.result.language === 'en' ? 'English' : '中文'
     const langHint = language.value === 'auto' ? `（自动识别：${usedLang}）` : ''
     liveMessage.value =
-      `抽取完成：${res.result.stats.entity_count} 个实体，${res.result.stats.relation_count} 条关系` +
-      nonFactHint(res.result) + langHint
+      `抽取完成：${res.result.stats.entity_count} 个实体，${res.result.stats.relation_count} 条关系` + langHint
     if (save) {
       ElMessage.success(
-        `已存入历史 #${res.record_id}：${res.result.stats.entity_count} 个实体，${res.result.stats.relation_count} 条关系` +
-          nonFactHint(res.result) + langHint,
+        `已存入历史 #${res.record_id}：${res.result.stats.entity_count} 个实体，${res.result.stats.relation_count} 条关系` + langHint,
       )
     }
   } catch (err) {
@@ -1113,10 +1081,6 @@ async function onMoreCommand(command) {
     // 案卷是独立整页：整页跳转让它的路由、样式与返回路径都自洽，
     // 也避免把只读报告链接与案卷状态混在同一个弹窗里。
     location.href = '/cases'
-    return
-  }
-  if (command === 'verify') {
-    location.href = '/verify'
     return
   }
   if (command === 'annotate') annotationOpen.value = true
@@ -1609,14 +1573,6 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
-.cp-nonfact {
-  display: block;
-  margin-top: 1px;
-  font-size: 10.5px;
-  font-weight: 500;
-  color: var(--warn);
-  cursor: help;
-}
 
 .cp-edit {
   width: 100%;

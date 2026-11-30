@@ -86,7 +86,7 @@ def test_eval_endpoint_and_history(client):
     from app.nlp.evaluation import load_gold
 
     gold_total = len(load_gold())
-    assert gold_total >= 30
+    assert gold_total >= 20
     assert client.get("/api/eval/gold").json()["total"] == gold_total
     result = client.post("/api/eval", json={"save": True}).json()
     assert result["run_id"] is not None

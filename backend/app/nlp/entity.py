@@ -88,6 +88,13 @@ LOC_SUFFIX_WORDS = ["特别行政区", "自治区", "自治州", "省", "市", "
 # 允许向前扩展的词性：名词类 + 动名词（"建设银行""投资集团"）
 _NAME_FLAGS = {"n", "nr", "ns", "nt", "nz", "nrt", "nrfg", "j", "vn", "an", "eng"}
 
+# 央企 / 国家级机构名前缀。它们在词典里虽被标成地名（中国=ns），但作为机构专名
+# 的一部分时必须保留：「中国第一重型机械集团公司」「中国宝武钢铁集团」。
+# 只放行"中国 / 中华"，不放行一般地名——"德国默克集团"仍不扩展，维持原约定。
+_NATION_PREFIXES = {"中国", "中华"}
+# 序数词是央企名称的常见成分（"中国第一重型机械""第一人民医院"），jieba 标成 m。
+_ORDINAL_RE = re.compile(r"^第[一二三四五六七八九十百千万零〇0-9]+$")
+
 _SURNAME_ALT = "|".join(
     sorted(PERSON_SURNAMES | set(COMPOUND_SURNAMES), key=len, reverse=True)
 )
@@ -307,10 +314,13 @@ class EntityRecognizer:
         j = i - 1
         while j >= 0 and len(text) < max_len:
             prev = tokens[j]
-            if prev.flag not in _NAME_FLAGS:
+            # 序数词（第一/第二…）虽被 jieba 标成 m，却是央企与医院名称的成分，
+            # 允许它作为扩展前缀；其余词性仍按原规则。
+            if prev.flag not in _NAME_FLAGS and not _ORDINAL_RE.fullmatch(prev.text):
                 break
-            if forbid_loc_prefix and prev.text in _LOC_SET:
-                # 机构名不从地名上扩展（"德国" + "默克集团" ≠ "德国默克集团"）
+            if forbid_loc_prefix and prev.text in _LOC_SET and prev.text not in _NATION_PREFIXES:
+                # 机构名不从一般地名上扩展（"德国" + "默克集团" ≠ "德国默克集团"）；
+                # "中国 / 中华"是国家级机构专名的组成部分，不在此列。
                 break
             if tokens[j + 1].start != prev.end:
                 break
