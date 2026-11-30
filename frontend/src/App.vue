@@ -51,6 +51,10 @@
           <b>{{ stats.relations ?? 0 }}</b>
           <span>条三元组</span>
         </div>
+        <button class="btn-quiet" type="button" @click="startNewInput" title="清空当前结果，展开输入框">
+          <el-icon :size="13"><EditPen /></el-icon>
+          新建输入
+        </button>
         <button class="btn-quiet" type="button" @click="batchOpen = true">
           <el-icon :size="13"><Files /></el-icon>
           批量抽取
@@ -103,10 +107,6 @@
               <el-dropdown-item command="rules">
                 <span class="exp-label">规则实验室</span>
                 <span class="exp-hint">候选触发词 A/B 试跑与配置回滚</span>
-              </el-dropdown-item>
-              <el-dropdown-item command="engines">
-                <span class="exp-label">双引擎对比</span>
-                <span class="exp-hint">同一件事的中英说法，看两套引擎如何落到同一套 schema</span>
               </el-dropdown-item>
               <el-dropdown-item command="import" divided>
                 <span class="exp-label">导入项目包</span>
@@ -311,8 +311,6 @@
           </button>
         </div>
 
-        <ExtractionReplay v-if="result && !loading" :result="result" :schema="schema" />
-
         <div v-if="loading && !result" class="result-skeleton" role="status" aria-label="正在抽取">
           <div class="sk-line sk-title"></div>
           <div class="sk-line"></div>
@@ -442,7 +440,6 @@
       @saved="refreshStats"
     />
     <RulesLabDialog v-model="rulesOpen" :schema="schema" @changed="refreshStats" />
-    <EngineCompareDialog v-model="enginesOpen" />
     <EntityFixDialog
       v-model="entityFixOpen"
       :entities="result?.entities || []"
@@ -501,10 +498,8 @@ const KnowledgeDialog = defineAsyncComponent(() => import('./components/Knowledg
 const AnnotationDialog = defineAsyncComponent(() => import('./components/AnnotationDialog.vue'))
 const EvalDialog = defineAsyncComponent(() => import('./components/EvalDialog.vue'))
 const RulesLabDialog = defineAsyncComponent(() => import('./components/RulesLabDialog.vue'))
-const EngineCompareDialog = defineAsyncComponent(() => import('./components/EngineCompareDialog.vue'))
 const EntityFixDialog = defineAsyncComponent(() => import('./components/EntityFixDialog.vue'))
 const ReviewDialog = defineAsyncComponent(() => import('./components/ReviewDialog.vue'))
-const ExtractionReplay = defineAsyncComponent(() => import('./components/ExtractionReplay.vue'))
 // /demo 是零后端静态沙箱：只在访问该路由时才下载组件与 4 篇真实样例数据，
 // 首页与工作台都不为它付体积成本。
 const DemoSandbox = defineAsyncComponent(() => import('./components/DemoSandbox.vue'))
@@ -622,7 +617,6 @@ const knowledgeOpen = ref(false)
 const evalOpen = ref(false)
 const annotationOpen = ref(false)
 const rulesOpen = ref(false)
-const enginesOpen = ref(false)
 const entityFixOpen = ref(false)
 const reviewOpen = ref(false)
 const reviewState = ref(null)
@@ -833,9 +827,11 @@ function updateIndicator() {
   indicatorReady.value = true
 }
 
-/* 【创新点 2】结果就绪后左栏收窄，把宽度让给正文 */
+/* 左栏收窄只由用户主动触发（Ctrl/⌘ + E 或摘要卡的展开/收起按钮）。
+   2.8.0 起不再在结果出现时自动收起——那会把「文本输入」框藏起来，
+   新用户进来只会看到结果，找不到该在哪里输入。 */
 const compact = ref(false)
-const splitPref = ref(localStorage.getItem(SPLIT_KEY) || '')
+const splitPref = ref(localStorage.getItem(SPLIT_KEY) || 'full')
 
 /* 窄屏（≤1120px）走单列，收窄没有意义且会留下空白行，直接禁用 */
 const isNarrow = ref(false)
@@ -1126,7 +1122,6 @@ async function onMoreCommand(command) {
   if (command === 'annotate') annotationOpen.value = true
   if (command === 'eval') evalOpen.value = true
   if (command === 'rules') rulesOpen.value = true
-  if (command === 'engines') enginesOpen.value = true
   if (command === 'import') projectInput.value?.click()
   if (command === 'share') await copyReadonlyLink()
 }
@@ -1225,6 +1220,23 @@ function onClear() {
   syncShareUrl()
 }
 
+/** 顶栏「新建输入」：无论当前处于收窄态还是已有结果，都回到干净的输入框。
+ *  这里必须自己清 text / title——onClear() 原本是给 TextWorkbench.clear() 兜尾的，
+ *  它假定子组件已经 emit 过 update:modelValue，直接调用不会清掉文本。 */
+function startNewInput() {
+  text.value = ''
+  title.value = ''
+  onClear()
+  compact.value = false
+  splitPref.value = 'full'
+  try {
+    localStorage.setItem(SPLIT_KEY, 'full')
+  } catch {
+    /* 隐私模式写入失败不影响主流程 */
+  }
+  nextTick(() => document.querySelector('.wb-textarea textarea')?.focus())
+}
+
 async function onBatchLoad(recordId) {
   if (!recordId) return
   try {
@@ -1278,15 +1290,6 @@ function onLoadRecord(record) {
     record.id,
   )
 }
-
-/* 结果出现 → 若用户未明确要求「始终展开」，收窄左栏 */
-watch(result, (value) => {
-  if (!value) {
-    compact.value = false
-    return
-  }
-  if (splitPref.value !== 'full') compact.value = true
-})
 
 /* 页签切换、结果刷新、数量角标变化后，指示条按真实 DOM 位置对齐 */
 watch([tab, result], () => nextTick(updateIndicator))
@@ -1398,7 +1401,7 @@ onBeforeUnmount(() => {
    SPA 转场后这些占位符的懒渲染 slot 会被提前填充，作为 flex 子项把 .layout 挤成 0。
    真正浮层 teleport 到 body，不受这里影响：让占位符脱离 flex 流即可。 */
 .app > :is(el-dialog, el-drawer),
-.app > :is(.history-drawer, .batch-dialog, .ev-dialog, .an-dialog, .rl-dialog, .ec-dialog, .ef-dialog, .review-dialog) {
+.app > :is(.history-drawer, .batch-dialog, .ev-dialog, .an-dialog, .rl-dialog, .ef-dialog, .review-dialog) {
   position: absolute;
   width: 0;
   height: 0;

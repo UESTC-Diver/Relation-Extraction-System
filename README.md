@@ -33,10 +33,11 @@
 | **文本输入** | 支持粘贴长文本（≤ 20000 字），或上传 `.txt / .md / .text / .pdf / .docx` 文件（≤ 2MB，64KB 分块读取）；纯文本自动识别 UTF-8 / GB18030（含 GBK）/ UTF-16 / BIG5，按 CJK 占比与乱码特征给候选解码打分取最优；PDF 与 DOCX 用本地解析库取文字层，全程离线不联网 |
 | **中英双引擎**（2.4.0） | 工作台顶部切「中文 / English」：**中文**走自研规则引擎（无模型依赖、确定性、可解释）；**英文**走 spaCy 的 `en_core_web_sm`（NER 识别实体 + 依存句法以动词为锚点找主谓宾，再映射到同一套 19 类关系）。适配英文词形变化（acquired / founded / became）与 `X is the CEO of Y` 等句式，纠正小模型把 Alibaba / Epic Games 误判为地名的偏差。**两边输出完全相同的 schema**（实体、三元组、explanation 逐字段对齐），前端、报告、评测层零改动；英文只多 `language` / `engine` 两个元信息字段。模型缺失时接口返回 503 提示、中文链路完全不受影响（`english` 模块懒加载）。`POST /api/extract` 传 `language: "zh"|"en"` |
 | **语言自动识别**（2.5.0） | 工作台「语言」默认「自动识别」：按正文 **CJK 字符占比**（阈值 0.15）确定性判别该走中文规则引擎还是英文 spaCy 引擎，不调概率模型、同文本结果逐字一致；中文新闻里夹 CEO / Inc. 等拉丁缩写不会误判。判别细节（CJK 数、拉丁字母数、占比、阈值、判别方式）随结果写进 `language_detection` 字段，抽取完成提示里也标出「自动识别：中文 / English」；仍可手动切到 `zh` / `en` 覆盖，手动指定时 `language_detection=null`。内部链路（信息甄别、评测、规则实验室）默认仍走中文，零回归。接口 `language` 支持 `auto`（默认）/ `zh` / `en` |
-| **双引擎对比**（2.5.0） | 工作台「更多 → 双引擎对比」对话框：内置三组**中英对照样例**（同一件事的两种说法），分别调用两套引擎并排展示实体数、关系数与实际抽出的三元组，底部说明「同一套 schema」与「为什么中文自研、英文用现成工具」的取舍。英文模型未装时中文侧照常出结果、英文侧给可操作提示；窄屏自动改单列堆叠、无横向溢出 |
-| **抽取过程演绎**（2.6.0） | 工作台结果区上方「播放过程」：把一次已完成的抽取拆成 **原文 → 实体 → 关系 → 回到原文** 四阶段逐步演绎，每步 220ms、错开 60ms，展示的是当次结果的真实字段（实体类型用 `type_label`、三元组用 `head/relation/tail`、证据句按 `sentence_index` 回原文），不是编造的示例动画。四阶段也可点选单看，`aria-live` 播报当前步骤，`prefers-reduced-motion` 下直接跳到末步且去掉位移动画 |
 | **断言极性**（2.7.0） | 区分「事实陈述 / 否认 / 传闻 / 假设条件」四种断言性质：按**小句**而非整句判定（「双方签署合作协议。有媒体报道称将收购对方」前半是事实、后半是传闻，不能一起压掉），命中词与所在小句随结果返回（`assertion` / `assertion_label` / `assertion_cue` / `assertion_clause`），置信度按档位下调（否定 ×0.40、条件 ×0.58、传闻 ×0.62）；三元组表可按「仅事实 / 仅非事实」筛选，导出 CSV/Markdown/GraphML/Cypher 均带该字段。词表与信息甄别模块同源，同一个「网传」不会在甄别页是可疑、在抽取页却成了事实 |
 | **金标准扩充**（2.7.0） | 从 10 篇扩到 **32 篇 / 84 条三元组**：补齐此前从未被评测覆盖的 5 类关系（任命、位于、出生于、控股、隶属于），并加入 6 条**负例**（否认 / 传闻 / 条件 / 对比各若干）与 2 条「真事+传闻同句」的混合例。负例的正确行为是一条关系都不抽，抽出即计误抽；评测只把 `assertion=fact` 的预测计入分子，避免「抽对了个假命题」被算成正确答案。同一批里原 10 篇单独跑仍是 F1 0.99，扩集后为 **0.893**——这个落差本身就是过拟合的量度 |
+| **输入入口修复**（2.8.0） | 取消「结果出现即自动收窄左栏」的逻辑——那会把输入框藏起来，新用户进工作台找不到该在哪里打字。输入框默认常驻；顶栏新增「新建输入」按钮，一键清空结果并回到可编辑状态。收窄改由用户主动触发（`Ctrl/⌘ + E`），不再抢占默认路径 |
+| **消融实验**（2.8.0） | `python eval/ablation.py` 用进程内 patch 逐个关掉四项手写机制重跑 32 篇金标准，**不改生产代码**：指代消解 −0.039 F1、断言极性 −0.032（FP 4→10）、主语链 −0.012、触发词容错 −0.012，四项全关 −0.095（F1 0.893→0.798）。证明每项机制都有可测贡献，工作量和思考是数字而非描述；4 条 pytest 守住「关掉机制必须变差」与「patch 不泄漏」 |
+| **技术决策记录**（2.8.0） | [`docs/decisions/`](docs/decisions/) 七篇 ADR：中文自研规则不用 LTP/BERT、英文用 spaCy、信息甄别不接大模型、联网零 key opt-in、断言极性按小句、推断关系强隔离、下线演示层功能。每篇按「背景 / 考虑过的方案 / 决策 / 取舍理由 / 事后证据」写，回答"为什么这么做而不是更省事的做法"——这是答辩时可复述、可追问的思考证据 |
 | **页面转场**（2.6.0） | 五个入口（`/`、`/demo`、`/app`、`/cases`、`/verify`）之间改走 SPA 导航：站内链接由 document 事件委托接管，只在同源、普通左键、无修饰键时 `pushState`，锚点与新窗口仍走浏览器原生行为；页面容器按路由 key 变化，用 `out-in` 做 200ms 位移 + 淡入，浏览器前进后退同样有转场。工作台初始化抽成可重入的 `ensureAppReady()`，转场落定后才拉示例与 schema，从首页点进工作台不会空面板 |
 | **文案口径**（2.6.0） | 首页首屏、meta description、`og:description` 与工作台输入提示统一为「中英双引擎 + 信息甄别」口径；删掉已经不实的「不用模型，不用联网」（英文引擎依赖 spaCy 模型），改为「默认本机处理，联网核验为可选增强」 |
 | **实体识别** | 识别人物、组织机构、地理位置、时间、金额、产品技术共 **6 类实体**，正文中彩色高亮 + hover 显示类型与置信度 + 侧栏实体清单，可按类型显隐 |
@@ -336,9 +337,7 @@
 │  │     ├─ BatchDialog.vue     # 批量抽取：文件/文本队列、后台任务进度、跨文档聚合
 │  │     ├─ KnowledgeDialog.vue # 知识库：全局实体 / 跨文档图谱 / 标签与复核
 │  │     ├─ EvalDialog.vue      # 评测台：指标卡、F1 回归曲线、漏抽误抽明细
-│  │     ├─ RulesLabDialog.vue  # 规则实验室：领域包、A/B diff、规则体检、学规则、版本回滚
-│  │     ├─ EngineCompareDialog.vue # 双引擎对比（2.5.0）：中英对照样例、并排结果与技术取舍
-│  │     └─ ExtractionReplay.vue    # 抽取过程演绎（2.6.0）：原文→实体→关系→回到原文四阶段播放
+│  │     └─ RulesLabDialog.vue  # 规则实验室：领域包、A/B diff、规则体检、学规则、版本回滚
 │  │     ├─ AnnotationDialog.vue # 金标准标注：逐条三态、补录、覆盖度、复核预填
 │  │     ├─ EntityFixDialog.vue # 实体级校正：边界 / 类型 / 归一写法与增删
 │  │     └─ ReviewDialog.vue    # 复核台：逐条结论、批注、状态流转、定稿与分享
@@ -382,7 +381,7 @@ python -m spacy download en_core_web_sm
 国内网络下载模型卡住时，可改用镜像直装 wheel（命令见 `requirements-en.txt` 注释）。未装模型时 `health` 报 `engines.en.available=false`，英文抽取返回 503 提示，**中文与其它功能完全不受影响**——两个引擎按语言分流，互不拖累。
 
 - 接口文档：<http://127.0.0.1:8000/docs>
-- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `2.7.0`）
+- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `2.8.0`）
 - 只读报告示例：<http://127.0.0.1:8000/report/12>（记录存在时返回完整离线报告页）
 
 ### 3A. 前端开发模式（热更新）
@@ -575,7 +574,7 @@ npm run build
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/health` | 健康检查：版本（2.7.0）、19 类关系数、领域包列表、自定义词典/触发词规模、记录数、库大小、FTS5 是否启用、并发上限、联网甄别是否可用（`verify_external`，默认零 key 免费通道为 true，不泄露 key）、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
+| `GET` | `/api/health` | 健康检查：版本（2.8.0）、19 类关系数、领域包列表、自定义词典/触发词规模、记录数、库大小、FTS5 是否启用、并发上限、联网甄别是否可用（`verify_external`，默认零 key 免费通道为 true，不泄露 key）、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
 | `POST` | `/api/extract` | 请求体 `{text, title, save, profile, language}`，返回 `{record_id, result}`；`profile` 取 `general / finance / legal`，`language` 取 `auto`（默认）/ `zh`（自研规则引擎）/ `en`（spaCy 引擎），结果里回显 `profile` / `profile_label` / `language` / `language_detection`，每条关系带 `explanation` 与断言极性四件套 `assertion`（fact/negated/rumored/conditional）/ `assertion_label` / `assertion_cue` / `assertion_clause`，`stats` 里另有 `fact_relation_count` / `non_fact_relation_count` / `assertion_counts`；英文模型缺失返回 503、并发超额返回 429 |
 | `POST` | `/api/extract/file` | `multipart/form-data` 上传 `.txt/.md/.text/.pdf/.docx`（≤2MB），可选 `profile` / `language` 字段（query 参数）；纯文本自动识别编码，PDF / DOCX 走本地解析库 |
 | `POST` | `/api/extract/batch` | 请求体 `{items: [{text, title}], save, profile}`，最多 20 篇；返回逐篇摘要 + 跨文档聚合，单篇失败不打断 |
@@ -876,22 +875,24 @@ F1 从 0.769 提升到 0.980 来自 `relation.py` 的四类机制：跨句轻量
 - 视觉改动可用 `design-taste-frontend` 的 `lint.mjs`（源码静态检查）与 `inspect.mjs`（生产构建 1440 / 768 / 390 渲染检查）复核，当前结论见「首页：可交互的产品入口」。
 - `npm run build` 会清空 `frontend/dist/`，截图辅助文件之类的临时内容不要留在 `dist/` 里。
 
-### 交付基线（2026-11-27 实测，2.7.0）
+### 交付基线（2026-11-30 实测，2.8.0）
 
 | 项目 | 结论 |
 | --- | --- |
-| 接口回归 | `python -m pytest -q` → **223 passed**（16 接口 + 12 第二批 + 18 条 1.3.0 + 9 条 P1 校正 + 12 条 1.4.0 + 19 条 1.5.0 + 18 条 1.6.0 + 21 条 2.1.0 + 13 条 2.2.0 + 31 条 2.3.0 + 3 条 NLP 点状回归 + 15 条 2.4.0 + 17 条 2.5.0 + 3 条 2.6.0 + 16 条 2.7.0），每个用例把 `db.DB_PATH` 指向 `tmp_path` 并放宽限流额度，不碰真实库 |
+| 接口回归 | `python -m pytest -q` → **227 passed**（前 223 条 + 4 条 2.8.0 消融实验回归），每个用例把 `db.DB_PATH` 指向 `tmp_path` 并放宽限流额度，不碰真实库 |
 | 静态检查 | `python -m ruff check app tests` → **All checks passed**；前端 `npm run lint` → **clean** |
 | CI 门禁 | `.github/workflows/ci.yml`：backend 跑依赖锁校验 + ruff + pytest + `eval/run_eval.py --json`（断言 `F1 ≥ 0.85`；2.7.0 起金标准含负例，真实基线 0.893，门槛按真实水平设，不按虚高的旧数字设）；frontend 跑 lockfile 校验 + `npm ci && npm run lint && npm test && npm run build` |
 | 效果评测 | **32 篇 / 84 条三元组：P 0.947 / R 0.845 / F1 0.893 / Macro-F1 0.860**。同一批用例里的原 10 篇单独跑仍是 **P 0.980 / R 1.000 / F1 0.990**——同样代码在旧集上几乎满分、扩集后掉到 0.893，正说明旧数字是「金标准与规则同源」造成的过拟合；新数字才是面对没见过的句式时的真实水平 |
 | 断言极性 | 2.7.0：`polarity.judge()` 按小句判定，优先级 否定 > 条件 > 传闻 > 事实；6 条纯负例（否认 / 传闻 / 条件 / 对比）**误抽 0 条**，2 条「真事+传闻同句」混合例只压掉传闻那半句、真事照常抽出（证明没有过度压制）；否定关系置信度由 0.89 降到 0.31（×0.40），传闻降到 0.57（×0.62）；评测只把 `assertion=fact` 计入预测，本轮因此排除 6 条非事实断言；英文引擎同字段（`Tencent reportedly plans to acquire...` 判传闻、`denied that it acquired...` 判否定） |
+| 消融实验 | `python eval/ablation.py` → 完整 F1 0.893；关掉指代消解 0.854（−0.039）、断言极性 0.861（−0.032，FP 4→10）、主语链 0.881、触发词容错 0.881、四项全关 **0.798（−0.095）**。4 条测试守住基线数字、逐项贡献方向与 patch 复原；每项机制都可用 pytest 证明不是装饰 |
+| 输入与取舍文档 | 进入 `/app` 输入框默认可见（不再被结果自动收起），顶栏「新建输入」可一键复位；7 篇 ADR 落在 `docs/decisions/`，双引擎对比与过程演绎两个演示层组件已从源码与构建产物中移除（`grep` 无残留）；真浏览器断言 1440 / 390 两档全过（输入框默认可见、结果出现后仍在、新建输入清空文本与结果、无播放过程与双引擎对比菜单、0 横向溢出、0 JS 错误），截图 `50-workbench-input-default` / `51-workbench-new-input` 及对应 390 版 |
 | 生产构建 | `npm run build` 通过、**无体积警告**。首页入口 **283.72 KB（gzip 107.86 KB）** + 基础 CSS 42.04 KB（gzip 8.01 KB），**完全不请求 Element Plus**；`/demo` 独立 chunk 33.86 KB（gzip 9.22 KB，含 4 篇样例数据），只在访问该路由时下载；工作台 `element-setup` JS 288.32 KB / CSS 365.00 KB，图谱 chunk 443.34 KB，规则实验室 14.91 KB（gzip 6.41 KB，含学规则页签）、三元组表格 16.17 KB、标注台 10.04 KB（gzip 4.25 KB）、案卷页 17.57 KB（gzip 7.31 KB） |
 | 安全集 | CORS 默认白名单（本机 8000 / Vite 5173）、per-IP 滑动窗口限流（默认 120 次/分）、全局请求体上限 4 MB、上传扩展名 + magic bytes 双检、PDF ≤60 页 + 解析硬超时、DOCX 解压体积上限、结构化 JSON 访问日志 + `X-Request-ID`；只读页 `noindex` / `no-referrer` / `private, no-store`，分享链 HMAC 签名 + 有效期 |
 | 复核闭环 | `draft → in_review → final` 状态机，定稿必须走 `/finalize` 写不可变快照并锁定关系 / 实体写入（409），解锁需显式退回 `in_review`；结论按三元组内容指纹对齐，改了实体自动失效；结论写进单文件 HTML 与只读报告 |
 | 可解释性 | 每条关系带 `explanation`：策略与判定方式、命中词、模板骨架、类型约束、置信度构成公式与 4 步判定链；实时抽取、历史记录、离线报告、静态试用共用 `nlp/explanation.py` 一份口径，纯展示不改 P/R/F1 |
 | 中英双引擎 | 服务在 8000 用 Python 3.11 重启加载 2.4.0：health 报 `engine=dual-engine`、`engines.zh.available=true`、`engines.en.available=true`；实测英文抽取 `Apple acquired Sogou Inc. / Sundar Pichai is the CEO of Google / Jack Ma founded Alibaba` 抽出 8 实体 3 关系（收购 / 任职于 / 创立），触发词 `acquired` / `is CEO of` / `founded` 指回英文原句，公司名正确纠正为组织机构、被动句 `Alibaba is headquartered in Hangzhou` 方向不倒挂；中英 schema 逐字段对齐（entity/relation/explanation 键一致，英文只多 `language`/`engine`）；同文本两次结果逐字一致；中文链路 169 条用例零回归；浏览器真出图断言全过，真截图 `34-verify-en-dual-engine` / `35-verify-en-390`，桌面 1440 与 390 窄屏 `scrollWidth == clientWidth` 无横向溢出、运行时 JS 报错 0 |
-| 语言自动识别与双引擎对比 | 2.5.0：健康报 `version=2.5.0`、品牌名为「文本关系抽取与信息甄别系统」；实测中文新闻（含 CEO / Inc. 缩写）判 `zh`、纯英文句判 `en`、纯数字与空文本回退 `zh`，判别逐次一致；`/api/extract` 默认 auto 返回 `language_detection`，手动 `zh`/`en` 覆盖时该字段为 null，未知语言 400；内部调用不传 language 仍走中文，信息甄别/评测/规则零回归；浏览器真出图断言全过，真截图 `36-landing-closing-svg` / `37-landing-closing-390` / `38-workbench-auto-lang` / `39-workbench-auto-lang-390` / `40-engine-compare` / `41-engine-compare-390`，首页价值段换成**原创 SVG**（校样批注引出关系连线、连线明度编码置信度）彻底去掉 AI 伪文字；对话框在 1440 与 390 两档 `scrollWidth == clientWidth` 无横向溢出；对话框字号 14/16/20 三档符合 5 档约束 |
-| 页面转场与过程演绎 | 2.6.0：五个路由由 document 事件委托接管站内链接（同源、左键、无修饰键才 pushState；锚点/新窗口放行），`<Transition mode="out-in">` 按路由 key 做 200ms 位移+淡入，浏览器前进后退同样有转场；`ensureAppReady()` 可重入，首页点进工作台能正常拉到示例与 schema（真浏览器验证：点击「进入工作台」后实体/关系计数非 0，空面板 0 次）；结果区「播放过程」四阶段用当次真实字段演绎，220ms/步、错开 60ms，`aria-live` 播报、`prefers-reduced-motion` 降级；首页首屏/meta/工作台提示统一为双引擎口径，删掉不实的「不用模型，不用联网」；真截图 `42-landing-new-copy` / `43-replay-stage-relations` / `44-replay-stage-evidence` / `45-replay-390`，1440 与 390 两档无横向溢出 |
+| 语言自动识别 | 2.5.0：健康报 `version=2.5.0`、品牌名为「文本关系抽取与信息甄别系统」；实测中文新闻（含 CEO / Inc. 缩写）判 `zh`、纯英文句判 `en`、纯数字与空文本回退 `zh`，判别逐次一致；`/api/extract` 默认 auto 返回 `language_detection`，手动 `zh`/`en` 覆盖时该字段为 null，未知语言 400；内部调用不传 language 仍走中文，信息甄别/评测/规则零回归；真截图 `36-landing-closing-svg` / `37-landing-closing-390` / `38-workbench-auto-lang` / `39-workbench-auto-lang-390`，首页价值段为**原创 SVG**（校样批注引出关系连线、连线明度编码置信度）。2.8.0 起移除「双引擎对比」对话框：技术取舍改由 [`docs/decisions/`](docs/decisions/) 的 ADR 承载，少一层演示层交互 |
+| 页面转场 | 2.6.0：五个路由由 document 事件委托接管站内链接（同源、左键、无修饰键才 pushState；锚点/新窗口放行），`<Transition mode="out-in">` 按路由 key 做 200ms 位移+淡入，浏览器前进后退同样有转场；`ensureAppReady()` 可重入，首页点进工作台能正常拉到示例与 schema（真浏览器验证：点击「进入工作台」后实体/关系计数非 0，空面板 0 次）；首页首屏/meta/工作台提示统一为双引擎口径，删掉不实的「不用模型，不用联网」。2.8.0 起移除「抽取过程演绎」播放条——演示层动画不承载功能，可读性由实体高亮与证据回指承担 |
 | 规则体检 | `/api/insights` 在一次全表扫描里给出命中热区（触发词 / 策略 / 关系）、从未命中的触发词与人工删除最多的关系，并直接生成可执行建议；规则实验室「规则体检」页签展示结论，点未命中词可带进 A/B 候选；空库只给 baseline，不硬凑 |
 | 领域包 | `general / finance / legal`：finance 18 个、legal 11 个领域触发词。同一句「腾讯控股吃下搜狗公司。」在 general 下 0 条、finance 下 1 条；记录保存 `profile`，历史与报告都能说明「用什么抽的」；`general` 为空集，F1 与 1.4.0 一致 |
 | 静态试用站 | `/demo` 4 篇真实样例、**零 `/api` 请求**、不加载 Element Plus；首页导航与首屏次级 CTA 均可进入；`robots.txt` 允许 `/` 与 `/demo`，拒绝 `/app`、`/api`、`/report`；页面标题与 `robots` 随路由切换，404 页 `noindex` |
