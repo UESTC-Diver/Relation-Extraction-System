@@ -15,16 +15,6 @@
     </template>
 
     <div class="ev-bar">
-      <el-select v-model="datasetKey" class="ev-select" aria-label="选择评测数据集" @change="onDataset">
-        <el-option label="内置金标准集" value="builtin" />
-        <el-option
-          v-for="s in datasets"
-          :key="s.id"
-          :label="`我的标注：${s.name}`"
-          :value="`annotation:${s.id}`"
-        />
-      </el-select>
-      <span class="ev-muted">{{ datasetHint }}</span>
       <el-button type="primary" :loading="running" @click="run">运行评测</el-button>
       <el-button @click="loadHistory">刷新历史</el-button>
     </div>
@@ -124,22 +114,11 @@ const emit = defineEmits(['update:modelValue'])
 const goldTotal = ref(0)
 const report = ref(null)
 const runs = ref([])
-const datasets = ref([])
-const datasetKey = ref('builtin')
 const running = ref(false)
 const errorTab = ref('misses')
 const showHistory = ref(false)
 
-const datasetHint = computed(() => {
-  if (datasetKey.value === 'builtin') return `内置金标准 ${goldTotal.value} 条用例`
-  const one = datasets.value.find((d) => `annotation:${d.id}` === datasetKey.value)
-  return one ? `${one.record_count} 篇材料 · 先判完再跑才有意义` : '这个标注集已不存在'
-})
-
-// 两条曲线混在一起没有可比性：内置集和自己的材料，口径本来就不一样
-const scopedRuns = computed(() =>
-  runs.value.filter((r) => (r.dataset || 'builtin') === datasetKey.value),
-)
+const scopedRuns = computed(() => runs.value)
 
 const cards = computed(() => {
   const r = report.value
@@ -171,39 +150,24 @@ const sparkPoints = computed(() => sparkDots.value.map((p) => `${p.x},${p.y}`).j
 
 async function loadAll() {
   try {
-    const [gold, history, sets] = await Promise.all([
+    const [gold, history] = await Promise.all([
       api.getEvalGold(),
       api.getEvalRuns(),
-      api.getAnnotationSets(),
     ])
     goldTotal.value = gold.total
     runs.value = history.items
-    datasets.value = sets.items
-    if (datasetKey.value !== 'builtin') {
-      const alive = sets.items.some((s) => `annotation:${s.id}` === datasetKey.value)
-      if (!alive) datasetKey.value = 'builtin'
-    }
   } catch (err) {
     ElMessage.error(`加载失败：${err.message}`)
   }
 }
 
-function onDataset() {
-  report.value = null
-}
-
 async function run() {
   running.value = true
   try {
-    const payload = { save: true }
-    if (datasetKey.value !== 'builtin') {
-      payload.set_id = Number(datasetKey.value.split(':')[1])
-    }
-    const res = await api.runEval(payload)
+    const res = await api.runEval({ save: true })
     report.value = res.report
     runs.value = (await api.getEvalRuns()).items
-    const tail = res.report.coverage < 1 ? `（标注完整度 ${Math.round(res.report.coverage * 100)}%）` : ''
-    ElMessage.success(`评测完成：F1 ${res.report.f1}${tail}`)
+    ElMessage.success(`评测完成：F1 ${res.report.f1}`)
   } catch (err) {
     ElMessage.error(`评测失败：${err.message}`)
   } finally {
@@ -223,7 +187,6 @@ async function openRun(id) {
   try {
     const detail = await api.getEvalRun(id)
     report.value = detail.report
-    datasetKey.value = detail.dataset || 'builtin'
     ElMessage.success(`已载入 #${id} 的评测结果`)
   } catch (err) {
     ElMessage.error(err.message)

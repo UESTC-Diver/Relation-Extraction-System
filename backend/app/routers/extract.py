@@ -7,7 +7,6 @@ import io
 import os
 import threading
 import zipfile
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from contextlib import contextmanager
@@ -19,14 +18,12 @@ from starlette.concurrency import run_in_threadpool
 from .. import db
 from ..nlp.lexicon import RELATION_RULES
 from ..nlp.pipeline import analyze
-from ..nlp import profiles as domain_profiles
 
 router = APIRouter(prefix="/api", tags=["抽取"])
 
 MAX_CHARS = 20000
 MAX_FILE_BYTES = 2 * 1024 * 1024
 CHUNK_SIZE = 64 * 1024
-MAX_BATCH_ITEMS = 20
 MAX_PDF_PAGES = 60
 MAX_DOCX_UNCOMPRESSED = 8 * 1024 * 1024
 try:
@@ -59,24 +56,12 @@ class ExtractRequest(BaseModel):
     text: str = Field(..., description="待抽取的新闻文本（中文或英文）")
     title: str | None = Field(default=None, description="自定义标题，留空则自动截取")
     save: bool = Field(default=True, description="是否写入历史记录")
-    profile: str = Field(default="general", description="领域包：general / finance / legal")
     language: str = Field(default="auto", description="语言：auto（按 CJK 占比自动选，默认）/ zh（自研规则引擎）/ en（spaCy 引擎）")
 
 
 class ExtractResponse(BaseModel):
     record_id: int | None = None
     result: dict
-
-
-class BatchItem(BaseModel):
-    text: str = Field(..., description="单篇文本")
-    title: str = Field(default="", description="单篇标题")
-
-
-class BatchRequest(BaseModel):
-    items: list[BatchItem] = Field(default_factory=list, max_length=MAX_BATCH_ITEMS)
-    save: bool = Field(default=True, description="是否把每篇写入历史")
-    profile: str = Field(default="general", description="领域包：general / finance / legal")
 
 
 _PUNCT = set("，。、；：！？（）《》〈〉「」『』“”‘’…—·～￥％")
@@ -263,21 +248,11 @@ async def _read_upload(file: UploadFile) -> tuple[str, str]:
     return text, name.rsplit(".", 1)[0]
 
 
-def _check_profile(profile: str) -> str:
-    key = (profile or "general").strip()
-    if key not in domain_profiles.valid_keys():
-        raise HTTPException(status_code=400, detail=f"未知领域包：{key}")
-    return key
-
-
 def _run(
     text: str,
     title: str | None,
     save: bool,
     source: str,
-    custom_terms: list[dict] | None = None,
-    custom_triggers: dict[str, list[str]] | None = None,
-    profile: str = "general",
     language: str = "auto",
 ) -> ExtractResponse:
     text = text.strip()
@@ -288,171 +263,39 @@ def _run(
     lang = (language or "auto").strip().lower()
     if lang not in ("auto", "zh", "en"):
         raise HTTPException(status_code=400, detail=f"未知语言：{language}（仅支持 auto / zh / en）")
-    key = _check_profile(profile)
-    terms, triggers = domain_profiles.merge(
-        custom_terms if custom_terms is not None else db.list_custom_terms(),
-        custom_triggers if custom_triggers is not None else db.custom_triggers_by_relation(),
-        key,
-    )
     try:
-        result = analyze(text, custom_terms=terms, custom_triggers=triggers, language=lang)
+        result = analyze(text, language=lang)
     except RuntimeError as exc:
         # 英文模型缺失时不 500，给出可操作的提示
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     result["source"] = source
-    result["profile"] = key
-    result["profile_label"] = domain_profiles.get(key)["label"]
     # 实际引擎由 pipeline 按语言判别写入，不覆盖成请求里的 "auto"
     result["language"] = result.get("language", "zh")
-    record_id = (
-        db.save_record(result, source=source, title=title or "", profile=key) if save else None
-    )
+    record_id = db.save_record(result, source=source, title=title or "") if save else None
     if record_id:
         result["record_id"] = record_id
     return ExtractResponse(record_id=record_id, result=result)
 
 
-def _aggregate_in_memory(results: list[dict]) -> dict:
-    """save=false 时没有历史记录可查，直接在内存里做同样的跨文档聚合。"""
-    entities: Counter = Counter()
-    relations: Counter = Counter()
-    pairs: Counter = Counter()
-    documents = []
-    for i, res in enumerate(results):
-        documents.append({
-            "id": None,
-            "title": res.get("title") or f"第 {i + 1} 篇",
-            "relation_count": res["stats"]["relation_count"],
-        })
-        for rel in res["relations"]:
-            h = rel.get("head_canonical") or rel["head"]
-            t = rel.get("tail_canonical") or rel["tail"]
-            entities[(h, rel["head_type"])] += 1
-            entities[(t, rel["tail_type"])] += 1
-            relations[(rel["relation"], rel["relation_label"])] += 1
-            pairs[(h, rel["relation_label"], t)] += 1
-    return {
-        "records": len(results),
-        "entities": sum(res["stats"]["entity_count"] for res in results),
-        "relations": sum(res["stats"]["relation_count"] for res in results),
-        "top_entities": [
-            {"name": k[0], "type": k[1], "cnt": v} for k, v in entities.most_common(10)
-        ],
-        "top_relations": [
-            {"relation": k[0], "relation_label": k[1], "cnt": v} for k, v in relations.most_common(8)
-        ],
-        "top_pairs": [
-            {"head": k[0], "relation_label": k[1], "tail": k[2], "cnt": v}
-            for k, v in pairs.most_common(8)
-        ],
-        "documents": documents,
-    }
-
-
-def _run_batch(
-    items: list[tuple[str, str]], save: bool, source: str, profile: str = "general"
-) -> dict:
-    """逐篇抽取并汇总；单篇失败不打断整批。"""
-    if not items:
-        raise HTTPException(status_code=400, detail="批量内容为空")
-    if len(items) > MAX_BATCH_ITEMS:
-        raise HTTPException(status_code=413, detail=f"单批最多 {MAX_BATCH_ITEMS} 篇")
-    key = _check_profile(profile)
-    custom_terms = db.list_custom_terms()
-    custom_triggers = db.custom_triggers_by_relation()
-
-    summaries: list[dict] = []
-    record_ids: list[int] = []
-    full_results: list[dict] = []
-    for index, (text, title) in enumerate(items):
-        label = title or (text.strip()[:20] + "…")
-        try:
-            with _extract_slot():
-                res = _run(text, title, save, source, custom_terms, custom_triggers, key)
-        except HTTPException as err:
-            summaries.append({
-                "index": index, "title": label, "record_id": None,
-                "entity_count": 0, "relation_count": 0, "elapsed_ms": 0,
-                "error": str(err.detail),
-            })
-            continue
-        stats = res.result["stats"]
-        summaries.append({
-            "index": index,
-            "title": label,
-            "record_id": res.record_id,
-            "entity_count": stats["entity_count"],
-            "relation_count": stats["relation_count"],
-            "elapsed_ms": stats["elapsed_ms"],
-            "error": None,
-        })
-        if res.record_id:
-            record_ids.append(res.record_id)
-        full_results.append({"title": label, **res.result})
-
-    ok = [s for s in summaries if s["error"] is None]
-    aggregate = (
-        db.aggregate_records(record_ids)
-        if save and record_ids
-        else _aggregate_in_memory(full_results)
-    )
-    return {
-        "total": len(items),
-        "succeeded": len(ok),
-        "failed": len(items) - len(ok),
-        "items": summaries,
-        "aggregate": aggregate,
-    }
-
-
 @router.post("/extract", response_model=ExtractResponse, summary="粘贴文本抽取")
 def extract_text(payload: ExtractRequest) -> ExtractResponse:
     with _extract_slot():
-        return _run(
-            payload.text, payload.title, payload.save, "text",
-            profile=payload.profile, language=payload.language,
-        )
+        return _run(payload.text, payload.title, payload.save, "text", payload.language)
 
 
 @router.post("/extract/file", response_model=ExtractResponse, summary="上传文本文件抽取")
 async def extract_file(
     file: UploadFile = File(..., description=".txt / .md / .text / .pdf / .docx，纯本地解析"),
     save: bool = True,
-    profile: str = "general",
     language: str = "auto",
 ) -> ExtractResponse:
     text, title = await _read_upload(file)
     if not _extract_slots.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="抽取任务过多，请稍后重试")
     try:
-        return await run_in_threadpool(
-            _run, text, title, save, "file", None, None, profile, language
-        )
+        return await run_in_threadpool(_run, text, title, save, "file", language)
     finally:
         _extract_slots.release()
-
-
-@router.post("/extract/batch", summary="批量抽取多段文本")
-def extract_batch(payload: BatchRequest) -> dict:
-    return _run_batch(
-        [(item.text, item.title) for item in payload.items],
-        payload.save, "text", payload.profile,
-    )
-
-
-@router.post("/extract/batch/files", summary="批量上传多个文本文件")
-async def extract_batch_files(
-    files: list[UploadFile] = File(..., description="多个 .txt / .md / .pdf / .docx 文件"),
-    save: bool = True,
-    profile: str = "general",
-) -> dict:
-    if len(files) > MAX_BATCH_ITEMS:
-        raise HTTPException(status_code=413, detail=f"单批最多 {MAX_BATCH_ITEMS} 个文件")
-    items: list[tuple[str, str]] = []
-    for file in files:
-        text, title = await _read_upload(file)
-        items.append((text, title))
-    return await run_in_threadpool(_run_batch, items, save, "file", profile)
 
 
 @router.get("/health", summary="健康检查")
@@ -471,9 +314,6 @@ def health() -> dict:
         },
         "version": VERSION,
         "relation_types": len(RELATION_RULES),
-        "profiles": domain_profiles.valid_keys(),
-        "custom_terms": len(db.list_custom_terms()),
-        "custom_rules": len(db.list_custom_rules()),
         "records": db.overview()["records"],
         "db_size_bytes": db.db_size_bytes(),
         "max_concurrent_extract": MAX_CONCURRENT_EXTRACT,

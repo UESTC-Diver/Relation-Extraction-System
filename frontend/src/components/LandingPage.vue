@@ -32,7 +32,6 @@
             @click="closeMenu"
           >{{ item.label }}</a
           >
-          <a class="lp-nav-demo" href="/demo" :style="{ '--stagger': `${navItems.length * 60}ms` }">静态试用</a>
           <a class="lp-nav-mobile-cta" href="/app">进入工作台</a>
         </div>
 
@@ -80,7 +79,7 @@
                   <path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
               </a>
-              <a class="lp-cta-secondary" href="/demo">先看静态样例 <span aria-hidden="true">↗</span></a>
+              <a class="lp-cta-secondary" href="/theory">先看实现原理 <span aria-hidden="true">↗</span></a>
             </div>
           </div>
         </div>
@@ -454,7 +453,6 @@ const capabilities = [
   { name: '结果导出', fact: '4 种格式', detail: 'CSV 带 BOM 可直接用 Excel 打开，另有完整 JSON、Markdown 分析报告与图谱 PNG。' },
   { name: '历史复现', fact: 'SQLite 持久化', detail: '主动抽取或点「存入历史」才写库，支持检索、载入复现、单条删除与一键清空；初始示例只作预览不入库。' },
   { name: '人工校正', fact: '可写回', detail: '三元组表格里能改、能删、能新增；点「保存校正」写回历史记录，手工录入的行会标上「人工」。' },
-  { name: '领域词典', fact: '即加即用', detail: '内置词典没收录的机构、人名、产品，在输入框旁补一条，下一次抽取就能识别，不用改代码。' },
 ]
 
 const methodSteps = [
@@ -488,9 +486,9 @@ const faqs = [
   { topic: '离线', q: '需要联网吗？', a: '不需要。分句、实体识别与关系抽取全部在本机完成，没有外部 API 调用。' },
   { topic: '数据', q: '粘贴的文字存在哪里？', a: '只写本机的 backend/data/app.db。示例仅作预览，只有主动抽取或存入历史才会落库。' },
   { topic: '输入', q: '支持哪些文件和编码？', a: '.txt、.md、.text，单个文件不超过 2 MB，自动识别 UTF-8、GB18030、UTF-16 与 BIG5。' },
-  { topic: '边界', q: '抽错了能手动改吗？', a: '可以。三元组表格里能改、能删、能新增，点「保存校正」写回历史记录；内置词典没收录的实体，补进自定义词典后重新抽取即可。' },
+  { topic: '边界', q: '抽错了能手动改吗？', a: '可以。三元组表格里能改、能删、能新增，点「保存校正」写回历史记录；实体的边界与类型也能单独校正。' },
   { topic: '部署', q: '可以挂到公网吗？', a: '不建议。这是单机单用户设计，没有账号体系与权限隔离。' },
-  { topic: '入口', q: '首页和工作台怎么切换？', a: '首页在 /，工作台在 /app；工作台左上角品牌可返回首页。' },
+  { topic: '入口', q: '首页和工作台怎么切换？', a: '首页在 /，工作台在 /app，原理说明在 /theory；工作台左上角品牌可返回首页。' },
 ]
 
 /* ------------------------------------------------------------------

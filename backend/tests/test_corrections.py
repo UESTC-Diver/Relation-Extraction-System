@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
-"""P1 功能回归测试：自定义词典、快照保存、人工校正。"""
+"""快照保存与人工校正回归测试。
+
+v3.0 起自定义词典已下线，这里只覆盖仍在服务的主干：把一次抽取结果存成
+历史记录，再对三元组 / 实体做人工校正并读回。
+"""
 
 from __future__ import annotations
-
-import pytest
 
 from app.samples import SAMPLES
 
@@ -20,52 +22,6 @@ def _snapshot(client, result: dict, title: str = "校正测试") -> int:
     r = client.post("/api/records", json={"title": title, "result": result})
     assert r.status_code == 200
     return r.json()["record_id"]
-
-
-# ---------- 自定义词典 ----------
-
-
-def test_dictionary_crud_and_custom_extraction(client):
-    assert client.get("/api/dictionary").json()["total"] == 0
-
-    r = client.post("/api/dictionary", json={"text": "星河科技", "type": "ORG"})
-    assert r.status_code == 200
-    term = r.json()
-    assert term["text"] == "星河科技"
-    assert term["type"] == "ORG"
-
-    duplicate = client.post("/api/dictionary", json={"text": "星河科技", "type": "ORG"}).json()
-    assert duplicate["duplicate"] is True
-    assert client.get("/api/dictionary").json()["total"] == 1
-
-    result = _extract(client, "星河科技与华为签署战略合作协议。")
-    custom = [e for e in result["entities"] if e["source"] == "custom"]
-    assert any(e["text"] == "星河科技" for e in custom)
-    assert any(rel["head"] == "星河科技" for rel in result["relations"])
-
-    assert client.delete(f"/api/dictionary/{term['id']}").json()["ok"] is True
-    assert client.delete(f"/api/dictionary/{term['id']}").status_code == 404
-    assert client.get("/api/dictionary").json()["total"] == 0
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"text": "星", "type": "ORG"},          # 少于 2 个字符
-        {"text": "星河科技", "type": "ALIEN"},  # 未知实体类型
-    ],
-)
-def test_dictionary_rejects_invalid_terms(client, payload):
-    assert client.post("/api/dictionary", json=payload).status_code == 400
-
-
-def test_dictionary_clear(client):
-    client.post("/api/dictionary", json={"text": "星河科技", "type": "ORG"})
-    client.post("/api/dictionary", json={"text": "云舟资本", "type": "ORG"})
-    removed = client.delete("/api/dictionary").json()
-    assert removed["ok"] is True
-    assert removed["removed"] == 2
-    assert client.get("/api/dictionary").json()["total"] == 0
 
 
 # ---------- 快照保存 ----------

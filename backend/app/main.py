@@ -22,30 +22,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import db, security, store
+from . import db, security
 from .nlp.tokenizer import warmup
-from .routers import (
-    annotation,
-    delivery,
-    dossier as dossier_router,
-    mining,
-    dictionary,
-    extract,
-    knowledge,
-    meta,
-    quality,
-    review,
-    rules,
-)
+from .routers import extract, meta, quality
 
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
-VERSION = "2.9.0"
+VERSION = "3.0.0"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init_db()
-    store.fail_stale_tasks()  # 重启后内存中的后台 worker 已不存在
     warmup()  # 预热 jieba 词典，避免首个请求卡顿
     yield
 
@@ -56,8 +43,7 @@ app = FastAPI(
         "基于词典与词法规则的中文实体识别 + 关系抽取服务。\n\n"
         "识别实体：人物 / 组织机构 / 地理位置 / 时间 / 金额 / 产品技术\n"
         "抽取关系：19 类，输出 <头实体, 关系, 尾实体> 三元组\n"
-        "支持人工校正、证据联动、自定义词典与触发词、批量抽取、跨文档知识库、"
-        "界面化评测、复核定稿与离线报告"
+        "支持人工校正、证据联动与界面化评测；英文走 spaCy 扩展引擎"
     ),
     version=VERSION,
     lifespan=lifespan,
@@ -104,10 +90,10 @@ async def api_token_guard(request: Request, call_next):
 async def safety_guard(request: Request, call_next):
     """外层防护：请求体上限、per-IP 限流、结构化访问日志与 request id。
 
-    只约束 /api 与 /report：静态资源体积可控且带内容 hash，不该被限流误伤。
+    只约束 /api：静态资源体积可控且带内容 hash，不该被限流误伤。
     """
     path = request.url.path
-    guarded = path.startswith("/api/") or path.startswith("/report/")
+    guarded = path.startswith("/api/")
     request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
     started = time.monotonic()
 
@@ -128,7 +114,7 @@ async def safety_guard(request: Request, call_next):
 
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
-    if guarded or path in ("/", "/app", "/demo"):
+    if guarded or path in ("/", "/app", "/theory"):
         _access_log.info(
             json.dumps(
                 {
@@ -146,16 +132,7 @@ async def safety_guard(request: Request, call_next):
 
 app.include_router(extract.router)
 app.include_router(meta.router)
-app.include_router(dictionary.router)
-app.include_router(rules.router)
-app.include_router(knowledge.router)
 app.include_router(quality.router)
-app.include_router(review.router)
-app.include_router(annotation.router)
-app.include_router(dossier_router.router)
-app.include_router(mining.router)
-# delivery 里含 /report/{id} 独立只读页，必须注册在 SPA catch-all 之前
-app.include_router(delivery.router)
 
 
 @app.get("/", include_in_schema=False)

@@ -1,21 +1,18 @@
 <template>
   <!-- 页面转场：key 随路由变化，out-in 保证旧页淡出后新页才进场；
        wrapper 承担高度链，让工作台 .app 的 height:100% 仍然成立。 -->
-  <Transition name="page-swap" mode="out-in">
+  <Transition>
     <div :key="page" class="page-shell" :class="{ 'page-shell--app': page === 'app' }">
       <LandingPage v-if="page === 'landing'" />
 
-      <DemoSandbox v-else-if="page === 'demo'" />
-
-      <DossierPage v-else-if="page === 'cases'" />
+      <TheoryPage v-else-if="page === 'theory'" />
 
       <div v-else-if="page === 'missing'" class="missing" role="main">
     <p class="missing-code">404</p>
     <h1 class="missing-title">这一页不存在</h1>
-    <p class="missing-note">地址没有对应的页面。首页介绍这套系统，静态试用展示真实样例，工作台用来实际抽取。</p>
+    <p class="missing-note">地址没有对应的页面。首页介绍这套系统，工作台用来实际抽取。</p>
     <div class="missing-links">
       <a href="/">返回首页</a>
-      <a href="/demo">看静态样例</a>
       <a href="/app">进入工作台</a>
     </div>
   </div>
@@ -53,74 +50,18 @@
           <el-icon :size="13"><EditPen /></el-icon>
           新建输入
         </button>
-        <button class="btn-quiet" type="button" @click="batchOpen = true">
-          <el-icon :size="13"><Files /></el-icon>
-          批量抽取
-        </button>
         <button class="btn-quiet" type="button" @click="historyOpen = true">
           <el-icon :size="13"><Clock /></el-icon>
           历史记录
         </button>
-        <button class="btn-quiet" type="button" @click="knowledgeOpen = true">
-          <el-icon :size="13"><Files /></el-icon>
-          知识库
+        <button class="btn-quiet" type="button" @click="evalOpen = true">
+          <el-icon :size="13"><Download /></el-icon>
+          效果评测
         </button>
-        <button
-          class="btn-quiet"
-          type="button"
-          :disabled="!activeRecordId"
-          :title="activeRecordId ? '逐条复核、定稿并生成只读报告' : '先存入历史再开始复核'"
-          aria-label="复核与定稿"
-          @click="reviewOpen = true"
-        >
-          <el-icon :size="13"><EditPen /></el-icon>
-          复核<span
-            v-if="reviewBadge"
-            :style="{ marginLeft: '4px', fontSize: '10px', color: 'var(--accent)', fontVariantNumeric: 'tabular-nums' }"
-          >{{ reviewBadge }}</span>
-        </button>
-        <el-dropdown trigger="click" placement="bottom-end" popper-class="export-menu" @command="onMoreCommand">
-          <button class="btn-quiet" type="button" title="更多功能" aria-label="更多功能">
-            <el-icon :size="13"><EditPen /></el-icon>
-            更多
-          </button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="cases">
-                <span class="exp-label">尽调案卷</span>
-                <span class="exp-hint">多份材料归档成一个标的的关联方核查档案</span>
-              </el-dropdown-item>
-              <el-dropdown-item command="annotate">
-                <span class="exp-label">金标准标注</span>
-                <span class="exp-hint">判该抽 / 不该抽、补漏抽，算出自己材料上的 F1</span>
-              </el-dropdown-item>
-              <el-dropdown-item command="eval">
-                <span class="exp-label">效果评测台</span>
-                <span class="exp-hint">跑 P / R / F1，看漏抽误抽与回归曲线</span>
-              </el-dropdown-item>
-              <el-dropdown-item command="rules">
-                <span class="exp-label">规则实验室</span>
-                <span class="exp-hint">候选触发词 A/B 试跑与配置回滚</span>
-              </el-dropdown-item>
-              <el-dropdown-item command="import" divided>
-                <span class="exp-label">导入项目包</span>
-                <span class="exp-hint">文本、校正、词典与规则一次还原</span>
-              </el-dropdown-item>
-              <el-dropdown-item command="share">
-                <span class="exp-label">复制只读报告链接</span>
-                <span class="exp-hint">独立页面，不暴露编辑入口</span>
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-        <input
-          ref="projectInput"
-          type="file"
-          accept=".json,application/json"
-          class="sr-only"
-          aria-label="选择项目包文件"
-          @change="onProjectFile"
-        />
+        <a class="btn-quiet" href="/theory">
+          <el-icon :size="13"><InfoFilled /></el-icon>
+          原理说明
+        </a>
       </div>
     </header>
 
@@ -152,8 +93,6 @@
           v-model:title-value="title"
           :samples="samples"
           :schema="schema"
-          :profiles="schema.profiles || []"
-          v-model:profile-value="profile"
           v-model:language-value="language"
           :loading="loading"
           @run="runExtract"
@@ -215,17 +154,6 @@
               </button>
             </div>
 
-            <button
-              v-if="result"
-              class="btn-icon"
-              type="button"
-              title="复制可复现当前结果的链接"
-              aria-label="复制分享链接"
-              @click="copyShareLink"
-            >
-              <el-icon :size="14"><Link /></el-icon>
-            </button>
-
             <el-dropdown
               v-if="result"
               trigger="click"
@@ -257,14 +185,6 @@
                   <el-dropdown-item command="cypher">
                     <span class="exp-label">Neo4j Cypher</span>
                     <span class="exp-hint">MERGE 语句，粘进 Neo4j Browser 即可导入</span>
-                  </el-dropdown-item>
-                  <el-dropdown-item command="html" divided>
-                    <span class="exp-label">单文件 HTML 报告</span>
-                    <span class="exp-hint">含统计、图谱、证据与原文，可离线打开</span>
-                  </el-dropdown-item>
-                  <el-dropdown-item command="project" divided>
-                    <span class="exp-label">完整项目包 JSON</span>
-                    <span class="exp-hint">文本、校正、词典、触发词与金标准</span>
                   </el-dropdown-item>
                   <el-dropdown-item command="png" divided :disabled="tab !== 'graph'">
                     <span class="exp-label">关系图谱 PNG</span>
@@ -333,8 +253,6 @@
             :saving="saving"
             :can-undo="undoStack.length > 0"
             :can-redo="redoStack.length > 0"
-            :review-map="reviewMap"
-            :locked="reviewLocked"
             @locate="onLocate"
             @clear-filter="entityFilter = null"
             @update:relations="onRelationsChange"
@@ -408,22 +326,7 @@
     </footer>
 
     <HistoryDrawer v-model="historyOpen" @load="onLoadRecord" />
-    <BatchDialog v-model="batchOpen" @load="onBatchLoad" @finished="refreshStats" />
-    <KnowledgeDialog
-      v-model="knowledgeOpen"
-      :active-record-id="activeRecordId"
-      :schema="schema"
-      @load="onKnowledgeLoad"
-      @focus="onKnowledgeFocus"
-    />
     <EvalDialog v-model="evalOpen" />
-    <AnnotationDialog
-      v-model="annotationOpen"
-      :record-id="activeRecordId"
-      :relation-types="schema.relation_types || []"
-      @saved="refreshStats"
-    />
-    <RulesLabDialog v-model="rulesOpen" :schema="schema" @changed="refreshStats" />
     <EntityFixDialog
       v-model="entityFixOpen"
       :entities="result?.entities || []"
@@ -431,12 +334,6 @@
       :schema="schema"
       @saved="onLoadRecord"
     />
-      <ReviewDialog
-        v-model="reviewOpen"
-        :record-id="activeRecordId"
-        :title="title"
-        @changed="refreshReview"
-      />
     </div>
     </div>
   </Transition>
@@ -450,9 +347,7 @@ import {
   Clock,
   Download,
   EditPen,
-  Files,
   InfoFilled,
-  Link,
   WarningFilled,
 } from '@element-plus/icons-vue'
 import * as api from './api/client'
@@ -476,22 +371,15 @@ const EntityAnnotator = defineAsyncComponent(() => import('./components/EntityAn
 const TripleTable = defineAsyncComponent(() => import('./components/TripleTable.vue'))
 const RelationGraph = defineAsyncComponent(() => import('./components/RelationGraph.vue'))
 const StatsOverview = defineAsyncComponent(() => import('./components/StatsOverview.vue'))
+const TheoryPage = defineAsyncComponent(() => import('./components/TheoryPage.vue'))
 const HistoryDrawer = defineAsyncComponent(() => import('./components/HistoryDrawer.vue'))
-const BatchDialog = defineAsyncComponent(() => import('./components/BatchDialog.vue'))
-const KnowledgeDialog = defineAsyncComponent(() => import('./components/KnowledgeDialog.vue'))
-const AnnotationDialog = defineAsyncComponent(() => import('./components/AnnotationDialog.vue'))
 const EvalDialog = defineAsyncComponent(() => import('./components/EvalDialog.vue'))
-const RulesLabDialog = defineAsyncComponent(() => import('./components/RulesLabDialog.vue'))
 const EntityFixDialog = defineAsyncComponent(() => import('./components/EntityFixDialog.vue'))
-const ReviewDialog = defineAsyncComponent(() => import('./components/ReviewDialog.vue'))
-// /demo 是零后端静态沙箱：只在访问该路由时才下载组件与 4 篇真实样例数据，
-// 首页与工作台都不为它付体积成本。
-const DemoSandbox = defineAsyncComponent(() => import('./components/DemoSandbox.vue'))
-// 案卷页同样是独立整页：材料多、推断链长，塞进工作台的弹窗会把两者都挤变形。
-const DossierPage = defineAsyncComponent(() => import('./components/DossierPage.vue'))
+// /theory 是原理说明整页：流水线图与 19 类关系例句都不需要组件库，
+// 首页与工作台不为它付体积成本，只在访问该路由时才下载对应 chunk。
 
 /**
- * 站点有五个入口：/ 落地页、/demo 静态试用、/app 工作台、/cases 尽调案卷，其余是品牌 404。
+ * 站点有三个入口：/ 落地页、/app 工作台、/theory 原理说明，其余是品牌 404。
  * 后端 SPA catch-all 会把任意路径回落到 index.html，所以直接用 pathname 判断即可。
  * 兼容旧链接：/#entities 这类锚点仍然直达工作台对应页签。
  */
@@ -500,8 +388,7 @@ function resolvePage() {
   if (p === '/' || p === '/index.html') {
     return /^#(entities|triples|graph|stats)$/.test(location.hash) ? 'app' : 'landing'
   }
-  if (p === '/demo' || p.startsWith('/demo/')) return 'demo'
-  if (p === '/cases' || p.startsWith('/cases/')) return 'cases'
+  if (p === '/theory' || p.startsWith('/theory/')) return 'theory'
   if (p === '/app' || p.startsWith('/app/')) return 'app'
   return 'missing'
 }
@@ -515,15 +402,10 @@ const PAGE_META = {
     description: '中英双引擎的文本关系抽取系统。中文用词典与规则模板，英文用 spaCy 依存句法；6 类实体、19 类关系，每条三元组都附带证据句、触发词与置信度。全程本机处理，效果可用金标准集复现。',
     robots: 'index, follow',
   },
-  demo: {
-    title: '静态试用 · 文本关系抽取系统',
-    description: '不联网、不连后端，用四篇由本机抽取引擎真实运行导出的样例，预演实体、三元组、命中路径与导出结果。',
+  theory: {
+    title: '原理说明 · 文本关系抽取系统',
+    description: '从分词、词典、触发词到句式模板与三元组输出，逐步说明中文关系抽取的实现原理与 19 类关系的原文例句。',
     robots: 'index, follow',
-  },
-  cases: {
-    title: '尽调案卷 · 文本关系抽取系统',
-    description: '把一个标的的多份材料收进一个案卷，按直接结论、推断关联与待补强疑点三层摆开，每条都能回到原句。',
-    robots: 'noindex, nofollow',
   },
   app: {
     title: '工作台 · 文本关系抽取系统',
@@ -577,7 +459,6 @@ const SPLIT_KEY = 're.splitPref'
 
 const text = ref('')
 const title = ref('')
-const profile = ref('general')
 const language = ref('auto')
 const result = ref(null)
 const loading = ref(false)
@@ -588,37 +469,8 @@ const stats = ref({})
 const historyOpen = ref(false)
 const activeRecordId = ref(null)
 const graphRef = ref(null)
-const batchOpen = ref(false)
-const knowledgeOpen = ref(false)
 const evalOpen = ref(false)
-const annotationOpen = ref(false)
-const rulesOpen = ref(false)
 const entityFixOpen = ref(false)
-const reviewOpen = ref(false)
-const reviewState = ref(null)
-const projectInput = ref(null)
-
-/* 复核进度挂在顶栏；定稿后由后端判定不可编辑，前端只负责禁用入口，
-   真正的写入拦截在 PUT /records/{id}/relations 与 /entities 上。 */
-const reviewBadge = computed(() => {
-  const s = reviewState.value?.summary
-  return s?.total ? `${s.reviewed}/${s.total}` : ''
-})
-const reviewLocked = computed(() => reviewState.value?.editable === false)
-const reviewMap = computed(() => {
-  const map = {}
-  for (const r of reviewState.value?.relations || []) {
-    if (!r.decision || r.decision === 'pending') continue
-    const key = [
-      r.head_canonical || r.head,
-      r.relation,
-      r.tail_canonical || r.tail,
-      r.sentence_index ?? 0,
-    ].join('|')
-    map[key] = r.decision
-  }
-  return map
-})
 
 /* ---------- 人工校正闭环 ----------
    表格编辑的是 editableRelations；savedRelations 是最近一次保存后的基线，
@@ -756,28 +608,6 @@ function syncShareUrl() {
   if (entityFilter.value?.name) url.searchParams.set('q', entityFilter.value.name)
   else url.searchParams.delete('q')
   history.replaceState(null, '', url.pathname + url.search + url.hash)
-}
-
-async function copyShareLink() {
-  syncShareUrl()
-  const link = location.href
-  try {
-    await navigator.clipboard.writeText(link)
-    ElMessage.success('链接已复制，打开即可复现当前结果')
-  } catch {
-    // 非安全上下文 / 权限受限时退回可手动复制的文本
-    const input = document.createElement('input')
-    input.value = link
-    input.style.position = 'fixed'
-    input.style.opacity = '0'
-    document.body.appendChild(input)
-    input.select()
-    const ok = document.execCommand?.('copy')
-    input.remove()
-    ElMessage[ok ? 'success' : 'info'](
-      ok ? '链接已复制，打开即可复现当前结果' : `请手动复制地址栏链接：${link}`,
-    )
-  }
 }
 
 /* ---------- 动效编排 ----------
@@ -952,7 +782,6 @@ async function runExtract({ save = true } = {}) {
   try {
     const res = await api.extractText(text.value, title.value, save, {
       signal: controller.signal,
-      profile: profile.value,
       language: language.value,
     })
     if (seq !== extractSeq) return
@@ -1004,8 +833,6 @@ const EXPORT_MIME = {
   md: 'text/markdown;charset=utf-8',
   graphml: 'application/graphml+xml;charset=utf-8',
   cypher: 'text/plain;charset=utf-8',
-  html: 'text/html;charset=utf-8',
-  project: 'application/json;charset=utf-8',
 }
 
 const EXPORT_BUILDERS = {
@@ -1016,8 +843,7 @@ const EXPORT_BUILDERS = {
   cypher: buildCypher,
 }
 
-/** 导出当前结果：CSV / JSON / Markdown / GraphML / Cypher 由工具模块生成，
- *  PNG 取自图表实例，HTML 报告与项目包由后端组装（保证与库内真值一致）。 */
+/** 导出当前结果：CSV / JSON / Markdown / GraphML / Cypher 由工具模块生成，PNG 取自图表实例。 */
 async function onExport(kind) {
   const data = result.value
   if (!data) return
@@ -1037,106 +863,12 @@ async function onExport(kind) {
       ElMessage.success('图谱已导出')
       return
     }
-    if (kind === 'html') {
-      const payload = activeRecordId.value
-        ? { record_id: activeRecordId.value, title: meta.title }
-        : { result: data, title: meta.title }
-      const file = await api.buildReport(payload)
-      download(file.filename, file.html, EXPORT_MIME.html)
-      ElMessage.success(`已导出 ${file.filename}`)
-      return
-    }
-    if (kind === 'project') {
-      const pkg = await api.exportProject()
-      const name = `项目包-${new Date().toISOString().slice(0, 10)}.json`
-      download(name, JSON.stringify(pkg, null, 2), EXPORT_MIME.project)
-      ElMessage.success(`已导出 ${name}`)
-      return
-    }
-
     const file = EXPORT_BUILDERS[kind](data, meta)
     download(file.filename, file.content, EXPORT_MIME[kind])
     ElMessage.success(`已导出 ${file.filename}`)
   } catch (err) {
     ElMessage.error(`导出失败：${err.message}`)
   }
-}
-
-/* ---------- 新增功能的入口 ---------- */
-async function refreshReview() {
-  if (!activeRecordId.value) {
-    reviewState.value = null
-    return
-  }
-  try {
-    reviewState.value = await api.getReviewState(activeRecordId.value)
-  } catch {
-    reviewState.value = null
-  }
-}
-watch(activeRecordId, refreshReview, { immediate: true })
-
-async function onMoreCommand(command) {
-  if (command === 'cases') {
-    // 案卷是独立整页：整页跳转让它的路由、样式与返回路径都自洽，
-    // 也避免把只读报告链接与案卷状态混在同一个弹窗里。
-    location.href = '/cases'
-    return
-  }
-  if (command === 'annotate') annotationOpen.value = true
-  if (command === 'eval') evalOpen.value = true
-  if (command === 'rules') rulesOpen.value = true
-  if (command === 'import') projectInput.value?.click()
-  if (command === 'share') await copyReadonlyLink()
-}
-
-async function copyReadonlyLink() {
-  if (!activeRecordId.value) {
-    ElMessage.warning('请先存入历史，再复制只读报告链接')
-    return
-  }
-  try {
-    // 签名在服务端算，前端拿不到密钥；生产配置 APP_REPORT_SECRET 后裸 id 会被拒
-    const res = await api.createShareLink(activeRecordId.value)
-    try {
-      await navigator.clipboard.writeText(res.url)
-      ElMessage.success('带签名的只读报告链接已复制')
-    } catch {
-      ElMessage.info(`请手动复制：${res.url}`)
-    }
-  } catch (err) {
-    ElMessage.error(`生成链接失败：${err.message}`)
-  }
-}
-
-async function onProjectFile(event) {
-  const file = event.target.files?.[0]
-  if (!file) return
-  try {
-    const payload = JSON.parse(await file.text())
-    const res = await api.importProject(payload, 'merge')
-    ElMessage.success(`已导入 ${res.records} 篇记录、${res.relations} 条关系`)
-    await refreshStats()
-  } catch (err) {
-    ElMessage.error(`导入失败：${err.message}`)
-  } finally {
-    event.target.value = ''
-  }
-}
-
-async function onKnowledgeLoad(id) {
-  try {
-    onLoadRecord(await api.getRecord(id))
-    ElMessage.success(`已载入 #${id}`)
-  } catch (err) {
-    ElMessage.error(`载入失败：${err.message}`)
-  }
-}
-
-function onKnowledgeFocus(name) {
-  entityFilter.value = { name }
-  tab.value = 'triples'
-  liveMessage.value = `已筛选含「${name}」的三元组`
 }
 
 async function onFile(file) {
@@ -1149,7 +881,6 @@ async function onFile(file) {
   try {
     const res = await api.extractFile(file, true, {
       signal: controller.signal,
-      profile: profile.value,
       language: language.value,
     })
     if (seq !== extractSeq) return
@@ -1199,18 +930,6 @@ function startNewInput() {
     /* 隐私模式写入失败不影响主流程 */
   }
   nextTick(() => document.querySelector('.wb-textarea textarea')?.focus())
-}
-
-async function onBatchLoad(recordId) {
-  if (!recordId) return
-  try {
-    const record = await api.getRecord(recordId)
-    onLoadRecord(record)
-    tab.value = 'triples'
-    ElMessage.success(`已载入批量结果 #${recordId}`)
-  } catch (err) {
-    ElMessage.error(`载入失败：${err.message}`)
-  }
 }
 
 function onLoadRecord(record) {
@@ -1296,26 +1015,7 @@ async function ensureAppReady() {
     schema.value = schemaData
     stats.value = statData
 
-    // 分享链接优先：?record=12 直接复现那条历史，而不是覆盖成默认示例
-    const params = new URLSearchParams(location.search)
-    const sharedId = Number(params.get('record'))
-    if (Number.isInteger(sharedId) && sharedId > 0) {
-      try {
-        onLoadRecord(await api.getRecord(sharedId))
-      } catch {
-        ElMessage.warning(`分享的记录 #${sharedId} 不存在，已载入示例`)
-        await loadDefaultSample(sampleList)
-      }
-    } else {
-      await loadDefaultSample(sampleList)
-    }
-
-    const filterName = params.get('q')
-    if (filterName) {
-      entityFilter.value = { name: filterName }
-      if (!hashTab) tab.value = 'triples'
-    }
-    syncShareUrl()
+    await loadDefaultSample(sampleList)
     appReady = true
   } catch (err) {
     loadError.value = `后端未连通：${err.message}`
@@ -1331,7 +1031,7 @@ watch(
   async () => {
     applyPageMeta()
     await nextTick()
-    // 首页、静态试用与 404 不触碰业务接口：后端没启动时也不该在这些页面弹错误
+    // 首页、原理页与 404 不触碰业务接口：后端没启动时也不该在这些页面弹错误
     await ensureAppReady()
   },
   { immediate: true },
@@ -1371,37 +1071,6 @@ onBeforeUnmount(() => {
   height: 0;
   overflow: hidden;
   pointer-events: none;
-}
-
-/* ---------- 页面转场：200ms 位移 + 淡入，唯一曲线，reduced-motion 只留透明度 ---------- */
-.page-shell {
-  min-height: 100%;
-}
-.page-shell--app {
-  height: 100%;
-  min-height: 0;
-}
-.page-swap-enter-active,
-.page-swap-leave-active {
-  transition: opacity var(--dur-swap) var(--ease), transform var(--dur-swap) var(--ease);
-}
-.page-swap-enter-from {
-  opacity: 0;
-  transform: translateY(12px);
-}
-.page-swap-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .page-swap-enter-active,
-  .page-swap-leave-active {
-    transition: opacity var(--dur-swap) linear;
-  }
-  .page-swap-enter-from,
-  .page-swap-leave-to {
-    transform: none;
-  }
 }
 
 /* ---------- 站点级：品牌回首页、页脚返回、404 ---------- */

@@ -16,10 +16,9 @@ from .tokenizer import split_sentences, warmup
 _recognizer: EntityRecognizer | None = None
 _extractor: RelationExtractor | None = None
 
-# apply_custom_triggers 原地改写全局触发词索引。领域包让不同请求可能带不同
-# 配置，两次 analyze 若不串行，A 的索引会被 B 覆盖，抽出错误结果。
-# 同一配置下 apply 是签名相同的 O(1) 空操作，锁的开销可忽略；
-# quality.py 的 A/B 试跑也复用这把锁，确保 before / after 之间不被插入。
+# apply_custom_triggers 原地改写全局触发词索引。analyze 允许调用方传入自定义
+# 触发词，两次并发 analyze 若不串行，A 的索引会被 B 覆盖，抽出错误结果。
+# 同一配置下 apply 是签名相同的 O(1) 空操作，锁的开销可忽略。
 analysis_lock = threading.RLock()
 
 

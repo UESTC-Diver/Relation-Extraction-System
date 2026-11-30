@@ -1,7 +1,7 @@
 # 0006 · 推断关系只在读视图现算，永不入库
 
-- 状态：已接受（2.2.0 起）
-- 相关代码：`backend/app/dossier.py`（`_infer()`）、`backend/app/dossier_report.py`
+- 状态：已接受（2.2.0 起）；**对象已于 3.0.0 下线**——案卷层与间接推断随收敛一并移除，见 [0009](0009-converge-to-core.md)，本篇保留当时的判断原文
+- 相关代码：`backend/app/dossier.py`（`_infer()`）、`backend/app/dossier_report.py`（均已于 3.0.0 删除）
 
 ## 背景
 

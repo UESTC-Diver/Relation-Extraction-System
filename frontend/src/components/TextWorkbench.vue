@@ -50,20 +50,6 @@
       <span class="wb-lang-note">{{ languageNote }}</span>
     </div>
 
-    <div class="wb-profile">
-      <label class="wb-label" for="wb-profile-select">领域包</label>
-      <select
-        id="wb-profile-select"
-        class="wb-profile-select"
-        :value="profileValue"
-        aria-label="选择领域包"
-        @change="emit('update:profileValue', $event.target.value)"
-      >
-        <option v-for="p in profiles" :key="p.key" :value="p.key">{{ p.label }}</option>
-      </select>
-      <span class="wb-profile-note">{{ activeProfile?.description || '默认规则配置' }}</span>
-    </div>
-
     <el-input
       v-model="text"
       class="wb-textarea"
@@ -91,7 +77,6 @@
         <el-upload :auto-upload="false" :show-file-list="false" :on-change="onFile" accept=".txt,.md,.text,.pdf,.docx">
           <el-button class="wb-upload" :icon="Upload">上传</el-button>
         </el-upload>
-        <el-button :icon="Collection" @click="dictOpen = true">词典</el-button>
         <el-button
           type="primary"
           class="wb-run"
@@ -146,29 +131,25 @@
       </el-collapse-item>
     </el-collapse>
 
-    <DictionaryDialog v-model="dictOpen" :schema="schema" />
   </div>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Collection, InfoFilled, MagicStick, Upload } from '@element-plus/icons-vue'
-import DictionaryDialog from './DictionaryDialog.vue'
+import { InfoFilled, MagicStick, Upload } from '@element-plus/icons-vue'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
   titleValue: { type: String, default: '' },
   samples: { type: Array, default: () => [] },
   schema: { type: Object, default: () => ({}) },
-  profiles: { type: Array, default: () => [] },
-  profileValue: { type: String, default: 'general' },
   languageValue: { type: String, default: 'auto' },
   loading: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
-  'update:modelValue', 'update:titleValue', 'update:profileValue',
+  'update:modelValue', 'update:titleValue',
   'update:languageValue', 'run', 'file', 'clear',
 ])
 
@@ -218,11 +199,6 @@ const abilityNote = computed(() =>
 
 const opened = ref([])
 const activeSample = ref('')
-const dictOpen = ref(false)
-
-const activeProfile = computed(
-  () => props.profiles.find((p) => p.key === props.profileValue) || null,
-)
 
 const text = computed({
   get: () => props.modelValue,
@@ -413,79 +389,6 @@ function submit() {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-/* 领域包：一行原生控件，不引组件库下拉，避免窄屏多一层浮层 */
-.wb-profile {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 7px 0 9px;
-}
-
-.wb-profile-select {
-  flex: none;
-  height: 26px;
-  padding: 0 24px 0 8px;
-  font-family: inherit;
-  font-size: 11.5px;
-  color: var(--ink);
-  background: var(--surface-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  transition: border-color var(--dur-press) var(--ease);
-}
-
-.wb-profile-select:hover,
-.wb-profile-select:focus-visible {
-  border-color: var(--brand-red);
-  outline: none;
-}
-
-.wb-profile-note {
-  min-width: 0;
-  font-size: 10.5px;
-  color: var(--muted);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.sample-chip {
-  flex: none;
-  max-width: 100%;
-  padding: 3px 8px;
-  font-family: inherit;
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--ink-2);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-left: 2px solid transparent;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background var(--dur-press) var(--ease), border-color var(--dur-press) var(--ease), color var(--dur-press) var(--ease);
-}
-
-.sample-chip:hover {
-  background: var(--surface-3);
-  border-color: var(--line-strong);
-  color: var(--ink);
-}
-
-/* 选中态：填充 + 左侧墨色条，比单改描边更容易分辨 */
-.sample-chip.is-active {
-  background: var(--surface-3);
-  border-color: var(--line-strong);
-  border-left-color: var(--brand);
-  color: var(--ink);
-  font-weight: 500;
 }
 
 /* ---------- 输入区 ---------- */
