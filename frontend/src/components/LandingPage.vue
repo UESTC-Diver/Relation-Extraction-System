@@ -13,12 +13,7 @@
     <header class="lp-nav-wrap" :class="{ 'is-scrolled': scrolled }">
       <nav class="lp-nav" aria-label="页面导航">
         <a class="lp-wordmark" href="/" aria-label="文本关系抽取系统，返回首页">
-          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect x="3" y="5" width="22" height="24" rx="1.5" fill="#f6f3ea" />
-            <path d="M7 12h14M7 17h10M7 22h14" stroke="#1e1c18" stroke-width="1.4" stroke-linecap="round" opacity=".55" />
-            <path d="M9 24.5 24 24.5" stroke="#a8322a" stroke-width="2" stroke-linecap="round" />
-            <circle cx="24" cy="24.5" r="3.2" fill="#a8322a" />
-          </svg>
+          <BrandMark />
           <span>文本关系抽取系统</span>
         </a>
 
@@ -53,7 +48,7 @@
     <main id="lp-main">
       <!-- ===================== 首屏：通栏头条 + 接口契约面板 ===================== -->
       <section class="lp-hero" aria-labelledby="lp-headline">
-        <div class="lp-frame">
+        <div class="lp-frame reveal">
           <h1 id="lp-headline" class="lp-headline">
             <span class="lp-headline-wide">从一段中文新闻，<br />抽出带出处的三元组。</span>
             <span class="lp-headline-narrow">从一段新闻，<br />抽出带出处的三元组。</span>
@@ -79,7 +74,7 @@
         <!-- 【创新点 1】接口契约面板：真实抽取结果 + 字段名/值，可调用真实接口复现 -->
         <div class="lp-sheet-wrap" id="proof-sheet">
           <div class="lp-frame">
-            <div class="lp-sheet" :class="{ 'is-done': runState === 'done' }" data-ui>
+            <div class="lp-sheet reveal" :class="{ 'is-done': runState === 'done' }" data-ui>
               <div class="lp-sheet-head">
                 <div>
                   <h2 class="lp-sheet-title">{{ demo.title }}</h2>
@@ -170,7 +165,7 @@
       <!-- ===================== 价值段：主视觉接替深色锚点 ===================== -->
       <section id="closing" class="lp-section lp-closesec" aria-label="产品主张">
         <div class="lp-frame">
-          <div class="lp-close-copy">
+          <div class="lp-close-copy reveal">
             <h2 class="lp-h2">每一条关系，都能回到原文</h2>
             <p class="lp-body">粘一段中文或英文消息进来，拿回可核对的实体、关系与证据句。点开任意一条，就能看见它从哪句话来。</p>
             <a class="lp-close-link" href="#method">看它怎么工作 <span aria-hidden="true">↓</span></a>
@@ -200,7 +195,7 @@
       <!-- ===================== 能力：常驻详情切换器（点击固定，不再随鼠标消失） ===================== -->
       <section id="capabilities" class="lp-section lp-capabilities" aria-labelledby="lp-cap-title">
         <div class="lp-frame">
-          <div class="lp-sec-head">
+          <div class="lp-sec-head reveal">
             <h2 id="lp-cap-title" class="lp-h2">能力</h2>
           </div>
 
@@ -230,8 +225,9 @@
                   v-for="(item, i) in filtered"
                   :key="item.name"
                   :ref="(el) => setCapRef(el, i)"
-                  class="lp-cap-item"
+                  class="lp-cap-item reveal"
                   :class="{ 'is-selected': i === selected }"
+                  :style="{ '--d': `${Math.min(i, 5) * 60}ms` }"
                   type="button"
                   :aria-pressed="i === selected"
                   @click="selected = i"
@@ -242,7 +238,7 @@
               </div>
             </div>
 
-            <div class="lp-cap-panel" aria-live="polite">
+            <div class="lp-cap-panel reveal" style="--d: 60ms" aria-live="polite">
               <Transition name="lp-cap-swap" mode="out-in">
                 <div v-if="filtered.length" :key="selected" class="lp-cap-detail">
                   <div class="lp-cap-heading">
@@ -266,7 +262,7 @@
       <!-- ===================== 结果看板：真实三元组 ===================== -->
       <section class="lp-section lp-board-sec" aria-labelledby="lp-board-title">
         <div class="lp-frame">
-          <div class="lp-sec-head">
+          <div class="lp-sec-head reveal">
             <h2 id="lp-board-title" class="lp-h2">真实输出样例</h2>
           </div>
 
@@ -274,8 +270,9 @@
             <div
               v-for="(rel, i) in demo.relations"
               :key="`${rel.key}-${i}`"
-              class="lp-board-row"
+              class="lp-board-row reveal"
               :class="{ 'is-open': openRow === i }"
+              :style="{ '--d': `${Math.min(i, 5) * 60}ms` }"
             >
               <button
                 class="lp-board-btn"
@@ -303,11 +300,11 @@
       <!-- ===================== 原理：散乱 → 收束 → 有序 ===================== -->
       <section id="method" class="lp-section lp-method" aria-labelledby="lp-method-title">
         <div class="lp-frame">
-          <div class="lp-sec-head">
+          <div class="lp-sec-head reveal">
             <h2 id="lp-method-title" class="lp-h2">处理流程</h2>
           </div>
 
-          <div class="lp-diagram" aria-hidden="true">
+          <div class="lp-diagram reveal" aria-hidden="true">
             <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid meet" role="presentation">
               <rect
                 v-for="(d, i) in dots"
@@ -323,7 +320,7 @@
           </div>
 
           <div class="lp-method-cols">
-            <div v-for="step in methodSteps" :key="step.name" class="lp-method-col">
+            <div v-for="(step, i) in methodSteps" :key="step.name" class="lp-method-col reveal" :style="{ '--d': `${i * 60}ms` }">
               <h3 class="lp-h3">{{ step.name }}</h3>
               <p class="lp-body">{{ step.detail }}</p>
             </div>
@@ -334,11 +331,11 @@
       <!-- ===================== 界面一览：四张真实截图 ===================== -->
       <section class="lp-section lp-views" aria-labelledby="lp-views-title">
         <div class="lp-frame">
-          <div class="lp-sec-head">
+          <div class="lp-sec-head reveal">
             <h2 id="lp-views-title" class="lp-h2">工作台的四个视图</h2>
           </div>
           <div class="lp-view-grid">
-            <figure v-for="v in views" :key="v.src" class="lp-view">
+            <figure v-for="(v, i) in views" :key="v.src" class="lp-view reveal" :style="{ '--d': `${i * 60}ms` }">
               <div class="lp-view-img" :style="{ '--ix': v.x, '--iy': v.y }">
                 <img :src="v.src" :alt="v.alt" width="1440" height="900" loading="lazy" />
               </div>
@@ -374,15 +371,16 @@
       <!-- ===================== FAQ ===================== -->
       <section id="faq" class="lp-section lp-faq" aria-labelledby="lp-faq-title">
         <div class="lp-frame">
-          <div class="lp-sec-head">
+          <div class="lp-sec-head reveal">
             <h2 id="lp-faq-title" class="lp-h2">常见问题</h2>
           </div>
           <div class="lp-faq-stack">
             <div
               v-for="(item, i) in faqs"
               :key="i"
-              class="lp-faq-card"
+              class="lp-faq-card reveal"
               :class="{ 'is-open': openFaq === i }"
+              :style="{ '--d': `${Math.min(i, 5) * 60}ms` }"
             >
               <button
                 class="lp-faq-q"
@@ -433,6 +431,8 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
+import BrandMark from './BrandMark.vue'
+import { useReveal } from '../composables/useReveal'
 import demoData from '../data/landing-demo.json'
 
 /* ------------------------------------------------------------------
@@ -617,9 +617,11 @@ const progress = ref(0)
 function closeMenu() { menuOpen.value = false }
 
 /* ------------------------------------------------------------------
-   动效：默认全部可见；只在 JS 挂载成功且未开启 reduced-motion 时，
-   给首屏做一次淡入。其余区块静态呈现，不用滚动触发的逐个上浮。
+   滚动显现交给共用 composable：默认全部可见，只在挂载成功且未开启
+   reduced-motion 时按区块进入视口逐次上浮，每个区块只播一次。
    ------------------------------------------------------------------ */
+useReveal('.lp')
+
 let navObserver = null
 let onScroll = null
 
@@ -634,9 +636,6 @@ onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
 
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    document.documentElement.classList.add('lp-anim')
-  }
   syncIndicators()
 
   // 只用来高亮导航当前区块，不控制任何内容的可见性
@@ -651,7 +650,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.body.classList.remove('lp-active')
   document.body.style.overflow = ''
-  document.documentElement.classList.remove('lp-anim')
   window.removeEventListener('scroll', onScroll)
   navObserver?.disconnect()
 })
@@ -785,16 +783,6 @@ ul { padding: 0; list-style: none; }
 .lp-headline-rule {
   display: block; width: min(100%, 340px); height: 3px; margin-top: 24px;
   background: var(--red);
-}
-
-/* 唯一一次入场：首屏标题 + 说明 + 行动；其余区块一律静态。
-   终态是默认，无脚本或 reduced-motion 时内容完整可读。 */
-html.lp-anim .lp-hero .lp-frame {
-  animation: lpEnter var(--dur-move) var(--ease) both;
-}
-@keyframes lpEnter {
-  from { opacity: 0; transform: translateY(32px); }
-  to { opacity: 1; transform: none; }
 }
 
 .lp-hero-row {

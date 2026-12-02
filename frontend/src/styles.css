@@ -646,8 +646,27 @@ h1.u-serif, h2.u-serif, h3.u-serif {
 }
 
 /* ============================================================
+   滚动显现（首页 + 原理页共用）：区块进入视口时上浮 32px 并淡入一次。
+   触发 = 区块顶边越过视口下沿 48px；只播一次，不随来回滚动重播。
+   错开用 --d，单组最多 6 项 × 60ms = 360ms，落在 400ms 上限内。
+   默认（无脚本 / reduced-motion）就是终态，内容完整可读。
+   ============================================================ */
+.reveal { opacity: 1; transform: none; }
+html.reveal-anim .reveal { opacity: 0; transform: translateY(32px); }
+html.reveal-anim .reveal.is-in {
+  animation: revealRise var(--dur-entrance) var(--ease) var(--d, 0ms) both;
+}
+@keyframes revealRise {
+  from { opacity: 0; transform: translateY(32px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.reveal-anim .reveal { opacity: 1 !important; transform: none !important; animation: none !important; }
+}
+
+/* ============================================================
    工作台的三个动作：结果落纸 / 朱红扫光 / 红笔划线
-   与首页唯一的首屏淡入共用同一组时长与曲线。
+   与首页滚动显现共用同一组时长与曲线。
    全部只动 transform + opacity，可合成、不触发布局。
    ============================================================ */
 @keyframes appResultIn {

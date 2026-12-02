@@ -22,17 +22,7 @@
 
     <header class="appbar">
       <a class="appbar-brand" href="/" title="返回首页" aria-label="文本关系抽取系统，返回首页">
-        <svg class="appbar-logo" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-          <path
-            d="M8.1 8.4 L18.1 11 M8.5 10 L11.2 17.2 M18.4 12.6 L14.6 18.2"
-            stroke="#ddd5c2"
-            stroke-width="1.3"
-            stroke-linecap="round"
-          />
-          <circle cx="6.6" cy="7.8" r="3.1" fill="#201e19" />
-          <circle cx="20.2" cy="10.6" r="3.1" fill="#201e19" />
-          <circle cx="13" cy="20" r="3.1" fill="#a8322a" />
-        </svg>
+        <BrandMark class="appbar-logo" />
         <h1 class="appbar-name">文本关系抽取系统</h1>
       </a>
 
@@ -357,6 +347,7 @@ import {
 } from './utils/export'
 import { syncEntities as buildSyncedEntities } from './utils/entities'
 import LandingPage from './components/LandingPage.vue'
+import BrandMark from './components/BrandMark.vue'
 
 // 首页是默认入口，保持同步渲染，避免首屏闪烁。工作台组件拆成异步 chunk：
 // 访问 / 不下载表格、统计与 ECharts；打开 /app 或切到对应页签时才加载，

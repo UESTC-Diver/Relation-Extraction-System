@@ -4,7 +4,7 @@
 
     <header class="tp-nav">
       <a class="tp-brand" href="/" aria-label="文本关系抽取系统，返回首页">
-        <span class="tp-brand-mark">抽</span>
+        <BrandMark class="tp-brand-mark" />
         <span>文本关系抽取系统</span>
       </a>
       <nav class="tp-links" aria-label="页内导航">
@@ -16,22 +16,16 @@
     </header>
 
     <main id="tp-main" class="tp-main">
-      <section class="tp-hero">
+      <section class="tp-hero reveal">
         <h1>一段新闻，怎么变成三元组</h1>
         <p class="tp-lede">
           系统不调用大模型，也不联网。中文走一条确定性的流水线：分句 → 实体识别 →
           触发词匹配 → 句式模板 → 输出三元组。每一步都能在结果里回指到原文。
         </p>
-        <div class="tp-hero-strip">
-          <span><b>6</b> 类实体</span>
-          <span><b>19</b> 类关系</span>
-          <span><b>22</b> 篇金标准</span>
-          <span><b>F1 0.921</b> 实测</span>
-        </div>
       </section>
 
       <!-- ==================== 流程图：每一步都写清输入与输出 ==================== -->
-      <section id="pipeline" class="tp-section">
+      <section id="pipeline" class="tp-section reveal">
         <div class="tp-sec-head">
           <h2>五步流水线</h2>
           <p>同一份纯文本，逐层收敛成带出处的结构化关系。</p>
@@ -78,7 +72,7 @@
       </section>
 
       <!-- ==================== 关系类型：真实金标准例句 ==================== -->
-      <section id="relations" class="tp-section">
+      <section id="relations" class="tp-section reveal">
         <div class="tp-sec-head">
           <h2>19 类关系，每类一个原文例句</h2>
           <p>下表例句全部取自内置金标准集的实际抽取结果，不是为说明另造的句子。</p>
@@ -109,13 +103,13 @@
       </section>
 
       <!-- ==================== 引擎取舍 ==================== -->
-      <section id="engine" class="tp-section">
+      <section id="engine" class="tp-section reveal">
         <div class="tp-sec-head">
           <h2>引擎取舍</h2>
           <p>中文主线自研规则，英文作为扩展能力，两者输出同一套 schema。</p>
         </div>
         <div class="tp-engine-grid">
-          <article class="tp-engine-card tp-engine-main">
+          <article class="tp-engine-card tp-engine-main reveal">
             <span class="tp-engine-badge">主线</span>
             <h3>中文 · 词典 + 规则</h3>
             <p>
@@ -128,7 +122,7 @@
               <li>机构名归一：剥离「有限公司 / 集团」等后缀合并节点</li>
             </ul>
           </article>
-          <article class="tp-engine-card">
+          <article class="tp-engine-card reveal" style="--d: 60ms">
             <span class="tp-engine-badge tp-engine-badge-alt">扩展</span>
             <h3>英文 · spaCy</h3>
             <p>
@@ -144,7 +138,7 @@
         </div>
       </section>
 
-      <section class="tp-closing">
+      <section class="tp-closing reveal">
         <h2>想看它实际跑一遍？</h2>
         <p>工作台支持粘贴文本或上传 .txt 文件，结果可导出为 CSV / JSON / Markdown / GraphML / Cypher。</p>
         <a href="/app" class="tp-cta">进入工作台 →</a>
@@ -159,7 +153,11 @@
 </template>
 
 <script setup>
+import BrandMark from './BrandMark.vue'
+import { useReveal } from '../composables/useReveal'
 import examples from '../data/relation-examples.json'
+
+useReveal('.theory')
 
 const demoText = '9月5日，腾讯控股宣布以每股58美元的价格收购搜狗公司全部流通股，交易总金额约为35亿美元。'
 const demoTriples = [
@@ -205,7 +203,7 @@ const relationRows = order.map(([key, label]) => {
   border-bottom: 1px solid var(--line);
 }
 .tp-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-size: var(--brand-scale-2); font-weight: 500; }
-.tp-brand-mark { display: grid; place-items: center; width: 28px; height: 28px; background: var(--brand-red); color: #fff; font-size: 14px; border-radius: 2px; }
+.tp-brand-mark { width: 28px; height: 28px; color: var(--ink); }
 .tp-links { display: flex; align-items: center; gap: 22px; font-size: var(--brand-scale-1); }
 .tp-links a { color: var(--muted); text-decoration: none; }
 .tp-links a:hover { color: var(--accent); }
@@ -215,10 +213,6 @@ const relationRows = order.map(([key, label]) => {
 .tp-hero { padding: 72px 0 56px; border-bottom: 1px solid var(--line-strong); }
 .tp-hero h1 { margin: 0 0 20px; font-size: 44px; line-height: 1.2; font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; }
 .tp-lede { max-width: 720px; margin: 0; font-size: var(--brand-scale-2); line-height: 1.9; color: var(--ink-2); }
-.tp-hero-strip { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 36px; }
-.tp-hero-strip span { font-size: var(--brand-scale-1); color: var(--muted); }
-.tp-hero-strip b { display: block; font-size: var(--brand-scale-4); color: var(--ink); line-height: 1.2; }
-
 .tp-section { padding: 64px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 24px; }
 .tp-sec-head { margin-bottom: 32px; }
 .tp-sec-head h2 { margin: 0 0 10px; font-size: var(--brand-scale-4); font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; }
