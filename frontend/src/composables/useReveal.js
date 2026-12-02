@@ -1,7 +1,18 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 
 /**
- * 滚动显现：元素进入视口前一行时加 .is-in，只加一次，不回放。
+ * 逐屏显现：一屏一屏地出现，而不是一打开就全在。
+ *
+ * 以 [data-screen] 为单位触发，不是以单个元素为单位：
+ * 屏顶进到视口 62% 以内，这一屏就整组开始，屏内区块按 DOM 顺序
+ * 各错开 90ms（最多五级，450ms 封顶）。这样一屏比视口略高时，
+ * 底部的两行也不会因为"还没滚到"而空着——翻到这一屏，内容就铺满。
+ *
+ * 62% 而不是 85%：85% 时屏顶才刚进视口下沿，轻轻一滚下一屏就开始播，
+ * 人还没看到就先演完了。取 62% 是让内容走到视口下半部才浮现。
+ *
+ * 早先按元素触发、触发线取 innerHeight - 48，元素刚露头就播完，
+ * 滚下去只看到终态，观感是"页面本来就有这些内容"，不是"翻到才出现"。
  *
  * 用 getBoundingClientRect 而不是 IntersectionObserver：整屏跳转（锚点、
  * PageDown、自动化滚动）会让元素从视口下方直接跨到视口上方，IO 两端都不
@@ -10,18 +21,42 @@ import { onBeforeUnmount, onMounted } from 'vue'
  * CSS 默认态就是终态；只有 JS 挂载成功且未开启 reduced-motion 才加
  * html.reveal-anim，让初始态生效。脚本报错时内容依然完整可读。
  */
+const STEP = 90
+const MAX_STEPS = 5
+const ENTER_RATIO = 0.62
+
 export function useReveal(rootSelector) {
   let frame = 0
   let els = []
+  let screens = []
   let onScroll = null
   let onResize = null
 
+  /* 按屏分组，并按屏内顺序分配错开时长：越靠后的区块等得越久。 */
+  function buildScreens() {
+    const map = new Map()
+    for (const el of els) {
+      const screen = el.closest('[data-screen]') || document.body
+      const bucket = map.get(screen)
+      if (bucket) bucket.push(el)
+      else map.set(screen, [el])
+    }
+    screens = [...map.entries()].map(([el, items]) => {
+      items.forEach((item, i) => {
+        item.style.setProperty('--d', `${Math.min(i, MAX_STEPS) * STEP}ms`)
+      })
+      return { el, items, done: false }
+    })
+  }
+
   function sync() {
     frame = 0
-    const enterLine = window.innerHeight - 48
-    for (const el of els) {
-      if (el.classList.contains('is-in')) continue
-      if (el.getBoundingClientRect().top < enterLine) el.classList.add('is-in')
+    const enterLine = window.innerHeight * ENTER_RATIO
+    for (const screen of screens) {
+      if (screen.done) continue
+      if (screen.el.getBoundingClientRect().top >= enterLine) continue
+      for (const el of screen.items) el.classList.add('is-in')
+      screen.done = true
     }
   }
 
@@ -34,6 +69,7 @@ export function useReveal(rootSelector) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     document.documentElement.classList.add('reveal-anim')
     els = [...document.querySelectorAll(`${rootSelector} .reveal`)]
+    buildScreens()
     onScroll = queue
     onResize = queue
     window.addEventListener('scroll', queue, { passive: true })
@@ -47,6 +83,7 @@ export function useReveal(rootSelector) {
     if (onResize) window.removeEventListener('resize', onResize)
     cancelAnimationFrame(frame)
     els = []
+    screens = []
   })
 
   return { queue }
