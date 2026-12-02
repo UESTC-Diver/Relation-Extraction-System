@@ -6,21 +6,21 @@
 
 用户粘贴一段新闻（中文或英文，或上传 `.txt / .md / .text / .pdf / .docx` 文件），系统自动完成**分句 → 分词 → 实体识别 → 关系抽取 → 三元组输出 → 图谱可视化**，并以「实体高亮标注 / 三元组表格 / 节点-关系图 / 统计洞察」四种形式呈现。**双引擎架构体现技术选型的思考**：中文侧自研「词典 + 触发词规则」引擎（手写规则的工作量、零模型依赖、确定性可复现）；英文侧接 spaCy 成熟模型（NER + 依存句法，体现"什么时候该用现成工具"的判断），两者输出**同一套三元组 schema**，工作台顶部的「自动 / 中文 / English」切换即可体验。
 
-在核心链路之上，保留两层真正服务于"可信"的能力：**可解释性**（每条关系都能展开命中策略、触发词、模板骨架、类型约束与置信度构成，证据句与原文联动）与**人工校正 + 评测闭环**（改边界、改三元组、存历史；内置 22 篇 / 80 条金标准跑 P/R/F1，配消融实验与 ADR 记录取舍）。对外部署另有一层最小安全集（来源白名单、限流、上传沙箱、结构化日志）。核心抽取链路全部在本机完成，不调用云端模型、不联网。
+在核心链路之上，保留两层真正服务于"可信"的能力：**可解释性**（每条关系都能展开命中策略、触发词、模板骨架、类型约束与置信度构成，证据句与原文联动）与**人工校正**（改边界、改三元组、存历史，留改动痕迹）。量化证据放在开发者侧：内置 22 篇 / 80 条金标准的 CLI 评测、消融实验与 ADR 记录取舍，不占产品界面。对外部署另有一层最小安全集（来源白名单、限流、上传沙箱、结构化日志）。核心抽取链路全部在本机完成，不调用云端模型、不联网。
 
-> **3.0.0 起把系统收敛为三个入口。** 1.x–2.x 期间叠加过的知识库、案卷、规则实验室、复核、批量、领域包、标注闭环、项目包与离线报告已下线，原因见 [ADR 0009](docs/decisions/0009-converge-to-core.md)——不是为了少做，而是让主路径唯一、讲得透。其余取舍见 [`docs/decisions/`](docs/decisions/)。
+> **3.0.0 起把系统收敛为三个入口。** 1.x–2.x 期间叠加过的知识库、案卷、规则实验室、复核、批量、领域包、标注闭环、项目包与离线报告已下线，原因见 [ADR 0009](docs/decisions/0009-converge-to-core.md)。**3.1.0 再做一次表达层收敛**：标题衬线、动效收敛到一次淡入、删微标签与 AI 插画；界面评测台退守命令行（CLI 与消融照常可跑），理由见 [ADR 0010](docs/decisions/0010-de-slop-and-drop-ui-eval.md)。不是为了少做，而是让主路径唯一、讲得透。其余取舍见 [`docs/decisions/`](docs/decisions/)。
 
 站点只有三个入口，首屏不直接摆业务表单：
 
 | 路径 | 页面 | 职责 |
 | --- | --- | --- |
 | `/` | 产品首页（`LandingPage.vue`） | 用真实结果说明系统做什么，把访问者送到工作台 |
-| `/app` | 抽取工作台（`App.vue`） | 输入、抽取、核对、人工校正、查历史、跑评测 |
+| `/app` | 抽取工作台（`App.vue`） | 输入、抽取、核对、人工校正、查历史 |
 | `/theory` | 原理说明（`TheoryPage.vue`） | 抽取流水线图解 + 19 类关系的真实例句图例 |
 | `/app?record=12#triples` | 结果深链 | 打开即复现第 12 条历史记录并停在三元组页 |
 | 其他路径 | 品牌 404 | 引导回首页或工作台 |
 
-首页用到的都是真实产物：演示三元组由 `app.nlp.pipeline.analyze()` 对内置示例跑出，视图是 `docs/screenshots/` 里的实际截图；没有编造客户数、证言或价格，也不放评测报告与操作说明——界面本身可点、可切换、可下钻。首页初始加载不触碰业务 API，后端未启动时也能正常展示；只有主动点「调用接口重跑」才会打 `/api/extract`。评测数据只在 [`backend/eval/REPORT.md`](backend/eval/REPORT.md) 与本文第九节维护，不进首页。
+首页用到的都是真实产物：演示三元组由 `app.nlp.pipeline.analyze()` 对内置示例跑出，视图是 `docs/screenshots/` 里的实际截图；没有编造客户数、证言或价格，也不放评测报告与操作说明——界面本身可点、可切换、可下钻。首页初始加载不触碰业务 API，后端未启动时也能正常展示；只有主动点「调用接口重跑」才会打 `/api/extract`。视觉按"界面即校对稿"的支点设计：标题衬线如铅字，正文无衬线保可读，朱红只用于圈注与证据；评测数据只在 [`backend/eval/REPORT.md`](backend/eval/REPORT.md) 与本文第九节维护。
 
 ![产品首页](docs/screenshots/60-landing-1440.png)
 
@@ -41,24 +41,24 @@
 | **历史记录** | 页面初始化时的示例抽取仅作预览、**不写库**（避免刷新产生重复记录）；主动抽取或点击「存入历史」才入库，支持 FTS5 `trigram` 中文子串检索（短词自动回退 LIKE）、分页、载入复现、单条删除与一键清空 |
 | **人工校正** | 三元组表格支持新增、修改、删除、**撤销 / 重做**（按钮与 `Ctrl/⌘ + Z`、`+ Shift + Z`）；点「保存校正」写回历史，保存后提示新增 / 删除条数，`rule_base` 区分自动与手工，人工行标注「人工」；实体清单的「校正」入口可改**实体边界、类型与归一写法**、增删实体，改动写入 `entity_corrections` 留痕；人工新增关系带进来的实体会随三元组一起回写记录快照与计数，未指定证据句的关系记为 `-1` 而不是错指到第 0 句；预览态可直接「保存为新记录」，已有记录也能「另存副本」不覆盖原件 |
 | **可解释性** | 每条三元组带一个 `explanation`：命中策略与判定方式、命中的触发词、句式模板骨架（如 `A宣布正式收购了B`）、类型约束（`组织机构 → 组织机构`）、置信度构成公式、证据句与 4 步判定链。三元组表格展开行即可看到；历史记录由同一份纯函数重建。解释字段不参与判定，P/R/F1 不变 |
-| **效果评测** | 内置 **22 段**人工标注金标准集（80 条关系），CLI（`eval/run_eval.py --json`）与界面评测台共用同一套 `app/nlp/evaluation.py` 算法，输出整体与分类型指标及漏抽/误抽明细，界面侧额外保留历史回归曲线 |
+| **效果评测**（开发者 CLI，3.1.0 起不进界面） | 内置 **22 段**人工标注金标准集（80 条关系），`python eval/run_eval.py --json` 输出 P/R/F1、分类型指标与漏抽/误抽明细。3.1.0 移除界面评测台与 4 个 `/api/eval*` 接口，评测退守命令行，理由见 ADR 0010 |
 | **消融实验**（2.8.0） | `python eval/ablation.py` 用进程内 patch 逐个关掉三项手写机制重跑 22 篇金标准，**不改生产代码**：指代消解 −0.049 F1、主语链 −0.013、触发词容错 −0.013，三项全关 −0.075（F1 0.921→0.846）。证明每项机制都有可测贡献，工作量和思考是数字而非描述；3 条 pytest 守住「关掉机制必须变差」与「patch 不泄漏」 |
-| **技术决策记录**（2.8.0 起，3.0.0 更新） | [`docs/decisions/`](docs/decisions/) 六篇 ADR：中文自研规则不用 LTP/BERT、英文用 spaCy、推断关系强隔离、下线演示层功能、下线信息甄别与断言极性、**收敛为三个入口**。每篇按「背景 / 考虑过的方案 / 决策 / 取舍理由 / 事后证据」写，回答"为什么这么做而不是更省事的做法"——包括做过又撤掉的功能为什么撤，这是答辩时可复述、可追问的思考证据 |
+| **技术决策记录**（2.8.0 起，3.1.0 更新） | [`docs/decisions/`](docs/decisions/) 七篇 ADR：中文自研规则不用 LTP/BERT、英文用 spaCy、推断关系强隔离、下线演示层功能、下线信息甄别与断言极性、收敛为三个入口、**去 AI 味与评测退守命令行**。每篇按「背景 / 考虑过的方案 / 决策 / 取舍理由 / 事后证据」写，回答"为什么这么做而不是更省事的做法"——包括做过又撤掉的功能为什么撤，这是答辩时可复述、可追问的思考证据 |
 | **原理说明页**（3.0.0） | `/theory`：一张 SVG 流水线图（分句 → 分词 → 实体四通道 → 指代/主语链 → 关系模板与触发词 → 归一去重）+ 19 类关系的真实例句图例（从金标准实际抽取，覆盖不到的诚实标注缺口），让"系统怎么工作"不只在 README 里 |
-| **交互体验** | 内置 4 条中文新闻示例（一键切换并自动抽取）、空状态引导、字数计数、错误提示、响应式布局（≤1120px 单列，≤720px 顶栏与页签自动换行且 390px 无横向溢出）；结果与证据双向联动（表格→原文定位、图谱→三元组下钻、统计→原文定位）；长文本按 40 块分批挂载并配抽取骨架屏；图谱超过 80 个节点自动降级为环形布局 |
+| **交互体验** | 内置 4 条中文新闻示例（一键切换并自动抽取）、空状态引导、字数计数、错误提示、响应式布局（≤1120px 单列，≤720px 顶栏与页签自动换行且 390px 无横向溢出）；结果与证据双向联动（表格→原文定位、图谱→三元组下钻、统计→原文定位）；长文本按 40 块分批挂载；图谱超过 80 个节点自动降级为环形布局。3.1.0 起全站标题衬线、正文无衬线，动效只剩一次首屏淡入，reduced-motion 下全关 |
 | **上线最小安全集** | CORS 默认只放行本机开发源（不再 `*`）、per-IP 滑动窗口限流、全局请求体上限、上传扩展名 + magic bytes 双检、PDF 页数上限与解析硬超时、DOCX 解压体积检查、结构化访问日志与 `X-Request-ID`；完整配置清单与生产 checklist 见 `backend/.env.example` |
 
 ### 界面截图
 
-以下均为 3.0.0 在 1440×900 / 390×844 真实浏览器截图，不是示意图。
+以下均为 3.1.0 在 1440×900 / 390×844 真实浏览器截图，不是示意图。
 
-首页首屏：标题、主行动与「接口契约面板」（点左侧句子，右侧列出真实字段值，可现场重跑 `/api/extract`）。
+首页首屏：恢复最初封面文案，衬线标题 + 主行动 +「接口契约面板」（点左侧句子，右侧列出真实字段值，可现场重跑 `/api/extract`）。
 
 ![首页首屏](docs/screenshots/60-landing-1440.png)
 
-首页「能力」切换器（点击或方向键固定选中，右侧详情卡常驻）与纸墨朱价值段：
+首页「能力」切换器（点击或方向键固定选中，右侧详情卡常驻）与纸墨朱价值段（纯 CSS 校样批注几何，无 AI 生成插画）：
 
-| 能力切换器 | 价值段：原创 SVG 校样批注主视觉 |
+| 能力切换器 | 价值段：纯 CSS 校样批注主视觉 |
 | --- | --- |
 | ![能力切换器](docs/screenshots/72-landing-capabilities.png) | ![价值段](docs/screenshots/73-landing-closing.png) |
 
@@ -82,9 +82,7 @@
 
 ![为什么抽出来](docs/screenshots/66-explain.png)
 
-界面化评测台：一键跑 P/R/F1，实测 **P 0.972 / R 0.875 / F1 0.921 / Macro-F1 0.894**，并保留 F1 回归曲线与逐条漏抽/误抽明细。
-
-![评测台](docs/screenshots/67-eval.png)
+量化证据改为开发者命令行：`python eval/run_eval.py --json` 实测 **P 0.972 / R 0.875 / F1 0.921 / Macro-F1 0.894**，`python eval/ablation.py` 给出逐项机制贡献；不占产品界面（ADR 0010）。
 
 390px 窄屏：顶栏与页签自动换行、输入框完整可见，无横向溢出。
 
@@ -106,11 +104,11 @@
 界面语言按一套固定纪律构建，不是逐处调出来的：
 
 - **支点**：每一条抽取结果都钉在原文的某句话上。界面因此按校对稿设计，正文是原件（全界面唯一 16px 阅读字号），彩色只负责标出证据位置，表格和图谱是批注的索引。
-- **共享字阶**：首页 14 / 16 / 20 / 32 / 56 五档与工作台三档都引用 `:root` 的 `--brand-scale-*`；工作台密集表格保留 12px caption 密度对；间距只用 2 / 4 / 8 / 12 / 16 / 24 / 32 / 48；圆角全站一个决定，4px。
+- **共享字阶**：首页 14 / 16 / 20 / 32 / 48 五档与工作台三档都引用 `:root` 的 `--brand-scale-*`；工作台密集表格保留 12px caption 密度对；间距只用 2 / 4 / 8 / 12 / 16 / 24 / 32 / 48；圆角全站一个决定，4px。
 - **两页共用一张纸**：品牌色值只在 `styles.css` 的 `:root` 定义一次（纸底 `#f6f3ea` / 纸面 `#fffdf6` / 纸影 `#ebe5d6` / 墨 `#1e1c18` / 灰墨 `#615d52` / 朱 `#a8322a` / 深墨 `#201e19`），首页、工作台、404 与 Element Plus 皮肤都引用同一组 `--brand-*`；层次靠纸色明度阶而不是描边，19 类实体与关系的数据色保持独立不动。
-- **动效统一**：`styles.css` 的 `:root` 是全站唯一节奏源 —— 单一曲线 `cubic-bezier(0.22, 1, 0.36, 1)`、六档时长（按压 140 / 交换 200 / 状态 300 / 位移 500 / 显现 700 / 扫光 600ms）；只动 `transform` 与 `opacity`，`prefers-reduced-motion` 下只留终态。
-- **三处跨页签名**：抽取完成时结果容器一次入场 + 朱红扫光；页签指示条按真实 `offsetLeft` 单条滑动；点三元组定位证据句时句下朱线划入。高频列表（句子 / 表格 / 下拉项）不做 stagger，切页签不重播入场。
-- 西文与数字用本地引入的 Space Grotesk（latin 子集 22KB），中文回退系统栈，数字统一 `tabular-nums`。
+- **动效统一**：`styles.css` 的 `:root` 是全站唯一节奏源 —— 单一曲线 `cubic-bezier(0.22, 1, 0.36, 1)`、六档时长（按压 140 / 交换 200 / 状态 300 / 位移 500 / 显现 700 / 扫光 600ms）；只动 `transform` 与 `opacity`，`prefers-reduced-motion` 下只留终态。3.1.0 起首页入场收敛为一次首屏淡入，不再有逐区块 reveal 与错开动画。
+- **跨页签名**：朱线是唯一贯穿的签名细节——首页朱笔下划线、工作台证据定位的句下朱线、首页价值段的朱圈批注；页签指示条按真实 `offsetLeft` 单条滑动。高频列表（句子 / 表格 / 下拉项）不做 stagger，切页签不重播入场。
+- 标题用中文衬线系统栈（宋体 / 思源宋体），正文用无衬线系统栈，都离线可用、无网络字体；数字统一 `tabular-nums`。
 
 ### 首页：可交互的产品入口
 
@@ -153,7 +151,7 @@
 │  ├─ app/
 │  │  ├─ main.py              # FastAPI 入口：SPA 托管、GZip、CORS、限流/体限/日志、路由注册
 │  │  ├─ db.py                # SQLite 建表、幂等迁移、FTS5、增量计数、records/relations 读写
-│  │  ├─ store.py             # 评测历史查询层（保存/列出/读取 eval_runs）
+│  │  ├─ store.py             # 人工校正留痕查询层（eval_runs 已随界面评测台删除）
 │  │  ├─ security.py          # 来源白名单、限流、请求体上限
 │  │  ├─ samples.py           # 4 条内置中文新闻示例
 │  │  ├─ nlp/
@@ -161,7 +159,7 @@
 │  │  │  ├─ tokenizer.py      # 分句 + jieba 分词（注入自定义词典）
 │  │  │  ├─ entity.py         # 实体识别（词典/后缀/上下文/词性 四通道 + 重叠消解）
 │  │  │  ├─ relation.py       # 关系抽取（句式模板优先、触发词扫描兜底、去重与置信度）
-│  │  │  ├─ evaluation.py     # P/R/F1 评测核心，CLI 与界面评测台共用
+│  │  │  ├─ evaluation.py     # P/R/F1 评测核心，CLI 与消融共用一处实现
 │  │  │  ├─ explanation.py    # 把一条三元组还原成「为什么抽出来」（纯函数，不参与判定）
 │  │  │  ├─ english.py        # 英文引擎：spaCy NER + 依存句法，同 schema 输出
 │  │  │  ├─ language.py       # 语言自动识别：CJK 占比确定性判别，auto 分流
@@ -169,7 +167,7 @@
 │  │  └─ routers/
 │  │     ├─ extract.py        # /api/extract、/api/extract/file、/api/health
 │  │     ├─ meta.py           # /api/records（含人工校正）、/stats、/samples、/schema
-│  │     └─ quality.py        # /api/eval*、/api/records/{id}/entities
+│  │     └─ quality.py        # /api/records/{id}/entities（实体校正；评测已退守 CLI）
 │  ├─ data/app.db             # SQLite 运行时数据（WAL 模式；已移出 git 跟踪）
 │  ├─ .env.example            # 生产配置清单与最小 checklist（代码不自动加载 .env）
 │  ├─ devtools/check.py       # 离线自检脚本：对内置示例跑抽取并打印结果
@@ -178,11 +176,11 @@
 │  │  ├─ run_eval.py          # CLI 入口，调用 nlp/evaluation.py（--json 可机读输出）
 │  │  ├─ ablation.py          # 消融实验：进程内 patch 逐项关掉机制重跑，不改生产代码
 │  │  └─ REPORT.md            # 评测报告：指标、分类型结果、错误分析
-│  ├─ tests/                  # pytest 回归测试（85 条，临时库隔离）
+│  ├─ tests/                  # pytest 回归测试（83 条，临时库隔离）
 │  │  ├─ conftest.py          # 每个用例把 db.DB_PATH 指向 tmp_path，不碰真实 app.db
 │  │  ├─ test_api.py          # 抽取/上传编码/错误码/静态路径穿越
 │  │  ├─ test_features.py     # FTS5/增量计数/健康信息/快照校正
-│  │  ├─ test_features_v13.py # 版本/评测接口/实体级校正/PDF·DOCX 上传
+│  │  ├─ test_features_v13.py # 版本/实体级校正/PDF·DOCX 上传
 │  │  ├─ test_features_v14.py # CORS/请求体上限/限流/伪造魔数/PDF 页上限
 │  │  ├─ test_features_v15.py # 可解释性：解释字段结构与三元组不变
 │  │  ├─ test_corrections.py  # 快照保存/人工校正/实体快照回写
@@ -203,7 +201,7 @@
 │  │  ├─ main.js / styles.css # 按入口挂载、全站设计系统（仅 /app 加载组件库）
 │  │  ├─ element-setup.js     # Element Plus 按需注册 + 中文 locale（工作台动态 chunk）
 │  │  ├─ element-overrides.css# 组件库皮肤覆盖，排在组件库 CSS 之后加载
-│  │  ├─ api/client.js        # Axios 封装（抽取/记录/统计/评测/实体校正）
+│  │  ├─ api/client.js        # Axios 封装（抽取/记录/统计/实体校正）
 │  │  ├─ utils/export.js      # 导出构建：CSV / JSON / MD / GraphML / Cypher
 │  │  ├─ utils/entities.js    # 实体归一、原文定位、校正后的实体同步
 │  │  ├─ utils/labels.js      # 抽取来源 / 规则标签的唯一映射
@@ -218,16 +216,15 @@
 │  │     ├─ RelationGraph.vue  # ECharts 关系图（大图自动降级环形布局）
 │  │     ├─ StatsOverview.vue  # 指标卡、类型分布、句级统计、全库累计
 │  │     ├─ HistoryDrawer.vue  # 历史记录抽屉（检索/载入/删除/清空）
-│  │     ├─ EvalDialog.vue     # 评测台：指标卡、F1 回归曲线、漏抽误抽明细
 │  │     └─ EntityFixDialog.vue# 实体级校正：边界 / 类型 / 归一写法与增删
 │  ├─ tests/                  # Vitest：实体同步 / 标签映射 / 导出列
 │  ├─ eslint.config.js        # ESLint 9 flat config（Vue + browser globals）
-│  ├─ public/                 # favicon.svg、robots.txt、fonts/（本地西文字体）、media/
+│  ├─ public/                 # favicon.svg、robots.txt、media/（系统字体，无网络字体文件）
 │  ├─ dist/                   # 生产构建产物，后端单端口托管
 │  └─ index.html / vite.config.js / package.json
 ├─ docs/
-│  ├─ decisions/              # 6 篇 ADR（0001/0002/0006/0007/0008/0009）
-│  └─ screenshots/            # 首页、工作台四视图、校正、评测、解释、输入入口等实际截图
+│  ├─ decisions/              # 7 篇 ADR（0001/0002/0006/0007/0008/0009/0010）
+│  └─ screenshots/            # 首页、原理页、工作台四视图、校正、解释、窄屏等实际截图
 └─ README.md
 ```
 
@@ -262,7 +259,7 @@ python -m spacy download en_core_web_sm
 国内网络下载模型卡住时，可改用镜像直装 wheel（命令见 `requirements-en.txt` 注释）。未装模型时 `health` 报 `engines.en.available=false`，英文抽取返回 503 提示，**中文与其它功能完全不受影响**——两个引擎按语言分流，互不拖累。
 
 - 接口文档：<http://127.0.0.1:8000/docs>
-- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `3.0.0`）
+- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `3.1.0`）
 
 ### 3A. 前端开发模式（热更新）
 
@@ -323,7 +320,7 @@ python eval/run_eval.py --json     # 机读格式，便于接入 CI
 
 **已知限制（写在明处的失败模式）**：① 「A隶属于B，位于C」这类句式，第二小句的主语会继承成最近的实体 B 而不是话题主语 A，属指代消解范畴，本轮未动；② 词典覆盖偏商业/科技，文化机构与历史人物类文本召回偏低——没有为了这个评测集去补具体词条，否则又变成对着答案调规则。
 
-工作台顶栏「效果评测」是同一套算法的界面入口，额外保留每次运行的 F1 回归曲线与漏抽/误抽明细；`POST /api/eval` 与 CLI 都调用 `app/nlp/evaluation.py`，不会出现两套 P/R/F1 口径。
+3.1.0 起评测不再有界面入口：`/api/eval/gold`、`POST /api/eval`、`/api/eval/runs`、`/api/eval/runs/{id}` 与 `eval_runs` 表一并删除，只留 CLI 与消融两个开发者入口。两者都调用 `app/nlp/evaluation.py`，不存在第二套 P/R/F1 口径；删除理由见 ADR 0010。
 
 ### 6. 接口回归测试
 
@@ -331,7 +328,7 @@ python eval/run_eval.py --json     # 机读格式，便于接入 CI
 cd backend
 python -m pip install -r requirements-dev.txt
 python -m ruff check app tests   # lint 门禁
-python -m pytest -q              # 85 passed
+python -m pytest -q              # 83 passed
 python eval/run_eval.py --json   # F1 ≥ 0.85（当前 0.921）
 
 cd ../frontend
@@ -343,7 +340,7 @@ npm run build
 
 这些步骤与 `.github/workflows/ci.yml` 的 backend / frontend job 一致；`ruff.toml` 只开 `F` / `E9`，聚焦未定义名、未使用导入与语法错误这类会让程序悄悄坏掉的问题。
 
-`tests/conftest.py` 在每个用例里把 `db.DB_PATH` 指向 `tmp_path` 下的临时库，测试不会污染 `backend/data/app.db`。3.0.0 精简时删除了只针对已下线功能的用例（标注闭环、案卷、触发词挖掘、知识库、复核、规则实验室、领域包），保留全部核心链路与安全断言——测试套件从 182 条收敛到 85 条，与当前能力一一对应。
+`tests/conftest.py` 在每个用例里把 `db.DB_PATH` 指向 `tmp_path` 下的临时库，测试不会污染 `backend/data/app.db`。3.0.0 精简时删除了只针对已下线功能的用例（标注闭环、案卷、触发词挖掘、知识库、复核、规则实验室、领域包），3.1.0 再删两个 `/api/eval*` 用例——保留全部核心链路与安全断言，测试套件从 182 条收敛到 83 条，与当前能力一一对应。
 
 前端用 Vitest 覆盖实体归一与实体同步、规则来源标签、CSV / Markdown 的人工校正来源列；ESLint 负责组件与工具脚本的静态检查。
 
@@ -442,7 +439,7 @@ npm run build
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/health` | 健康检查：版本（3.0.0）、19 类关系数、记录数、库大小、FTS5 是否启用、并发上限、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
+| `GET` | `/api/health` | 健康检查：版本（3.1.0）、19 类关系数、记录数、库大小、FTS5 是否启用、并发上限、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
 | `POST` | `/api/extract` | 请求体 `{text, title, save, language}`，返回 `{record_id, result}`；`language` 取 `auto`（默认）/ `zh`（自研规则引擎）/ `en`（spaCy 引擎），结果里回显 `language` / `language_detection`，每条关系带 `explanation`；英文模型缺失返回 503、并发超额返回 429 |
 | `POST` | `/api/extract/file` | `multipart/form-data` 上传 `.txt/.md/.text/.pdf/.docx`（≤2MB），可选 `language` query 参数；纯文本自动识别编码，PDF / DOCX 走本地解析库 |
 
@@ -460,15 +457,13 @@ npm run build
 | `GET` | `/api/samples` | 内置示例新闻 |
 | `GET` | `/api/schema` | 实体类型与关系类型目录（含颜色，供前端渲染）与 `relation_count` |
 
-**评测与实体校正**
+**实体校正**
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/eval/gold` | 内置金标准集（只读），供界面展示用例 |
-| `POST` | `/api/eval` | 跑一次 P/R/F1 评测；`cases` 留空用内置集，`save` 控制是否留历史 |
-| `GET` | `/api/eval/runs` | 评测历史列表（F1 回归曲线数据） |
-| `GET` | `/api/eval/runs/{id}` | 单次评测的完整报告 |
 | `PUT` | `/api/records/{id}/entities` | 实体级校正：替换实体数组并写入 `corrections` 留痕 |
+
+评测在 3.1.0 退守 CLI（`eval/run_eval.py` 与 `eval/ablation.py`），不占 API 与界面，见 ADR 0010。
 
 `result` 结构：
 
@@ -547,7 +542,6 @@ CREATE TABLE relations (
 | --- | --- |
 | `counters` | 单行增量计数（记录 / 字数 / 实体 / 关系 / 耗时总和），写路径同步维护，启动时从 `records` 重算一次保证旧库一致；`/api/stats` 的总量不再对全表做 `SUM / AVG` |
 | `records_fts` | FTS5 外部内容虚表（`tokenize='trigram'`，`content='records'`），由三个 trigger 同步增删改；启动时 `rebuild` 回填历史数据 |
-| `eval_runs` | 每次界面评测的指标摘要与完整 `report_json`，供 F1 回归曲线与历史详情回放 |
 | `entity_corrections` | 实体级校正痕迹，只记「原写法 → 新写法 / 类型」，不改写原始抽取快照 |
 
 依赖归一化字段的索引（`idx_relations_head` / `idx_relations_confidence` / `idx_relations_record_conf`）支撑实体检索与低置信度筛选。运行时数据文件 `backend/data/app.db` 已移出 git 跟踪（`.gitignore` 覆盖 `*.db`、WAL/SHM），只存在于本机。
@@ -616,26 +610,26 @@ CREATE TABLE relations (
 - **样式分层**：`styles.css` 是首页与工作台共用的基础层；Element Plus 的组件库 CSS 与皮肤覆盖放在 `element-setup.js` / `element-overrides.css`，只在 `/app` 动态加载。新增 `--el-*` 变量或组件级覆盖时请写进 `element-overrides.css`（选择器保留 `html` 前缀），否则首页会白下载组件样式、工作台会被默认蓝盖掉。
 - 修改后建议执行 `python devtools/check.py` 做回归，再 `npm run build` 刷新前端产物。
 - 提交前依次运行 `python -m ruff check app tests`、`python -m pytest`、`python eval/run_eval.py`；前端运行 `npm run lint && npm test && npm run build`。CI（`.github/workflows/ci.yml`）在 push 与 PR 上自动执行同样步骤，评测会断言 F1 不低于门槛。
-- 凡涉及抽取规则、词典或置信度的改动，务必再跑一次 `python eval/run_eval.py` 确认 F1 未回退；新增错误类型可先补进 `eval/gold.json`，让改动有可验证的收益。评测算法只有 `app/nlp/evaluation.py` 一份，CLI 与 `/api/eval` 都调用它，不要在界面里另写一套 P/R/F1。
-- 评测历史查询集中在 `store.py`；改安全策略看 `security.py` 与 `backend/.env.example`。
+- 凡涉及抽取规则、词典或置信度的改动，务必再跑一次 `python eval/run_eval.py` 确认 F1 未回退；新增错误类型可先补进 `eval/gold.json`，让改动有可验证的收益。评测算法只有 `app/nlp/evaluation.py` 一份，CLI 与消融实验都调用它，不要在界面里另写一套 P/R/F1。
+- 人工校正的留痕查询集中在 `store.py`；改安全策略看 `security.py` 与 `backend/.env.example`。
 - 首页演示数据在 `frontend/src/data/landing-demo.json`，原理页例句在 `frontend/src/data/relation-examples.json`。改过抽取规则后要重新从 `pipeline.analyze()` 导出；首页不展示评测数字，评测集与指标只在 `backend/eval/` 与本文第九节维护。
 - 视觉改动可用 `design-taste-frontend` 的 `lint.mjs`（源码静态检查）与 `inspect.mjs`（生产构建 1440 / 768 / 390 渲染检查）复核，当前结论见「首页：可交互的产品入口」。
 - `npm run build` 会清空 `frontend/dist/`，截图辅助文件之类的临时内容不要留在 `dist/` 里。
 
-### 交付基线（2026-11-30 实测，3.0.0）
+### 交付基线（2026-12-02 实测，3.1.0）
 
 | 项目 | 结论 |
 | --- | --- |
-| 接口回归 | `python -m pytest -q` → **85 passed**（3.0.0 删去 97 条只测已下线功能的用例，保留输入/抽取/记录/校正/评测/安全/双语全部核心链路），每个用例把 `db.DB_PATH` 指向 `tmp_path` 并放宽限流额度，不碰真实库 |
+| 接口回归 | `python -m pytest -q` → **83 passed**（3.0.0 删去 97 条只测已下线功能的用例，3.1.0 再删 2 条评测接口用例；保留输入/抽取/记录/校正/安全/双语全部核心链路），每个用例把 `db.DB_PATH` 指向 `tmp_path` 并放宽限流额度，不碰真实库 |
 | 静态检查 | `python -m ruff check app tests` → **All checks passed**；前端 `npm run lint` → **clean** |
 | CI 门禁 | `.github/workflows/ci.yml`：backend 跑依赖锁校验 + ruff + pytest + `eval/run_eval.py --json`（断言 F1 门槛，基线 0.921）；frontend 跑 lockfile 校验 + `npm ci && npm run lint && npm test && npm run build` |
-| 效果评测 | **22 篇 / 80 条三元组：P 0.972 / R 0.875 / F1 0.921 / Macro-F1 0.894**。3.0.0 精简只删边缘层，未触碰抽取逻辑，指标与 2.9.0 一致 |
+| 效果评测 | **22 篇 / 80 条三元组：P 0.972 / R 0.875 / F1 0.921 / Macro-F1 0.894**（CLI）。3.0.0–3.1.0 只有边缘层与表达层变动，未触碰抽取逻辑，指标与 2.9.0 一致 |
 | 消融实验 | `python eval/ablation.py` → 完整 F1 0.921；关掉指代消解 0.872（−0.049）、主语链 0.908（−0.013）、触发词容错 0.908（−0.013）、三项全关 **0.846（−0.075）**。3 条测试守住基线数字、逐项贡献方向与 patch 复原 |
-| 收敛边界 | `app.main.app` 的 `/api` 端点收敛为七类：抽取、文件上传、记录（含人工校正）、统计、样例、schema、评测 + 实体校正；前端三个入口 `/`、`/app`、`/theory`，其余路径回落到 SPA 入口；`docs/decisions/` 6 篇 ADR（含下线与收敛决策） |
-| 真浏览器验证 | Playwright 走查 **22/22 断言全过**：顶栏无已删菜单（批量 / 知识库 / 复核 / 更多 / 信息甄别）、三入口可达、输入框默认可见、1440 与 390 两档 0 横向溢出、0 JS 运行时错误、0 个 4xx/5xx 请求、`/demo` `/verify` `/cases` 均回落 SPA 入口；14 张 v3.0 真截图 `60-*` ~ `73-*`（首页、原理页、工作台四视图、解释、评测、英文、390 窄屏） |
+| 收敛边界 | `app.main.app` 的 `/api` 端点为 10 个、六类：抽取、文件上传、记录（含人工校正）、统计、样例、schema；评测接口 3.1.0 移除。前端三个入口 `/`、`/app`、`/theory`，其余路径回落到 SPA 入口；`docs/decisions/` 7 篇 ADR（含下线与收敛决策） |
+| 真浏览器验证 | Playwright 走查 **断言全过**：顶栏无已删菜单（批量 / 知识库 / 复核 / 更多 / 效果评测）、三入口可达、输入框默认可见、1440 与 390 两档 0 横向溢出、0 JS 运行时错误、0 个 4xx/5xx 请求；重拍 v3.1.0 真截图（首页、原理页、工作台四视图、解释、英文、390 窄屏），逐张看过文字渲染、截断、留白与对齐 |
 | 生产构建 | `npm run build` 通过、无体积警告；首页入口**不请求 Element Plus**，`/theory` 与 `/app` 各自独立 chunk，只在访问时下载 |
 | 安全集 | CORS 默认白名单（本机 8000 / Vite 5173）、per-IP 滑动窗口限流（默认 120 次/分）、全局请求体上限 4 MB、上传扩展名 + magic bytes 双检、PDF ≤60 页 + 解析硬超时、DOCX 解压体积上限、结构化 JSON 访问日志 + `X-Request-ID` |
 | 可解释性 | 每条关系带 `explanation`：策略与判定方式、命中词、模板骨架、类型约束、置信度构成公式与 4 步判定链；实时抽取与历史记录共用 `nlp/explanation.py` 一份口径，纯展示不改 P/R/F1 |
 | 中英双引擎 | health 报 `engine=dual-engine`；英文实测 `Apple acquired Sogou Inc. / Sundar Pichai is the CEO of Google / Jack Ma founded Alibaba` 抽出收购 / 任职于 / 创立三条三元组，触发词 `acquired` / `is CEO of` / `founded` 指回英文原句，公司名正确纠正为组织机构、被动句方向不倒挂；中英 schema 逐字段对齐，英文只多 `language`/`engine` |
 | 语言自动识别 | 中文新闻（含 CEO / Inc. 缩写）判 `zh`、纯英文句判 `en`、纯数字与空文本回退 `zh`，判别逐次一致；`/api/extract` 默认 auto 返回 `language_detection`，手动覆盖时为 null，未知语言 400 |
-| 数据层 | WAL + 连接按线程复用；`counters` 增量统计；FTS5 trigram 中文子串检索（短词回退 LIKE）；`entity_corrections` 与 `eval_runs` 由 `_migrate()` 幂等补建，旧库启动即升级；`backend/data/app.db` 已移出 git 跟踪 |
+| 数据层 | WAL + 连接按线程复用；`counters` 增量统计；FTS5 trigram 中文子串检索（短词回退 LIKE）；`entity_corrections` 由 `_migrate()` 幂等补建，旧库启动即升级；`eval_runs` 表 3.1.0 随界面评测台一并删除；`backend/data/app.db` 已移出 git 跟踪 |

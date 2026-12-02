@@ -24,11 +24,10 @@
 
         <div class="lp-nav-links" :class="{ 'is-open': menuOpen }" :id="menuId">
           <a
-            v-for="(item, i) in navItems"
+            v-for="item in navItems"
             :key="item.href"
             :href="item.href"
             :aria-current="activeSection === item.href ? 'location' : undefined"
-            :style="{ '--stagger': `${i * 60}ms` }"
             @click="closeMenu"
           >{{ item.label }}</a
           >
@@ -56,23 +55,16 @@
       <section class="lp-hero" aria-labelledby="lp-headline">
         <div class="lp-frame">
           <h1 id="lp-headline" class="lp-headline">
-            <!-- 390px 下换一句同样具体的短文案，而不是把字号压到看不出层级 -->
-            <span class="lp-headline-wide">
-              <span class="lp-mask"><span class="lp-mask-in">从中英文本里，</span></span>
-              <span class="lp-mask"><span class="lp-mask-in lp-mask-in-2">抽出带出处的三元组。</span></span>
-            </span>
-            <span class="lp-headline-narrow">
-              <span class="lp-mask"><span class="lp-mask-in">抽出三元组，</span></span>
-              <span class="lp-mask"><span class="lp-mask-in lp-mask-in-2">附上原文出处。</span></span>
-            </span>
+            <span class="lp-headline-wide">从一段中文新闻，<br />抽出带出处的三元组。</span>
+            <span class="lp-headline-narrow">从一段新闻，<br />抽出带出处的三元组。</span>
             <span class="lp-headline-rule" aria-hidden="true"></span>
           </h1>
 
           <div class="lp-hero-row">
-            <p class="lp-sub reveal" :style="{ '--d': '80ms' }">
-              中文走词典与规则模板，英文走 spaCy 依存句法；本机处理，每条结果都能回到原文。
+            <p class="lp-sub">
+              词典与规则模板驱动的中文实体识别与关系抽取，本机运行，每条结果都能回到原文。
             </p>
-            <div class="lp-hero-actions reveal" :style="{ '--d': '160ms' }">
+            <div class="lp-hero-actions">
               <a class="lp-cta" href="/app">
                 进入工作台
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -87,8 +79,7 @@
         <!-- 【创新点 1】接口契约面板：真实抽取结果 + 字段名/值，可调用真实接口复现 -->
         <div class="lp-sheet-wrap" id="proof-sheet">
           <div class="lp-frame">
-            <div class="lp-sheet reveal" :class="{ 'is-done': runState === 'done' }" :style="{ '--d': '120ms' }" data-ui>
-              <span v-if="runState === 'done'" :key="pulseKey" class="lp-sheet-pulse" aria-hidden="true"></span>
+            <div class="lp-sheet" :class="{ 'is-done': runState === 'done' }" data-ui>
               <div class="lp-sheet-head">
                 <div>
                   <h2 class="lp-sheet-title">{{ demo.title }}</h2>
@@ -112,10 +103,10 @@
 
               <div class="lp-sheet-body">
                 <!-- 原文：逐句，实体用红笔标记 -->
-                <div class="lp-original" :class="{ 'is-replaying': replaying }">
+                <div class="lp-original">
                   <span class="lp-sent-marker" :style="{ transform: `translateY(${sentMarkerY}px)` }" aria-hidden="true"></span>
                   <button
-                    v-for="(s, si) in sentences"
+                    v-for="s in sentences"
                     :key="s.index"
                     :ref="(el) => setSentRef(el, s.index)"
                     class="lp-sent"
@@ -123,7 +114,6 @@
                     type="button"
                     :aria-pressed="activeSentence === s.index"
                     :aria-label="`第 ${s.index + 1} 句，抽出 ${relationsFor(s.index).length} 条关系`"
-                    :style="{ '--si': `${si * 60}ms` }"
                     @click="activeSentence = s.index"
                   >
                     <span class="lp-sent-no lp-cap">{{ s.index + 1 }}</span>
@@ -147,7 +137,7 @@
                       <p v-if="!relationsFor(activeSentence).length" class="lp-margin-empty">
                         这句没有匹配到关系模板。
                       </p>
-                      <div v-for="(rel, ri) in relationsFor(activeSentence)" :key="ri" class="lp-note" :style="{ '--ri': `${ri * 50}ms` }">
+                      <div v-for="(rel, ri) in relationsFor(activeSentence)" :key="ri" class="lp-note">
                         <p class="lp-note-triple">
                           <b>{{ rel.head }}</b>
                           <span class="lp-note-rel">{{ rel.label }}</span>
@@ -180,11 +170,29 @@
       <!-- ===================== 价值段：主视觉接替深色锚点 ===================== -->
       <section id="closing" class="lp-section lp-closesec" aria-label="产品主张">
         <div class="lp-frame">
-          <div class="lp-close-copy reveal">
+          <div class="lp-close-copy">
             <h2 class="lp-h2">每一条关系，都能回到原文</h2>
             <p class="lp-body">粘一段中文或英文消息进来，拿回可核对的实体、关系与证据句。点开任意一条，就能看见它从哪句话来。</p>
             <a class="lp-close-link" href="#method">看它怎么工作 <span aria-hidden="true">↓</span></a>
             <p class="lp-cap lp-close-note">全程本机处理 · 无需联网</p>
+          </div>
+
+          <!-- 校样批注主视觉：纯 CSS 几何，无 AI 生成图、无伪文字。
+               纸色虚线是原文，朱圈是批注，节点连线是抽出的关系。 -->
+          <div class="lp-proof" aria-hidden="true">
+            <span class="lp-proof-row" style="--y: 32px; --w: 212px"></span>
+            <span class="lp-proof-row" style="--y: 60px; --w: 184px"></span>
+            <span class="lp-proof-row" style="--y: 88px; --w: 220px"></span>
+            <span class="lp-proof-row" style="--y: 116px; --w: 164px"></span>
+            <span class="lp-proof-row" style="--y: 144px; --w: 196px"></span>
+            <span class="lp-proof-mark"></span>
+            <span class="lp-proof-circle"></span>
+            <span class="lp-proof-lead"></span>
+            <span class="lp-proof-line lp-proof-line-a"></span>
+            <span class="lp-proof-line lp-proof-line-b"></span>
+            <span class="lp-proof-node lp-proof-node-a"></span>
+            <span class="lp-proof-node lp-proof-node-b"></span>
+            <span class="lp-proof-node lp-proof-node-c"></span>
           </div>
         </div>
       </section>
@@ -192,7 +200,7 @@
       <!-- ===================== 能力：常驻详情切换器（点击固定，不再随鼠标消失） ===================== -->
       <section id="capabilities" class="lp-section lp-capabilities" aria-labelledby="lp-cap-title">
         <div class="lp-frame">
-          <div class="lp-sec-head reveal">
+          <div class="lp-sec-head">
             <h2 id="lp-cap-title" class="lp-h2">能力</h2>
           </div>
 
@@ -222,11 +230,10 @@
                   v-for="(item, i) in filtered"
                   :key="item.name"
                   :ref="(el) => setCapRef(el, i)"
-                  class="lp-cap-item reveal"
+                  class="lp-cap-item"
                   :class="{ 'is-selected': i === selected }"
                   type="button"
                   :aria-pressed="i === selected"
-                  :style="{ '--d': `${i * 40}ms` }"
                   @click="selected = i"
                 >
                   <span class="lp-cap-name">{{ item.name }}</span>
@@ -235,7 +242,7 @@
               </div>
             </div>
 
-            <div class="lp-cap-panel reveal" :style="{ '--d': '120ms' }" aria-live="polite">
+            <div class="lp-cap-panel" aria-live="polite">
               <Transition name="lp-cap-swap" mode="out-in">
                 <div v-if="filtered.length" :key="selected" class="lp-cap-detail">
                   <div class="lp-cap-heading">
@@ -259,7 +266,7 @@
       <!-- ===================== 结果看板：真实三元组 ===================== -->
       <section class="lp-section lp-board-sec" aria-labelledby="lp-board-title">
         <div class="lp-frame">
-          <div class="lp-sec-head reveal">
+          <div class="lp-sec-head">
             <h2 id="lp-board-title" class="lp-h2">真实输出样例</h2>
           </div>
 
@@ -267,9 +274,8 @@
             <div
               v-for="(rel, i) in demo.relations"
               :key="`${rel.key}-${i}`"
-              class="lp-board-row reveal"
+              class="lp-board-row"
               :class="{ 'is-open': openRow === i }"
-              :style="{ '--d': `${i * 40}ms` }"
             >
               <button
                 class="lp-board-btn"
@@ -297,11 +303,11 @@
       <!-- ===================== 原理：散乱 → 收束 → 有序 ===================== -->
       <section id="method" class="lp-section lp-method" aria-labelledby="lp-method-title">
         <div class="lp-frame">
-          <div class="lp-sec-head reveal">
+          <div class="lp-sec-head">
             <h2 id="lp-method-title" class="lp-h2">处理流程</h2>
           </div>
 
-          <div class="lp-diagram reveal" aria-hidden="true">
+          <div class="lp-diagram" aria-hidden="true">
             <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid meet" role="presentation">
               <rect
                 v-for="(d, i) in dots"
@@ -317,7 +323,7 @@
           </div>
 
           <div class="lp-method-cols">
-            <div v-for="(step, i) in methodSteps" :key="step.name" class="lp-method-col reveal" :style="{ '--d': `${i * 80}ms` }">
+            <div v-for="step in methodSteps" :key="step.name" class="lp-method-col">
               <h3 class="lp-h3">{{ step.name }}</h3>
               <p class="lp-body">{{ step.detail }}</p>
             </div>
@@ -328,11 +334,11 @@
       <!-- ===================== 界面一览：四张真实截图 ===================== -->
       <section class="lp-section lp-views" aria-labelledby="lp-views-title">
         <div class="lp-frame">
-          <div class="lp-sec-head reveal">
+          <div class="lp-sec-head">
             <h2 id="lp-views-title" class="lp-h2">工作台的四个视图</h2>
           </div>
           <div class="lp-view-grid">
-            <figure v-for="(v, i) in views" :key="v.src" class="lp-view reveal" :style="{ '--d': `${i * 80}ms` }">
+            <figure v-for="v in views" :key="v.src" class="lp-view">
               <div class="lp-view-img" :style="{ '--ix': v.x, '--iy': v.y }">
                 <img :src="v.src" :alt="v.alt" width="1440" height="900" loading="lazy" />
               </div>
@@ -345,7 +351,7 @@
       <!-- ===================== 边界说明：诚实的 risk reversal ===================== -->
       <section id="scope" class="lp-section lp-scope" aria-labelledby="lp-scope-title">
         <div class="lp-frame">
-          <div class="lp-scope-card reveal">
+          <div class="lp-scope-card">
             <h2 id="lp-scope-title" class="lp-h3">适用范围与已知限制</h2>
             <div class="lp-scope-cols">
               <div>
@@ -368,16 +374,15 @@
       <!-- ===================== FAQ ===================== -->
       <section id="faq" class="lp-section lp-faq" aria-labelledby="lp-faq-title">
         <div class="lp-frame">
-          <div class="lp-sec-head reveal">
+          <div class="lp-sec-head">
             <h2 id="lp-faq-title" class="lp-h2">常见问题</h2>
           </div>
           <div class="lp-faq-stack">
             <div
               v-for="(item, i) in faqs"
               :key="i"
-              class="lp-faq-card reveal"
+              class="lp-faq-card"
               :class="{ 'is-open': openFaq === i }"
-              :style="{ '--d': `${i * 40}ms` }"
             >
               <button
                 class="lp-faq-q"
@@ -419,7 +424,7 @@
         <p class="lp-footer-word">文本关系抽取系统</p>
         <div class="lp-footer-meta lp-cap">
           <span>全程本机处理 · 无需联网</span>
-          <span>2026 · <a href="/app">进入工作台 →</a></span>
+          <span><a href="/app">进入工作台 →</a></span>
         </div>
       </div>
     </footer>
@@ -505,8 +510,6 @@ function setSentRef(el, i) { if (el) sentRefs.value[i] = el }
 const runState = ref('idle') // idle | running | done | error
 const runError = ref('')
 const runMeta = ref(null)
-const pulseKey = ref(0)
-const replaying = ref(false)
 
 function relationsFor(idx) {
   return relations.value.filter((r) => r.sentence_index === idx)
@@ -559,24 +562,11 @@ async function runLiveExtract() {
       relations: relations.value.length,
       ms: Math.round(performance.now() - t0),
     }
-    pulseKey.value += 1
-    replay()
     runState.value = 'done'
   } catch (err) {
     runError.value = err.message || '未知错误'
     runState.value = 'error'
   }
-}
-
-let replayTimer = null
-function replay() {
-  if (prefersReduced.value) return
-  replaying.value = false
-  clearTimeout(replayTimer)
-  nextTick(() => {
-    replaying.value = true
-    replayTimer = setTimeout(() => { replaying.value = false }, 900)
-  })
 }
 
 /* ------------------------------------------------------------------
@@ -627,59 +617,26 @@ const progress = ref(0)
 function closeMenu() { menuOpen.value = false }
 
 /* ------------------------------------------------------------------
-   动效：默认全部可见；只有 JS 成功挂载且未开启 reduced-motion 才启用入场
+   动效：默认全部可见；只在 JS 挂载成功且未开启 reduced-motion 时，
+   给首屏做一次淡入。其余区块静态呈现，不用滚动触发的逐个上浮。
    ------------------------------------------------------------------ */
-const prefersReduced = ref(false)
 let navObserver = null
 let onScroll = null
-let syncFrame = 0
-let revealEls = []
-
-/* 入场统一在一次 rAF 里按位置判定，不用 IntersectionObserver。
-   IO 只在阈值被穿越时回调；PageDown、锚点跳转或自动化整屏滚动会让元素从
-   「视口下方 100px」直接落到「视口上方 800px」，两端都不相交，回调一次都不发，
-   这些区块就会永远停在 opacity:0。直接读 getBoundingClientRect 没有这个漏洞。 */
-function syncScrollState() {
-  syncFrame = 0
-  const enterLine = window.innerHeight - 48
-  for (const el of revealEls) {
-    if (el.classList.contains('is-in')) continue
-    if (el.getBoundingClientRect().top < enterLine) el.classList.add('is-in')
-  }
-}
-function queueSync() {
-  if (syncFrame) return
-  syncFrame = requestAnimationFrame(syncScrollState)
-}
-function onResize() {
-  queueSync()
-  syncIndicators()
-}
 
 onMounted(() => {
   document.body.classList.add('lp-active')
-  prefersReduced.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   onScroll = () => {
     scrolled.value = window.scrollY > 12
     const max = document.documentElement.scrollHeight - window.innerHeight
     progress.value = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
-    if (!prefersReduced.value) queueSync()
   }
   window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('resize', onResize, { passive: true })
   onScroll()
 
-  // CSS 默认态就是终态：无脚本、脚本报错、动效偏好关闭时内容都完整可读。
-  // 指示条仍需对齐真实行位置，只是不再有过渡。
-  if (prefersReduced.value) {
-    syncIndicators()
-    return
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.documentElement.classList.add('lp-anim')
   }
-
-  document.documentElement.classList.add('lp-anim')
-  revealEls = [...document.querySelectorAll('.lp .reveal')]
-  queueSync()
   syncIndicators()
 
   // 只用来高亮导航当前区块，不控制任何内容的可见性
@@ -696,9 +653,6 @@ onBeforeUnmount(() => {
   document.body.style.overflow = ''
   document.documentElement.classList.remove('lp-anim')
   window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('resize', onResize)
-  cancelAnimationFrame(syncFrame)
-  clearTimeout(replayTimer)
   navObserver?.disconnect()
 })
 
@@ -752,7 +706,7 @@ const dots = computed(() => {
   min-height: 100svh;
   background: var(--paper);
   color: var(--ink);
-  /* 字体继承 body 的 --font-sans：本地 Space Grotesk + 中文系统栈，离线零依赖 */
+  /* 正文继承 body 的 --font-sans（系统无衬线）；标题单独走 --font-serif（系统衬线） */
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -778,8 +732,8 @@ ul { padding: 0; list-style: none; }
    中文方块字不用负字距；大字号用较轻字重，靠尺度和留白建立层级。 */
 .lp-cap { font-size: var(--brand-scale-1); line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lp-body { font-size: var(--brand-scale-2); line-height: 26px; color: var(--ink-2); max-width: 34em; }
-.lp-h2 { font-size: var(--brand-scale-4); line-height: 1.25; font-weight: 500; letter-spacing: 0; text-wrap: balance; }
-.lp-h3 { font-size: var(--brand-scale-3); line-height: 28px; font-weight: 600; letter-spacing: 0; }
+.lp-h2 { font-size: var(--brand-scale-4); line-height: 1.25; font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; text-wrap: balance; }
+.lp-h3 { font-size: var(--brand-scale-3); line-height: 28px; font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; }
 .lp-sr {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; /* taste-skill-ignore: 读屏隐藏文本 */
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -802,7 +756,7 @@ ul { padding: 0; list-style: none; }
   width: var(--frame); margin-inline: auto; height: 64px;
   display: flex; align-items: center; justify-content: space-between; gap: 24px;
 }
-.lp-wordmark { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+.lp-wordmark { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: 0; }
 .lp-wordmark svg { width: 28px; height: 28px; flex: none; }
 .lp-nav-links { display: flex; align-items: center; gap: 32px; }
 .lp-nav-links a { font-size: 14px; line-height: 20px; color: var(--ink-2); transition: color var(--dur-color) var(--ease); }
@@ -822,30 +776,26 @@ ul { padding: 0; list-style: none; }
 /* ---------- 首屏 ---------- */
 .lp-hero { padding-top: 48px; }
 .lp-headline {
-  max-width: 20em; font-size: var(--brand-scale-5); line-height: 1.16; font-weight: 500;
-  letter-spacing: 0; text-wrap: balance;
+  max-width: 20em; font-size: var(--brand-scale-5); line-height: 1.2; font-family: var(--font-serif);
+  font-weight: 500; letter-spacing: 0; text-wrap: balance;
 }
 .lp-headline-wide, .lp-headline-narrow { display: block; }
 .lp-headline-narrow { display: none; }
-/* 招牌动作：标题遮罩上浮结束后，红笔从左向右划出一次 */
+/* 朱笔下划线是静态的签名细节，不做延迟绘制 */
 .lp-headline-rule {
   display: block; width: min(100%, 340px); height: 3px; margin-top: 24px;
-  background: var(--red); transform: scaleX(1); transform-origin: left;
+  background: var(--red);
 }
-html.lp-anim .lp-headline-rule {
-  transform: scaleX(0);
-  animation: lpDraw var(--dur-entrance) var(--ease) var(--dur-move) forwards;
+
+/* 唯一一次入场：首屏标题 + 说明 + 行动；其余区块一律静态。
+   终态是默认，无脚本或 reduced-motion 时内容完整可读。 */
+html.lp-anim .lp-hero .lp-frame {
+  animation: lpEnter var(--dur-move) var(--ease) both;
 }
-@keyframes lpDraw { to { transform: scaleX(1); } }
-.lp-mask { display: block; overflow: hidden; padding-bottom: 0.08em; }
-/* 终态是默认：没有脚本、脚本报错、动效关闭时标题都必须完整可读 */
-.lp-mask-in { display: block; transform: none; }
-html.lp-anim .lp-mask-in {
-  transform: translateY(105%);
-  animation: lpRise var(--dur-entrance) var(--ease) forwards;
+@keyframes lpEnter {
+  from { opacity: 0; transform: translateY(32px); }
+  to { opacity: 1; transform: none; }
 }
-html.lp-anim .lp-mask-in-2 { animation-delay: calc(var(--stagger-step) * 2); }
-@keyframes lpRise { to { transform: translateY(0); } }
 
 .lp-hero-row {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 48px;
@@ -872,16 +822,6 @@ html.lp-anim .lp-mask-in-2 { animation-delay: calc(var(--stagger-step) * 2); }
 /* ---------- 接口契约面板：真实界面片段 ---------- */
 .lp-sheet-wrap { margin-top: 56px; padding-bottom: 96px; }
 .lp-sheet { position: relative; background: var(--brand-surface); border-radius: var(--r); overflow: hidden; }
-/* 接口重跑成功后，一条红线从面板左端扫到右端再淡出：一次性的完成反馈 */
-.lp-sheet-pulse {
-  position: absolute; left: 0; top: 0; z-index: 2; width: 100%; height: 3px;
-  background: var(--red); transform-origin: left; pointer-events: none;
-  animation: lpPulse var(--dur-scan) var(--ease) both;
-}
-@keyframes lpPulse {
-  from { transform: scaleX(0); opacity: 1; }
-  to { transform: scaleX(1); opacity: 0; }
-}
 .lp-sheet-head {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
   padding: 24px 32px; background: var(--paper-2);
@@ -941,41 +881,50 @@ html.lp-anim .lp-mask-in-2 { animation-delay: calc(var(--stagger-step) * 2); }
 .lp-inline-error { background: var(--red-soft); color: #7a221c; }
 .lp-inline-ok { background: var(--paper-2); color: var(--ink-2); }
 
-/* 切换句子时字段内容交叉淡入，每条三元组错峰 50ms */
+/* 切换句子时字段内容交叉淡入（交互反馈，不是装饰） */
 .lp-field-swap-enter-active { transition: opacity var(--dur-swap) var(--ease), transform var(--dur-swap) var(--ease); }
 .lp-field-swap-leave-active { transition: opacity var(--dur-press) var(--ease), transform var(--dur-press) var(--ease); }
 .lp-field-swap-enter-from { opacity: 0; transform: translateY(10px); }
 .lp-field-swap-leave-to { opacity: 0; transform: translateY(-6px); }
-html.lp-anim .lp-margin-content .lp-note {
-  animation: lpFieldIn var(--dur-swap) var(--ease) both;
-  animation-delay: var(--ri, 0ms);
-}
-@keyframes lpFieldIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
 
-/* 逐句浮现（交互反馈，不是装饰） */
-.lp-original.is-replaying .lp-sent {
-  animation: lpSentIn var(--dur-move) var(--ease) both;
-  animation-delay: var(--si);
-}
-@keyframes lpSentIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* ---------- 价值段：原创 SVG 主视觉（校样行 + 朱红批注 + 关系连线） ----------
-   SVG 无可读伪文字 / Logo，左侧留白承载主张；连线明度编码置信度。
-   背景色兜底，窄屏加纯色遮罩保证对比度。 */
+/* ---------- 价值段：纯 CSS 校样批注主视觉 ----------
+   纸色虚线 = 原文，朱圈 = 批注，节点连线 = 关系；没有 AI 生成图与伪文字。 */
 .lp-closesec {
   position: relative;
   isolation: isolate;
-  background: var(--dark) url('/media/lp-closing.svg') center center / cover no-repeat;
+  background: var(--dark);
   color: var(--paper);
 }
-.lp-closesec .lp-frame { position: relative; z-index: 1; }
-.lp-close-copy { max-width: 520px; }
+.lp-closesec .lp-frame {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; justify-content: space-between; gap: 48px;
+}
+.lp-close-copy { max-width: 520px; flex: none; }
+.lp-proof {
+  position: relative; flex: 0 1 560px; height: 240px;
+}
+.lp-proof-row {
+  position: absolute; left: 0; top: var(--y); width: var(--w); height: 2px;
+  background: repeating-linear-gradient(90deg, rgba(246, 243, 234, 0.22) 0 12px, transparent 12px 20px);
+}
+.lp-proof-mark {
+  position: absolute; left: 24px; top: 88px; width: 108px; height: 2px; background: var(--brand-red);
+}
+.lp-proof-circle {
+  position: absolute; left: 20px; top: 78px; width: 120px; height: 24px;
+  border: 2px solid var(--brand-red); border-radius: 50%;
+}
+.lp-proof-lead {
+  position: absolute; left: 140px; top: 90px; width: 68px; height: 2px; background: var(--brand-red);
+  transform: rotate(-24deg); transform-origin: left center;
+}
+.lp-proof-line { position: absolute; height: 2px; transform-origin: left center; }
+.lp-proof-line-a { left: 204px; top: 64px; width: 116px; background: rgba(246, 243, 234, 0.62); transform: rotate(22deg); }
+.lp-proof-line-b { left: 320px; top: 107px; width: 92px; background: rgba(246, 243, 234, 0.32); transform: rotate(-26deg); }
+.lp-proof-node { position: absolute; border-radius: 50%; }
+.lp-proof-node-a { left: 200px; top: 56px; width: 14px; height: 14px; background: var(--brand-red); }
+.lp-proof-node-b { left: 316px; top: 99px; width: 18px; height: 18px; background: var(--brand-paper); }
+.lp-proof-node-c { left: 408px; top: 63px; width: 10px; height: 10px; background: rgba(246, 243, 234, 0.7); }
 .lp-closesec .lp-h2 { color: var(--paper); max-width: 18em; }
 .lp-closesec .lp-body { color: rgba(246, 243, 234, 0.86); max-width: 34em; margin-top: 16px; }
 .lp-close-link {
@@ -1038,10 +987,8 @@ html.lp-anim .lp-margin-content .lp-note {
 .lp-cap-title { font-size: 32px; line-height: 1.25; font-weight: 500; letter-spacing: 0; }
 .lp-cap-rule {
   display: block; width: 64px; height: 3px; margin: 24px 0;
-  background: var(--red); transform: scaleX(1); transform-origin: left;
+  background: var(--red);
 }
-html.lp-anim .lp-cap-rule { animation: lpCapRule var(--dur-move) var(--ease) both; }
-@keyframes lpCapRule { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .lp-cap-text { max-width: 30em; }
 .lp-cap-link {
   display: inline-flex; align-items: center; gap: 8px; margin-top: 32px;
@@ -1160,54 +1107,9 @@ html.lp-anim .lp-cap-rule { animation: lpCapRule var(--dur-move) var(--ease) bot
 .lp-footer-meta a { color: var(--paper); }
 .lp-footer-meta a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-/* ---------- 入场：默认可见，JS 就绪后才启用隐藏 ----------
-   用 CSS animation 而不是 transition：animationstart 是每个区块真实的入场事件，
-   也保证整屏跳滚时「从视口下方直接跨到上方」的区块不会卡在隐藏态。
-   both 填充让 delay 期间保持起始态、结束后保持终态。 */
-.reveal { opacity: 1; transform: none; }
-html.lp-anim .reveal { opacity: 0; transform: translateY(32px); }
-html.lp-anim .reveal.is-in {
-  animation: lpReveal var(--dur-entrance) var(--ease) both;
-  animation-delay: var(--d, 0ms);
-}
-@keyframes lpReveal {
-  from { opacity: 0; transform: translateY(32px); }
-  to { opacity: 1; transform: none; }
-}
-/* 分类型编排：标题遮罩揭开、卡片轻微放大、列表行横向错峰滑入 */
-html.lp-anim .lp-sec-head.reveal.is-in { animation-name: lpUnveil; }
-@keyframes lpUnveil {
-  from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(12px); }
-  to { opacity: 1; clip-path: inset(0 0 0 0); transform: none; }
-}
-html.lp-anim .lp-view.reveal.is-in,
-html.lp-anim .lp-faq-card.reveal.is-in { animation-name: lpScaleIn; animation-duration: var(--dur-entrance); }
-@keyframes lpScaleIn {
-  from { opacity: 0; transform: scale(0.97); }
-  to { opacity: 1; transform: none; }
-}
-html.lp-anim .lp-board-row.reveal.is-in,
-html.lp-anim .lp-cap-item.reveal.is-in,
-html.lp-anim .lp-method-col.reveal.is-in { animation-name: lpSlideIn; animation-duration: var(--dur-entrance); }
-@keyframes lpSlideIn {
-  from { opacity: 0; transform: translateX(-16px); }
-  to { opacity: 1; transform: none; }
-}
-/* 倾斜的边界卡保留自己的旋转，不能被通用入场抹平 */
-html.lp-anim .lp-scope-card.reveal.is-in { animation-name: lpTiltIn; }
-@keyframes lpTiltIn {
-  from { opacity: 0; transform: translateY(32px) rotate(-1deg); }
-  to { opacity: 1; transform: rotate(-1deg); }
-}
-
 /* ---------- 无障碍：动效偏好 ---------- */
 @media (prefers-reduced-motion: reduce) {
   .lp *, .lp *::before, .lp *::after { animation: none !important; transition: none !important; }
-  .lp-mask-in { transform: none !important; }
-  .lp-headline-rule, .lp-cap-rule { transform: scaleX(1) !important; }
-  .reveal { opacity: 1 !important; transform: none !important; clip-path: none !important; }
-  .lp-field-swap-enter-active, .lp-field-swap-leave-active,
-  .lp-cap-swap-enter-active, .lp-cap-swap-leave-active { transition: none !important; }
 }
 
 /* ---------- 窄屏 ---------- */
@@ -1254,7 +1156,6 @@ html.lp-anim .lp-scope-card.reveal.is-in { animation-name: lpTiltIn; }
   }
   .lp-nav-links.is-open a {
     opacity: 1; transform: none;
-    transition-delay: var(--stagger, 0ms);
   }
   .lp-nav-links.is-open a[aria-current='location'] { color: #ff9d94; }
   .lp-nav-mobile-cta { display: inline-flex !important; margin-top: 24px; color: #ff9d94 !important; }
@@ -1273,11 +1174,9 @@ html.lp-anim .lp-scope-card.reveal.is-in { animation-name: lpTiltIn; }
   .lp-sent-count { display: none; }
   .lp-sent-marker { left: 16px; }
   .lp-section { padding: 64px 0; }
-  /* 窄屏 cover 会把右侧朱红笔触推到文案后面，加一层纯色遮罩保住 4.5:1 */
-  .lp-closesec::before {
-    content: ''; position: absolute; inset: 0; z-index: 0;
-    background: rgba(32, 30, 25, 0.72);
-  }
+  /* 窄屏主视觉移到文案下方，纯 CSS 几何不遮挡文字 */
+  .lp-closesec .lp-frame { flex-direction: column; align-items: flex-start; gap: 32px; }
+  .lp-proof { flex: none; width: 100%; height: 200px; transform: scale(0.82); transform-origin: left top; }
   .lp-close-copy { max-width: none; }
   .lp-fields > div { grid-template-columns: 108px minmax(0, 1fr); }
   .lp-cap-layout { grid-template-columns: 1fr; gap: 24px; }

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""1.3.0 起沿用至今的主干回归：版本、评测、实体校正与多格式上传。
+"""1.3.0 起沿用至今的主干回归：版本、实体校正与多格式上传。
 
-v3.0 下线知识库、复核、项目包、离线报告与后台任务后，本文件只保留
-仍由 /api 提供的能力。
+v3.0 下线知识库、复核、项目包、离线报告与后台任务；v3.1.0 再下线
+界面评测台与 /api/eval*。本文件只保留仍由 /api 提供的能力。
 """
 
 from __future__ import annotations
@@ -30,36 +30,6 @@ def test_health_reports_new_version(client):
     data = client.get("/api/health").json()
     assert data["version"] == VERSION
     assert data["status"] == "ok"
-
-
-def test_eval_endpoint_and_history(client):
-    from app.nlp.evaluation import load_gold
-
-    gold_total = len(load_gold())
-    assert gold_total >= 20
-    assert client.get("/api/eval/gold").json()["total"] == gold_total
-    result = client.post("/api/eval", json={"save": True}).json()
-    assert result["run_id"] is not None
-    report = result["report"]
-    assert report["cases"] == gold_total
-    assert 0 <= report["f1"] <= 1
-    assert "per_relation" in report and "misses" in report
-
-    history = client.get("/api/eval/runs").json()
-    assert history["total"] >= 1
-    detail = client.get(f"/api/eval/runs/{result['run_id']}").json()
-    assert detail["report"]["f1"] == report["f1"]
-    assert client.get("/api/eval/runs/999999").status_code == 404
-
-
-def test_eval_accepts_custom_cases(client):
-    cases = [{
-        "id": "custom-1", "title": "自测", "text": TEXT_A,
-        "relations": [["腾讯控股", "acquire", "搜狗公司"]],
-    }]
-    report = client.post("/api/eval", json={"cases": cases, "save": False}).json()["report"]
-    assert report["cases"] == 1
-    assert report["gold_total"] == 1
 
 
 def test_entity_correction_writes_back(client):

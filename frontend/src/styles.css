@@ -3,17 +3,11 @@
    支点：每条抽取结果都钉在原文的某一句话上 —— 界面即校对稿，
    正文是原件，彩色是批注，表格与图谱是批注的索引。
    纪律：字号 5 档 / 间距一阶 / 圆角一个决定 / 层次靠色阶不靠描边
-   ============================================================ */
 
-/* 西文与数字用 Space Grotesk（本地可变字体，latin 子集），
-   中文回退系统栈。数字统一 tabular-nums。 */
-@font-face {
-  font-family: 'Space Grotesk';
-  src: url('/fonts/space-grotesk-latin.woff2') format('woff2');
-  font-weight: 300 700;
-  font-style: normal;
-  font-display: swap;
-}
+   字体分工（3.1.0）：标题用中文衬线系统栈，像校样上的铅字标题；
+   正文与数据用无衬线系统栈，保证密集表格可读。两者都离线可用，
+   不引入网络字体，也不用常见的 AI 网页字体。
+   ============================================================ */
 
 :root {
   /* ============================================================
@@ -65,12 +59,13 @@
   --warn: #b45309;
   --danger: var(--brand-red);
 
-  /* 跨页共享的品牌字阶（首页五档由此取值，工作台密集表格保留 12/14 密度对） */
+  /* 跨页共享的品牌字阶（首页五档由此取值，工作台密集表格保留 12/14 密度对）
+     3.1.0：最高档 56→48，避免 AI 落地页式的大标题；其余档位不动 */
   --brand-scale-1: 14px;
   --brand-scale-2: 16px;
   --brand-scale-3: 20px;
   --brand-scale-4: 32px;
-  --brand-scale-5: 56px;
+  --brand-scale-5: 48px;
 
   /* ---------- 圆角：全站一个决定 4px；999 只给状态点与细条 ---------- */
   --r: 4px;
@@ -81,9 +76,10 @@
   --r-md: var(--r);
   --r-lg: var(--r);
 
-  /* ---------- 字号：五档命名样式，行高服从档位 ----------
-     caption 12/16 · body-sm 14/20 · body 16/24 · title 20/28 · heading 30/36
-     12 与 14 是刻意的密度对（中文表格 14px 是可用下限），其余档位 ≥1.25 */
+/* ---------- 字号：五档命名样式，行高服从档位 ----------
+   caption 12/16 · body-sm 14/20 · body 16/24 · title 20/28 · heading 30/36
+   12 与 14 是刻意的密度对（中文表格 14px 是可用下限），其余档位 ≥1.25
+   标题类由 .u-serif 统一挂衬线字体，正文与数据保持无衬线 */
   --text-caption: 12px/16px;
   --text-body-sm: var(--brand-scale-1)/20px;
   --text-body: var(--brand-scale-2)/24px;
@@ -116,9 +112,11 @@
   --stagger-step: 60ms;   /* 首屏 hero 两行的错开刻度 */
   --dur-hover: var(--dur-color);
 
-  /* ---------- 字体 ---------- */
-  --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'PingFang SC',
-    'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  /* ---------- 字体：标题衬线（铅字校样），正文无衬线（密集数据可读） ---------- */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  --font-serif: 'Songti SC', 'STSong', 'Source Han Serif SC', 'Noto Serif CJK SC',
+    'SimSun', 'Times New Roman', serif;
 
   /* ---------- 阴影：只留给浮层 ---------- */
   --shadow-pop: 0 10px 28px -12px rgba(32, 30, 25, 0.22), 0 2px 6px rgba(32, 30, 25, 0.06);
@@ -165,6 +163,14 @@ body.lp-active #app { height: auto; min-height: 100%; }
 /* 容器类元素聚焦时不画环，避免包住整块 */
 [tabindex='-1']:focus-visible {
   outline: none;
+}
+
+/* 标题衬线：校样上的铅字标题；正文维持无衬线，保证密集表格可读 */
+.u-serif,
+h1.u-serif, h2.u-serif, h3.u-serif {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 /* 读屏专用文本 */
@@ -640,8 +646,8 @@ body.lp-active #app { height: auto; min-height: 100%; }
 }
 
 /* ============================================================
-   跨页共享的三个动作：结果落纸 / 朱红扫光 / 红笔划线
-   首页的 lpReveal / lpPulse / lpDraw 与工作台共用同一组时长与曲线。
+   工作台的三个动作：结果落纸 / 朱红扫光 / 红笔划线
+   与首页唯一的首屏淡入共用同一组时长与曲线。
    全部只动 transform + opacity，可合成、不触发布局。
    ============================================================ */
 @keyframes appResultIn {

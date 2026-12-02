@@ -17,7 +17,6 @@
 
     <main id="tp-main" class="tp-main">
       <section class="tp-hero">
-        <p class="tp-kicker">原理说明 / HOW IT WORKS</p>
         <h1>一段新闻，怎么变成三元组</h1>
         <p class="tp-lede">
           系统不调用大模型，也不联网。中文走一条确定性的流水线：分句 → 实体识别 →
@@ -34,7 +33,6 @@
       <!-- ==================== 流程图：每一步都写清输入与输出 ==================== -->
       <section id="pipeline" class="tp-section">
         <div class="tp-sec-head">
-          <span class="tp-sec-no">01</span>
           <h2>五步流水线</h2>
           <p>同一份纯文本，逐层收敛成带出处的结构化关系。</p>
         </div>
@@ -51,8 +49,7 @@
             <g v-for="(step, i) in steps" :key="step.n" :transform="`translate(${i * 208}, 0)`">
               <rect x="4" y="52" width="192" height="150" rx="4" fill="#fffdf6" stroke="#ddd5c2" />
               <rect x="4" y="52" width="192" height="4" rx="2" fill="#a8322a" />
-              <text x="20" y="86" font-size="12" fill="#8b8577" font-family="monospace">STEP {{ step.n }}</text>
-              <text x="20" y="112" font-size="19" font-weight="700" fill="#1e1c18">{{ step.title }}</text>
+              <text x="20" y="112" font-size="19" font-weight="500" fill="#1e1c18">{{ step.title }}</text>
               <text x="20" y="140" font-size="12" fill="#615d52">{{ step.line1 }}</text>
               <text x="20" y="158" font-size="12" fill="#615d52">{{ step.line2 }}</text>
               <text x="20" y="186" font-size="11.5" fill="#a8322a">{{ step.out }}</text>
@@ -83,7 +80,6 @@
       <!-- ==================== 关系类型：真实金标准例句 ==================== -->
       <section id="relations" class="tp-section">
         <div class="tp-sec-head">
-          <span class="tp-sec-no">02</span>
           <h2>19 类关系，每类一个原文例句</h2>
           <p>下表例句全部取自内置金标准集的实际抽取结果，不是为说明另造的句子。</p>
         </div>
@@ -115,7 +111,6 @@
       <!-- ==================== 引擎取舍 ==================== -->
       <section id="engine" class="tp-section">
         <div class="tp-sec-head">
-          <span class="tp-sec-no">03</span>
           <h2>引擎取舍</h2>
           <p>中文主线自研规则，英文作为扩展能力，两者输出同一套 schema。</p>
         </div>
@@ -209,7 +204,7 @@ const relationRows = order.map(([key, label]) => {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   border-bottom: 1px solid var(--line);
 }
-.tp-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-size: var(--brand-scale-2); font-weight: 700; }
+.tp-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-size: var(--brand-scale-2); font-weight: 500; }
 .tp-brand-mark { display: grid; place-items: center; width: 28px; height: 28px; background: var(--brand-red); color: #fff; font-size: 14px; border-radius: 2px; }
 .tp-links { display: flex; align-items: center; gap: 22px; font-size: var(--brand-scale-1); }
 .tp-links a { color: var(--muted); text-decoration: none; }
@@ -218,8 +213,7 @@ const relationRows = order.map(([key, label]) => {
 
 .tp-main { max-width: 1120px; margin: 0 auto; padding: 0 24px 80px; }
 .tp-hero { padding: 72px 0 56px; border-bottom: 1px solid var(--line-strong); }
-.tp-kicker { margin: 0 0 16px; font-family: monospace; font-size: 12px; letter-spacing: .12em; color: var(--accent); }
-.tp-hero h1 { margin: 0 0 20px; font-size: var(--brand-scale-5); line-height: 1.12; letter-spacing: -.02em; }
+.tp-hero h1 { margin: 0 0 20px; font-size: 44px; line-height: 1.2; font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; }
 .tp-lede { max-width: 720px; margin: 0; font-size: var(--brand-scale-2); line-height: 1.9; color: var(--ink-2); }
 .tp-hero-strip { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 36px; }
 .tp-hero-strip span { font-size: var(--brand-scale-1); color: var(--muted); }
@@ -227,8 +221,7 @@ const relationRows = order.map(([key, label]) => {
 
 .tp-section { padding: 64px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 24px; }
 .tp-sec-head { margin-bottom: 32px; }
-.tp-sec-no { font-family: monospace; font-size: 12px; color: var(--accent); letter-spacing: .1em; }
-.tp-sec-head h2 { margin: 8px 0 10px; font-size: var(--brand-scale-4); }
+.tp-sec-head h2 { margin: 0 0 10px; font-size: var(--brand-scale-4); font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; }
 .tp-sec-head p { margin: 0; color: var(--muted); font-size: var(--brand-scale-1); }
 
 .tp-flow { border: 1px solid var(--line); background: var(--tone-1); padding: 12px; overflow-x: auto; }
@@ -246,8 +239,8 @@ const relationRows = order.map(([key, label]) => {
 .tp-rel-table th { text-align: left; padding: 12px 14px; background: var(--tone-2); color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .tp-rel-table td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.6; }
 .tp-rel-table tr:last-child td { border-bottom: none; }
-.tp-rel-label { font-weight: 700; color: var(--ink); }
-.tp-rel-key { display: block; font-family: monospace; font-size: 10px; color: var(--faint); }
+.tp-rel-label { font-weight: 500; color: var(--ink); }
+.tp-rel-key { display: block; font-size: 12px; color: var(--muted); }
 .tp-triple { white-space: nowrap; color: var(--accent); }
 .tp-evidence { min-width: 300px; color: var(--ink-2); }
 .tp-trigger { color: var(--muted); }
@@ -259,13 +252,13 @@ const relationRows = order.map(([key, label]) => {
 .tp-engine-main { border-top: 3px solid var(--accent); }
 .tp-engine-badge { position: absolute; top: -1px; right: 20px; padding: 3px 10px; background: var(--accent); color: #fff; font-size: 11px; }
 .tp-engine-badge-alt { background: var(--tone-4); color: var(--ink-2); }
-.tp-engine-card h3 { margin: 0 0 14px; font-size: var(--brand-scale-3); }
+.tp-engine-card h3 { margin: 0 0 14px; font-size: var(--brand-scale-3); font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; }
 .tp-engine-card p { margin: 0 0 16px; font-size: 13px; line-height: 1.9; color: var(--ink-2); }
 .tp-engine-card code { font-family: monospace; font-size: 12px; background: var(--tone-2); padding: 1px 4px; }
 .tp-engine-card ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 2; color: var(--muted); }
 
 .tp-closing { padding: 72px 0; text-align: center; }
-.tp-closing h2 { margin: 0 0 12px; font-size: var(--brand-scale-4); }
+.tp-closing h2 { margin: 0 0 12px; font-size: var(--brand-scale-4); font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; }
 .tp-closing p { margin: 0 0 28px; color: var(--muted); }
 .tp-cta { display: inline-block; padding: 12px 28px; background: var(--brand-red); color: #fff; text-decoration: none; font-weight: 600; }
 .tp-cta:hover { background: var(--brand-hover); }

@@ -216,11 +216,11 @@ function countBySentence(idx) {
 
 .metric-value {
   font-size: 20px;
-  font-weight: 600;
-  line-height: 1.15;
+  font-weight: 500;
+  line-height: 1.2;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.2px;
+  letter-spacing: 0;
 }
 
 .metric-value i {

@@ -72,23 +72,6 @@ CREATE TABLE IF NOT EXISTS counters (
 );
 INSERT OR IGNORE INTO counters (id) VALUES (1);
 
--- 界面化评测的历史结果：每次跑 P/R/F1 留一条，用于回归曲线
-CREATE TABLE IF NOT EXISTS eval_runs (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    created_at  TEXT    NOT NULL,
-    cases       INTEGER NOT NULL DEFAULT 0,
-    tp          INTEGER NOT NULL DEFAULT 0,
-    fp          INTEGER NOT NULL DEFAULT 0,
-    fn          INTEGER NOT NULL DEFAULT 0,
-    precision   REAL    NOT NULL DEFAULT 0,
-    recall      REAL    NOT NULL DEFAULT 0,
-    f1          REAL    NOT NULL DEFAULT 0,
-    macro_f1    REAL    NOT NULL DEFAULT 0,
-    dataset     TEXT    NOT NULL DEFAULT 'builtin',
-    coverage    REAL    NOT NULL DEFAULT 1.0,
-    report_json TEXT    NOT NULL DEFAULT '{}'
-);
-
 -- 实体级校正痕迹：只记改动，不覆盖原始抽取快照的语义
 CREATE TABLE IF NOT EXISTS entity_corrections (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -301,14 +284,6 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE relations ADD COLUMN rule_base TEXT NOT NULL DEFAULT 'trigger'"
         )
-
-    # 评测历史的 dataset / coverage 是 1.6.0 加的列，旧库补上后用默认值。
-    # 当前只有内置金标准集一条曲线，但保留字段以免旧库启动即报错。
-    eval_cols = {row["name"] for row in conn.execute("PRAGMA table_info(eval_runs)")}
-    if "dataset" not in eval_cols:
-        conn.execute("ALTER TABLE eval_runs ADD COLUMN dataset TEXT NOT NULL DEFAULT 'builtin'")
-    if "coverage" not in eval_cols:
-        conn.execute("ALTER TABLE eval_runs ADD COLUMN coverage REAL NOT NULL DEFAULT 1.0")
 
 
 def init_db() -> None:

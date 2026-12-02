@@ -287,8 +287,8 @@ defineExpose({ refresh })
 
 .hd-time {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: -0.2px;
+  font-size: 11px;
+  letter-spacing: 0;
 }
 
 .hd-sep {

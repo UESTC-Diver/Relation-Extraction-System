@@ -519,7 +519,7 @@ onBeforeUnmount(() => {
   background: #faf1ee;
   border-left-color: var(--accent);
 }
-/* 证据定位的完成反馈，与首页 lpDraw / 工作台扫光共用同一条曲线与朱色 */
+/* 证据定位的完成反馈，与首页朱线和工作台扫光共用同一条曲线与朱色 */
 .sent.is-focus::after {
   content: '';
   position: absolute;

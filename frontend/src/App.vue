@@ -54,10 +54,6 @@
           <el-icon :size="13"><Clock /></el-icon>
           历史记录
         </button>
-        <button class="btn-quiet" type="button" @click="evalOpen = true">
-          <el-icon :size="13"><Download /></el-icon>
-          效果评测
-        </button>
         <a class="btn-quiet" href="/theory">
           <el-icon :size="13"><InfoFilled /></el-icon>
           原理说明
@@ -326,7 +322,6 @@
     </footer>
 
     <HistoryDrawer v-model="historyOpen" @load="onLoadRecord" />
-    <EvalDialog v-model="evalOpen" />
     <EntityFixDialog
       v-model="entityFixOpen"
       :entities="result?.entities || []"
@@ -373,7 +368,6 @@ const RelationGraph = defineAsyncComponent(() => import('./components/RelationGr
 const StatsOverview = defineAsyncComponent(() => import('./components/StatsOverview.vue'))
 const TheoryPage = defineAsyncComponent(() => import('./components/TheoryPage.vue'))
 const HistoryDrawer = defineAsyncComponent(() => import('./components/HistoryDrawer.vue'))
-const EvalDialog = defineAsyncComponent(() => import('./components/EvalDialog.vue'))
 const EntityFixDialog = defineAsyncComponent(() => import('./components/EntityFixDialog.vue'))
 // /theory 是原理说明整页：流水线图与 19 类关系例句都不需要组件库，
 // 首页与工作台不为它付体积成本，只在访问该路由时才下载对应 chunk。
@@ -469,7 +463,6 @@ const stats = ref({})
 const historyOpen = ref(false)
 const activeRecordId = ref(null)
 const graphRef = ref(null)
-const evalOpen = ref(false)
 const entityFixOpen = ref(false)
 
 /* ---------- 人工校正闭环 ----------
@@ -1104,8 +1097,8 @@ onBeforeUnmount(() => {
   background: var(--brand-paper);
   color: var(--brand-ink);
 }
-.missing-code { font-size: 96px; line-height: 1; font-weight: 700; letter-spacing: -0.05em; color: var(--brand-red); margin: 0; }
-.missing-title { font-size: 32px; line-height: 1.25; font-weight: 500; margin: 0; letter-spacing: 0; }
+.missing-code { font-size: 96px; line-height: 1; font-weight: 500; letter-spacing: 0; color: var(--brand-red); margin: 0; font-family: var(--font-serif); }
+.missing-title { font-size: 32px; line-height: 1.25; font-weight: 500; margin: 0; letter-spacing: 0; font-family: var(--font-serif); }
 .missing-note { font-size: 16px; line-height: 24px; color: var(--brand-ink-2); margin: 0; }
 .missing-links { display: flex; gap: 24px; margin-top: 24px; }
 .missing-links a { font-size: 14px; font-weight: 600; color: var(--brand-red); text-underline-offset: 4px; }

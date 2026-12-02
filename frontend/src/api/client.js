@@ -70,12 +70,7 @@ export const deleteRecord = (id) => http.delete(`/records/${id}`)
 
 export const clearRecords = () => http.delete('/records')
 
-/* ---------- 质量闭环：评测台、规则实验室、实体校正 ---------- */
-export const getEvalGold = () => http.get('/eval/gold')
-export const runEval = (payload = {}) => http.post('/eval', payload)
-export const getEvalRuns = () => http.get('/eval/runs')
-export const getEvalRun = (id) => http.get(`/eval/runs/${id}`)
-
+/* ---------- 人工校正 ---------- */
 export const saveEntities = (id, entities, corrections = []) =>
   http.put(`/records/${id}/entities`, { entities, corrections })
 
