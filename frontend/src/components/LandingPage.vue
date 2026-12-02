@@ -48,7 +48,7 @@
     <main id="lp-main">
       <!-- ===================== 首屏：通栏头条 + 接口契约面板 ===================== -->
       <section class="lp-hero" aria-labelledby="lp-headline" data-screen>
-        <!-- 首屏四级依次入场：标题 → 说明 → 动作 → 往下提示 -->
+        <!-- 首屏三级依次入场：标题 → 说明 → 动作 -->
         <div class="lp-frame">
           <h1 id="lp-headline" class="lp-headline reveal">
             <span class="lp-headline-wide">从一段中文新闻，<br />抽出带出处的三元组。</span>
@@ -70,13 +70,6 @@
               <a class="lp-cta-secondary" href="/theory">先看实现原理 <span aria-hidden="true">↗</span></a>
             </div>
           </div>
-        </div>
-
-        <div class="lp-scroll-hint reveal">
-          <button class="lp-scroll-btn" type="button" @click="goNextScreen">
-            往下看
-            <span aria-hidden="true">↓</span>
-          </button>
         </div>
       </section>
 
@@ -624,15 +617,6 @@ const progress = ref(0)
 
 function closeMenu() { menuOpen.value = false }
 
-/* 首屏的「往下看」：翻一屏到示例屏。
-   reduced-motion 下用即时跳转，不强制播一段平滑滚动。 */
-function goNextScreen() {
-  const next = document.getElementById('proof-sheet')
-  if (!next) return
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  next.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-}
-
 /* ------------------------------------------------------------------
    滚动显现交给共用 composable：默认全部可见，只在挂载成功且未开启
    reduced-motion 时按区块进入视口逐次上浮，每个区块只播一次。
@@ -797,22 +781,8 @@ ul { padding: 0; list-style: none; }
   position: relative;
   display: flex; flex-direction: column; justify-content: center;
   min-height: calc(100svh - var(--nav-h));
-  padding: 48px 0 96px;
+  padding: 48px 0;
 }
-/* 往下翻的入口：提示本身就说明「下面还有」，点了平滑翻一屏。
-   定位放在外层，按钮自身不带 transform，避免与 reveal 的上浮互相覆盖。 */
-.lp-scroll-hint {
-  position: absolute; left: 0; right: 0; bottom: 32px;
-  display: flex; justify-content: center;
-}
-.lp-scroll-btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: 44px; padding: 8px 12px;
-  border: 0; background: transparent; color: var(--muted);
-  font-size: 14px; line-height: 20px; cursor: pointer; border-radius: var(--r);
-  transition: color var(--dur-color) var(--ease);
-}
-.lp-scroll-btn:hover { color: var(--red); }
 .lp-headline {
   max-width: 20em; font-size: var(--brand-scale-5); line-height: 1.2; font-family: var(--font-serif);
   font-weight: 500; letter-spacing: 0; text-wrap: balance;
@@ -1201,8 +1171,7 @@ ul { padding: 0; list-style: none; }
   .lp-headline-narrow { display: block; }
   .lp-headline { font-size: 32px; }
   .lp-h2 { font-size: var(--brand-scale-4); }
-  .lp-hero { padding: 32px 0 88px; }
-  .lp-scroll-hint { bottom: 20px; }
+  .lp-hero { padding: 32px 0 64px; }
   .lp-hero-row { flex-direction: column; align-items: flex-start; gap: 24px; }
   .lp-headline-rule { margin-top: 16px; }
   .lp-sheet-head { flex-direction: column; align-items: flex-start; padding: 24px; }
