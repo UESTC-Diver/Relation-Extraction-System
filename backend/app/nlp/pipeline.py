@@ -6,6 +6,7 @@ from __future__ import annotations
 import threading
 import time
 
+from .attr import attr_extract
 from .backfill import backfill_entities
 from .copula import copula_extract
 from .entity import Entity, EntityRecognizer, refresh_gazetteers
@@ -132,6 +133,20 @@ def analyze(
             for i, e in enumerate(entities, start=1):
                 e.id = f"e{i}"
         for item in copula_items:
+            triples.append(_item_to_triple(item))
+        # 分句仍无关系时走形容词属性兜底（见 attr.py）：
+        # 「X 很 / 真 / 是…的 + 形容词」补成「主体 + has_attr + 属性实体」。
+        attr_new, attr_dropped, attr_items = attr_extract(
+            sentences, entities, triples
+        )
+        if attr_dropped:
+            gone = {id(e) for e in attr_dropped}
+            entities = [e for e in entities if id(e) not in gone]
+        if attr_new:
+            entities = sorted([*entities, *attr_new], key=lambda e: e.start)
+            for i, e in enumerate(entities, start=1):
+                e.id = f"e{i}"
+        for item in attr_items:
             triples.append(_item_to_triple(item))
         # 其余没有任何关系的分句走开放谓词兜底（见 open_rel.py）：
         # 按「主语 + 动词 + 宾语」猜实体，并以句中动词当关系名。

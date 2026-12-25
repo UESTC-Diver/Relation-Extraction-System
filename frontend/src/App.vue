@@ -407,7 +407,7 @@ const page = ref(resolvePage())
 const PAGE_META = {
   landing: {
     title: '文本关系抽取系统 · 把每一条关系追溯到原文',
-    description: '中英双引擎的文本关系抽取系统。中文用词典与规则模板，英文用 spaCy 依存句法；7 类实体、27 类关系，每条三元组都附带证据句、触发词与置信度。全程本机处理，效果可用金标准集复现。',
+    description: '中英双引擎的文本关系抽取系统。中文用词典与规则模板，英文用 spaCy 依存句法；8 类实体、28 类关系，每条三元组都附带证据句、触发词与置信度。全程本机处理，效果可用金标准集复现。',
     robots: 'index, follow',
   },
   theory: {

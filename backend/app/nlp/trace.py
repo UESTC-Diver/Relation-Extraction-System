@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+from .attr import attr_extract
 from .backfill import backfill_entities
 from .copula import copula_extract
 from .entity import Entity, refresh_gazetteers
@@ -207,6 +208,31 @@ def trace_analyze(text: str, **kwargs: Any) -> dict:
             raw_triples.append(ct)
             copula_data.append({"sentence": ct.sentence_index, **_triple_dict(ct)})
 
+        # 分句仍无关系时走形容词属性兜底（X 很 / 真 / 是…的 + 形容词）
+        attr_new, attr_dropped, attr_items = attr_extract(
+            sentences, accepted, raw_triples
+        )
+        if attr_dropped:
+            gone = {id(e) for e in attr_dropped}
+            accepted = [e for e in accepted if id(e) not in gone]
+        if attr_new:
+            accepted = sorted([*accepted, *attr_new], key=lambda e: e.start)
+            for i, e in enumerate(accepted, start=1):
+                e.id = f"e{i}"
+            stages[2]["data"]["accepted"] = [_entity_dict(e) for e in accepted]
+            stages[2]["status"] = "ok"
+            stages[2]["summary"] = (
+                f"{len(accepted)} 个实体（含 {len(attr_new)} 个属性句回填）"
+            )
+            stages[2]["note"] = stages[2].get("note", "") + (
+                f" 属性句兜底补出 {len(attr_new)} 个实体（来源 attr，置信度 0.60）。"
+            )
+        attr_data: list[dict] = []
+        for item in attr_items:
+            at = _item_to_triple(item)
+            raw_triples.append(at)
+            attr_data.append({"sentence": at.sentence_index, **_triple_dict(at)})
+
         # 没有任何关系命中的句子走开放谓词兜底，同步回写追踪快照
         extra_ents, open_items = open_extract(sentences, accepted, raw_triples)
         if open_items:
@@ -262,6 +288,12 @@ def trace_analyze(text: str, **kwargs: Any) -> dict:
             f"{len(copula_data)} 条关系",
             copula_data,
             "整句没有命中任何已登记关系时，按「A 是 B / A 属于 B / 什么是 X」补出 is_a 属性关系与概念实体（来源 copula，置信度 0.62）。",
+        ))
+        stages.append(_stage(
+            "attr", "属性句兜底", "ok" if attr_data else "warn",
+            f"{len(attr_data)} 条关系",
+            attr_data,
+            "分句没有任何已登记关系时，按「主语 + 很/真/非常 + 形容词」或「X 是 形容词 的」补出 ATTR 属性实体与 has_attr 关系（来源 attr，置信度 0.60）。",
         ))
 
         deduped = extractor._dedupe(raw_triples)

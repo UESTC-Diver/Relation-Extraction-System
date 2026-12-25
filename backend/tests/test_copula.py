@@ -50,8 +50,8 @@ def test_copula_replaces_contained_short_entity():
     assert [e["text"] for e in result["entities"]].count("中国") == 0
 
 
-def test_copula_skips_negative_and_adjective_predicates():
-    for text in ("我不是老师", "苹果是红的", "他是学生吗"):
+def test_copula_skips_negative_and_question_predicates():
+    for text in ("我不是老师", "他是学生吗"):
         result = analyze(text)
         assert result["relations"] == [], text
 

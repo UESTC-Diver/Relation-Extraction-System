@@ -33,7 +33,7 @@ def test_trace_stages_and_breakpoint():
     stages = {s["key"]: s for s in data["stages"]}
     assert list(stages) == [
         "sentences", "tokens", "entities", "pronouns", "templates", "triggers",
-        "copula", "dedupe",
+        "copula", "attr", "dedupe",
     ]
     assert stages["sentences"]["status"] == "ok"
     assert stages["tokens"]["data"][0] == {"text": "甲乙丙丁", "flag": "nz", "start": 0, "end": 4}
@@ -75,7 +75,7 @@ def test_trace_api():
     resp = client.post("/api/trace", json={"text": "猪猪侠爱吃棒棒糖", "use_user_config": False})
     assert resp.status_code == 200
     stages = resp.json()["stages"]
-    assert len(stages) == 8
+    assert len(stages) == 9
     assert stages[2]["status"] == "ok"
     assert resp.json()["result"]["relations"][0]["relation"] == "fond"
     assert client.post("/api/trace", json={"text": "  "}).status_code == 400

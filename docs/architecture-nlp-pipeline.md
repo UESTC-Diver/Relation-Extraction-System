@@ -139,9 +139,9 @@
 
 同一句「猪猪侠爱吃棒棒糖」在 3.6.0 不配置任何词典即可输出：
 实体 `猪猪侠(PERSON, trigger)`、`棒棒糖(PRODUCT, trigger)`，关系 `猪猪侠 —喜欢→ 棒棒糖`。
-验收使用**独立于金标准的通用测试集** `backend/eval/general_cases.json`（30 条，
-与 `gold.json` 互不参与），`python eval/general_eval.py` 逐条核对期望实体与关系，当前 **30/30 通过**；
-主评测 `gold.json` 的 F1 保持 **0.949** 不回退（`eval/run_eval.py` 已验证）。
+验收使用**独立于金标准的通用测试集** `backend/eval/general_cases.json`（3.11.0 扩到 **131 条**，
+与 `gold.json` 互不参与；分为 A 完整陈述句 / B 句式变体 / C 多分句长句 / D 不完整片段 / E 属性与判断句 / F 负例），`python eval/general_eval.py` 逐条核对期望实体与关系（负例要求真正 0 输出），当前 **131/131 通过**；
+主评测 `gold.json` 的 F1 保持 **0.955** 不回退（`eval/run_eval.py` 已验证）。
 
 ## 6. 评测口径与证据
 
@@ -168,7 +168,7 @@
 其余两层扩展：
 - **用户词典 `custom_terms`**：`[{"text": "猪猪侠", "type": "PERSON"}]`，同步注入 jieba 修正分词，请求结束自动撤销；
 - **自定义关系类型 `custom_relations`**：`[{"key": "like", "label": "喜爱", "head_types": ["PERSON"], "tail_types": ["PRODUCT"], "triggers": ["爱吃", "喜欢"]}]`，
-  动态构造 `RelationRule` 与内置 27 类平等参与扫描、解释与目录展示。
+  动态构造 `RelationRule` 与内置 28 类平等参与扫描、解释与目录展示。
 
 **准入红线**（只限词形，不限领域）：单词 2–32 字、实体类型合法、关系 key 为字母开头的标识符、触发词 2–16 字；
 不收单字与停用词，避免破坏分词与触发词判定。配置持久化在 `backend/data/user_config.json`，
@@ -199,7 +199,7 @@
 ## 9. 分步追踪（调试入口）
 
 `backend/app/nlp/trace.py:trace_analyze()` 复用 `entity.py` / `relation.py` 的真实识别方法，
-按同一顺序输出 8 个阶段快照（分句 / 分词 / 实体 / 指代 / 模板 / 触发词 / 系词兜底 / 去重），最终 `result` 直接调用 `analyze()` 取得，保证与生产结果完全一致。
+按同一顺序输出 9 个阶段快照（分句 / 分词 / 实体 / 指代 / 模板 / 触发词 / 系词兜底 / 属性句兜底 / 去重），最终 `result` 直接调用 `analyze()` 取得，保证与生产结果完全一致。
 每步带 `status`（`ok` / `warn` / `error`）、可读摘要、诊断说明和结构化明细；`error` 即断点。
 
 | 阶段 | 能看到什么 |
@@ -210,6 +210,8 @@
 | `pronouns` | 指代词及其回指目标 |
 | `templates` | 句式模板命中的三元组 |
 | `triggers` | 触发词命中的三元组（含触发词、策略、置信度） |
+| `copula` | 系词属性兜底补出的概念实体与 `is_a` 关系 |
+| `attr` | 属性句兜底补出的 `ATTR` 属性实体与 `has_attr` 关系 |
 | `dedupe` | 去重后输出与被丢弃的冲突三元组 |
 
 三种用法：

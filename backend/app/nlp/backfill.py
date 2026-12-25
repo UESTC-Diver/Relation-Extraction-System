@@ -48,8 +48,13 @@ _PUNCT = set("，。；！？,.!?;：:、（）()《》“”\"'‘’【】[]{}
 
 _NOISE_LEAD = set("的了着过地在和与及同并又也还都就才而但却把被给让使向从对为于以之其该本这那各每")
 _LEFT_TRAILING = (
-    "已经", "宣布", "计划", "决定", "表示", "正式", "目前", "近日", "日前",
+    # 程度 / 语气副词：触发词前的「很 / 非常 / 也」不属于人名或尾实体
+    "非常", "特别", "十分", "极其", "格外", "相当", "比较", "有点儿", "有些",
+    "真的", "确实", "总是", "经常", "一直", "已经", "宣布", "计划", "决定",
+    "表示", "正式", "目前", "近日", "日前", "可以", "能够", "愿意", "应该",
+    "应当", "必须", "需要", "准备", "打算", "希望", "想要",
     "拟", "将", "已", "曾", "也", "还", "又", "再", "均", "都", "就", "才",
+    "很", "太", "挺", "真", "会", "能", "要", "想", "敢",
 )
 _RIGHT_LIGHT_VERBS = set("喝吃看玩听读写买做")
 _RIGHT_TRAIL = set("的了着过地得")
@@ -58,6 +63,10 @@ _PRONOUNS = {
     "我们", "他们", "她们", "它们", "大家", "人们", "自己", "对方", "双方",
     "这", "那", "其", "它", "他", "她", "我", "你", "您", "谁", "什么",
     "这个", "那个", "这些", "那些", "这里", "那里", "这样", "那样",
+}
+_PERSON_PRONOUNS = {
+    "我", "你", "您", "他", "她", "它", "我们", "你们", "他们", "她们",
+    "它们", "咱们", "大家", "自己",
 }
 # 虚构角色名的常见结尾（喜羊羊 / 灰太狼 / 猪猪侠 / 熊大 等）
 _CHARACTER_SUFFIXES = (
@@ -109,6 +118,8 @@ def _is_content(ch: str) -> bool:
 
 
 def _looks_like_person(span: str) -> bool:
+    if span in _PERSON_PRONOUNS:
+        return True
     if not 2 <= len(span) <= 4:
         return False
     if any(ch in _PERSON_FORBIDDEN for ch in span):
@@ -125,6 +136,8 @@ def _looks_like_person(span: str) -> bool:
 
 
 def _valid_span(span: str) -> bool:
+    if span in _PERSON_PRONOUNS:
+        return True
     if not 2 <= len(span) <= 6:
         return False
     if span in _PRONOUNS or span in STOPWORDS:
@@ -156,14 +169,26 @@ def _clean_left(text: str, pos: int, ents: list[Entity], max_len: int = 8) -> tu
     while changed and raw:
         changed = False
         for w in _LEFT_TRAILING:
-            if raw.endswith(w) and len(raw) - len(w) >= 2:
-                raw = raw[:-len(w)]
+            if not raw.endswith(w):
+                continue
+            rest = raw[:-len(w)]
+            if len(rest) >= 2 or rest in _PERSON_PRONOUNS:
+                raw = rest
                 changed = True
                 break
+    # 「小明不喜欢小红」：否定词不是人名的一部分，整条否定句不猜
+    if raw and raw[-1] in "不没别未非":
+        return None
     # 「灭霸的爸爸是灭建国」：左侧属格标记「的 / 之」不属于人名，剥掉
     while raw and raw[-1] in "的之" and len(raw) > 1:
         raw = raw[:-1]
         changed = True
+    # 「灭建国经常打他的儿子」：紧邻触发词的是领属代词「他」，不是整段动宾短语
+    for p in sorted(_PERSON_PRONOUNS, key=len, reverse=True):
+        if raw.endswith(p) and len(raw) > len(p):
+            raw = p
+            start = pos - len(p)
+            break
     if len(raw) > 6:
         raw = raw[-6:]
         start = pos - 6
@@ -183,6 +208,10 @@ def _clean_right(text: str, pos: int, ents: list[Entity], max_len: int = 10) -> 
         end += 1
     raw = text[pos:end]
     if not raw:
+        return None
+    # 「妈妈很温柔」：右侧程度副词 + 形容词不是亲属称谓的尾实体
+    if raw.startswith(("很", "非常", "十分", "特别", "太", "真", "挺", "比较",
+                       "相当", "极其", "格外", "有点", "有些", "不", "没")):
         return None
     for i, ch in enumerate(raw):
         if ch in _CONJ and i >= 2:
@@ -211,6 +240,8 @@ def _infer_type(span: str, allowed: tuple[str, ...], role: str) -> str | None:
     allowed = tuple(t for t in allowed if t in _BACKFILL_TYPES)
     if not allowed:
         return None
+    if span in _PERSON_PRONOUNS and "PERSON" in allowed:
+        return "PERSON"
     if len(allowed) == 1:
         return allowed[0]
     if "PERSON" in allowed and _looks_like_person(span):
@@ -223,10 +254,28 @@ def _infer_type(span: str, allowed: tuple[str, ...], role: str) -> str | None:
     return None
 
 
-def _has_entity(ents: list[Entity], side: str, pos: int, window: int) -> bool:
+_CLAUSE_BREAKS = set("，,；;。！？!?；;\n")
+
+
+def _same_clause(text: str, a: int, b: int) -> bool:
+    lo, hi = (a, b) if a <= b else (b, a)
+    return not any(ch in _CLAUSE_BREAKS for ch in text[lo:hi])
+
+
+def _has_entity(
+    ents: list[Entity], side: str, pos: int, window: int, text: str = ""
+) -> bool:
     if side == "left":
-        return any(e.end <= pos and pos - e.end <= window for e in ents)
-    return any(e.start >= pos and e.start - pos <= window for e in ents)
+        return any(
+            e.end <= pos and pos - e.end <= window
+            and _same_clause(text, e.end, pos)
+            for e in ents
+        )
+    return any(
+        e.start >= pos and e.start - pos <= window
+        and _same_clause(text, pos, e.start)
+        for e in ents
+    )
 
 
 def _sentence_index(start: int, sentences: list[Sentence]) -> int:
@@ -332,17 +381,26 @@ def backfill_entities(
                 continue
             produced = False
 
-            if _backfillable(rule.head_types) and not _has_entity(occupied, "left", ts, rule.window):
+            if _backfillable(rule.head_types) and not _has_entity(
+                occupied, "left", ts, rule.window, text
+            ):
                 cand = _clean_left(text, ts, occupied)
                 if cand:
                     span, s, e = cand
                     etype = _infer_type(span, tuple(rule.head_types), "head")
-                    if etype:
+                    # 句子里前面已经有人物实体时，代词留给指代消解（「猪猪侠…他喜欢…」
+                    # 要落到猪猪侠，而不是生成一个"他"的人名实体抢走头实体）
+                    prior_person = any(
+                        old.type == "PERSON" and old.end <= s for old in occupied
+                    )
+                    if etype and not (span in _PERSON_PRONOUNS and prior_person):
                         ent = Entity(s, e, span, etype, _BACKFILL_SCORE,
                                      _BACKFILL_SOURCE, _sentence_index(s, sentences))
                         _accept(ent)
                         produced = True
-            if _backfillable(rule.tail_types) and not _has_entity(occupied, "right", te, rule.window):
+            if _backfillable(rule.tail_types) and not _has_entity(
+                occupied, "right", te, rule.window, text
+            ):
                 cand = _clean_right(text, te, occupied)
                 if cand:
                     span, s, e = cand

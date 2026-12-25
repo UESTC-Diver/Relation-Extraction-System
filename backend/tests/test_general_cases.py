@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""通用日常句式回归：30 条用例必须全过，守住「不配置词典也能抽日常句」。"""
+"""通用日常句式回归：131 条矩阵用例必须全过，覆盖完整句 / 变体 / 长句 / 片段 / 属性句 / 负例。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,12 @@ def test_general_cases_all_pass():
     report = run()
     failed = [c for c in report["cases"] if not c["passed"]]
     assert report["failed"] == 0, failed
-    assert report["total"] == 36
+    assert set(report["by_category"]) == {
+        "A 完整陈述句", "B 句式变体", "C 多分句长句",
+        "D 不完整片段", "E 属性与判断句", "F 负例",
+    }
+    assert all(b["failed"] == 0 for b in report["by_category"].values())
+    assert report["total"] == 131
 
 
 def test_plain_daily_sentences_work_without_config():

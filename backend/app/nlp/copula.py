@@ -98,6 +98,9 @@ def _clean_head(raw: str) -> tuple[str, int]:
                 s = rest
                 start += 1
                 changed = True
+    # 「时间就是金钱」「他也是老师」：主语后的副词 / 语气词不属于实体
+    while len(s) > 1 and s[-1] in "就也还又才只更最很真太可却并都":
+        s = s[:-1]
     return s, start
 
 
@@ -184,9 +187,6 @@ def copula_extract(
     关系字典里的 head / tail 是绝对偏移的 Entity 对象（已有实体或新增实体），
     其余字段与 open_rel 的开放谓词输出保持同一形状。
     """
-    covered = {
-        getattr(t, "sentence_index", None) for t in existing
-    }
     rule = RELATION_MAP.get(COPULA_REL)
     if rule is None:
         return [], [], []
@@ -196,8 +196,12 @@ def copula_extract(
 
     for sent in sentences:
         text = sent.text
-        if not text.strip() or sent.index in covered:
+        if not text.strip():
             continue
+        sent_rels = [
+            t for t in existing
+            if getattr(t, "sentence_index", None) == sent.index
+        ]
         base = sent.start
         existing_ents = [e for e in entities if sent.start <= e.start < sent.end]
         by_span: dict[tuple[int, int], Entity] = {
@@ -228,6 +232,14 @@ def copula_extract(
             return ent
 
         for clause_start, clause in _clauses(text):
+            clause_end = clause_start + len(clause)
+            if any(
+                getattr(e, "start", -1) < clause_end and clause_start < getattr(e, "end", -1)
+                for t in sent_rels
+                for e in (getattr(t, "head", None), getattr(t, "tail", None))
+                if e is not None
+            ):
+                continue
             # ① 定义问句：什么是 X / X 是什么
             dm = _DEF_Q_HEAD.match(clause) or _DEF_Q_TAIL.match(clause)
             if dm:

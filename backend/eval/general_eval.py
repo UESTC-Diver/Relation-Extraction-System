@@ -73,14 +73,29 @@ def check_case(case: dict, analyzer=analyze) -> dict:
         r for r in case.get("relations", [])
         if not _relation_hit(r, relations)
     ]
-    passed = not missing_entities and not missing_relations
+    # 负例 / 片段用例：不仅不能缺期望，还必须真的没有多余输出
+    unexpected_relations = relations if case.get("expect_no_relations") else []
+    unexpected_entities = entities if case.get("expect_empty") else []
+    if case.get("expect_empty"):
+        unexpected_relations = relations
+    passed = (
+        not missing_entities and not missing_relations
+        and not unexpected_relations and not unexpected_entities
+    )
     return {
         "id": case.get("id", ""),
+        "category": case.get("category", "未分类"),
         "title": case.get("title", ""),
         "text": case["text"],
         "passed": passed,
         "missing_entities": missing_entities,
         "missing_relations": missing_relations,
+        "unexpected_relations": [
+            [r.get("head"), r.get("relation"), r.get("tail")] for r in unexpected_relations
+        ],
+        "unexpected_entities": [
+            [e.get("text"), e.get("type")] for e in unexpected_entities
+        ],
         "entities": [[e.get("text"), e.get("type")] for e in entities],
         "relations": [
             [r.get("head"), r.get("relation"), r.get("tail")] for r in relations
@@ -93,11 +108,26 @@ def run(analyzer=analyze, path: Path | None = None) -> dict:
     rows = [check_case(c, analyzer) for c in cases]
     passed = sum(1 for r in rows if r["passed"])
     total = len(rows)
+    by_category: dict[str, dict] = {}
+    for row in rows:
+        bucket = by_category.setdefault(
+            row["category"], {"total": 0, "passed": 0, "failed": 0}
+        )
+        bucket["total"] += 1
+        if row["passed"]:
+            bucket["passed"] += 1
+        else:
+            bucket["failed"] += 1
+    for bucket in by_category.values():
+        bucket["pass_rate"] = (
+            round(bucket["passed"] / bucket["total"], 3) if bucket["total"] else 0.0
+        )
     return {
         "total": total,
         "passed": passed,
         "failed": total - passed,
         "pass_rate": round(passed / total, 3) if total else 0.0,
+        "by_category": by_category,
         "cases": rows,
     }
 
@@ -105,6 +135,11 @@ def run(analyzer=analyze, path: Path | None = None) -> dict:
 def format_report(report: dict) -> str:
     lines = [f"通用日常句式测试：{report['passed']}/{report['total']} 通过"
              f"（{report['pass_rate'] * 100:.1f}%）"]
+    for name, bucket in report.get("by_category", {}).items():
+        lines.append(
+            f"  [{name}] {bucket['passed']}/{bucket['total']} 通过"
+            f"（{bucket['pass_rate'] * 100:.1f}%）"
+        )
     for row in report["cases"]:
         mark = "PASS" if row["passed"] else "FAIL"
         lines.append(f"[{mark}] {row['id']} {row['text']}")
@@ -113,6 +148,10 @@ def format_report(report: dict) -> str:
                 lines.append(f"       缺实体: {row['missing_entities']}")
             if row["missing_relations"]:
                 lines.append(f"       缺关系: {row['missing_relations']}")
+            if row["unexpected_relations"]:
+                lines.append(f"       多余关系: {row['unexpected_relations']}")
+            if row["unexpected_entities"]:
+                lines.append(f"       多余实体: {row['unexpected_entities']}")
             lines.append(f"       实际实体: {row['entities']}")
             lines.append(f"       实际关系: {row['relations']}")
     return "\n".join(lines)

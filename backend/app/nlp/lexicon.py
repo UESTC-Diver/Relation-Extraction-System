@@ -25,9 +25,10 @@ ENTITY_TYPES: dict[str, dict] = {
     "MONEY": {"label": "金额", "color": "#8b5cf6", "short": "额"},
     "PRODUCT": {"label": "产品技术", "color": "#f43f5e", "short": "品"},
     "CONCEPT": {"label": "概念", "color": "#64748b", "short": "概"},
+    "ATTR": {"label": "属性", "color": "#0d9488", "short": "性"},
 }
 
-ENTITY_TYPE_ORDER = ["PERSON", "ORG", "LOC", "TIME", "MONEY", "PRODUCT", "CONCEPT"]
+ENTITY_TYPE_ORDER = ["PERSON", "ORG", "LOC", "TIME", "MONEY", "PRODUCT", "CONCEPT", "ATTR"]
 
 
 # --------------------------------------------------------------------------- #
@@ -502,6 +503,17 @@ RELATION_RULES: list[RelationRule] = [
         tail_types=("CONCEPT",),
         triggers=[],
         description="判断句表达的类属或身份属性（A 是 B / A 是一名 B / A 属于 B）",
+    ),
+    # 属性句兜底：由 attr.py 处理「X 很/非常 + 形容词」「X 是 形容词 的」「X 又…又…」，
+    # 不靠触发词扫描，避免程度副词（很 / 太 / 真…）作为高频虚词污染其他规则。
+    RelationRule(
+        key="has_attr",
+        label="属性",
+        color="#0d9488",
+        head_types=("PERSON", "ORG", "LOC", "PRODUCT", "CONCEPT", "TIME", "MONEY"),
+        tail_types=("ATTR",),
+        triggers=[],
+        description="属性句：主语具有某种性质（X 很/真/非常 + 形容词、X 是 形容词 的、X 又 A 又 B）",
     ),
 ]
 

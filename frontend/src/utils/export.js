@@ -22,6 +22,7 @@ const TYPE_LABEL = {
   MONEY: '金额',
   PRODUCT: '产品技术',
   CONCEPT: '概念',
+  ATTR: '属性',
 }
 
 function pad(n) {

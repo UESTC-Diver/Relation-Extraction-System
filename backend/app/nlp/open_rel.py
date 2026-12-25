@@ -54,7 +54,7 @@ _BAD_VERBS = {
     "应该", "应当", "必须", "可能", "愿意", "敢", "需要", "值得", "被", "把",
     "让", "使", "令", "给", "向", "对", "跟", "由", "从", "在", "于", "以",
     "将", "已", "已经", "正在", "着", "了", "过", "的", "地", "得",
-    "没有", "没", "不", "别", "好", "来", "去",
+    "没有", "没", "不", "别", "好",
 }
 # 能愿 / 助动词：真实谓词在其后（"想买"的「买」才是谓词）
 _AUX_VERBS = {"想", "要", "会", "能", "可以", "准备", "打算", "希望", "开始",
@@ -62,7 +62,7 @@ _AUX_VERBS = {"想", "要", "会", "能", "可以", "准备", "打算", "希望"
 # 高频单字及物动词：jieba 会把「踢足球」并成一个名词、「看书」并成一个动词，
 # 用它们把动词 + 宾语拆开；只收单字及物动作，避免把「游泳 / 工作」拆坏
 _SVO_VERBS = set(
-    "吃喝看写画唱买读听踢打玩送拿做学教修借还带养种穿开找骑拍弹拉吹剪洗刷搬抬推抱背"
+    "吃喝看写画唱买读听踢打玩送拿做修借还带养种穿开找骑拍弹拉吹剪洗刷搬抬推抱背"
 )
 # 动词左侧可剥离的副词 / 助词（按长度优先）
 _LEFT_TRIM = (
@@ -72,6 +72,14 @@ _LEFT_TRIM = (
     "常", "再", "先", "总", "挺", "较", "比较", "有点", "有些", "准备",
     "已", "正", "刚", "将", "快要",
     "打算", "希望", "想要", "想", "要",
+    "可以", "能够", "愿意", "应该", "应当", "必须", "需要", "敢", "会", "能",
+)
+# 句首时间状语（「昨天小明去了北京」）不属于主语
+_LEFT_TIME_WORDS = (
+    "昨天", "今天", "明天", "前天", "后天", "昨晚", "今晚", "明晚",
+    "早上", "上午", "中午", "下午", "晚上", "凌晨", "清晨", "傍晚",
+    "今年", "去年", "明年", "前年", "每天", "天天", "平时", "刚才",
+    "刚刚", "近日", "目前", "现在", "当时", "如今",
 )
 _RIGHT_LEAD_PARTICLES = "了着过得地"
 _RIGHT_LEAD_PREP = set("给对向跟和与为替由被把将")
@@ -201,6 +209,13 @@ def _clean_left(raw: str) -> str:
     changed = True
     while changed:
         changed = False
+        for w in _LEFT_TIME_WORDS:
+            if raw.startswith(w) and len(raw) - len(w) >= 1:
+                raw = raw[len(w):]
+                changed = True
+                break
+        if changed:
+            continue
         for w in _LEFT_LEAD:
             if raw.startswith(w) and len(raw) - len(w) >= 2:
                 raw = raw[len(w):]
@@ -303,18 +318,84 @@ def _clause_covered(triples: list, cs: int, ce: int) -> bool:
     后半句就永远跳过兜底」。现在以分句为单位，每个没有关系的分句各自兜底。
     """
     for t in triples:
-        head = getattr(t, "head", None)
-        if head is None:
-            continue
-        st, en = head.start, head.end
         # 三元组里的实体偏移是句内相对偏移，与分句的句内跨度直接比较。
-        # 只看头实体：否则上一分句主语、本分句宾语拼出的跨分句关系会误判本分句已覆盖。
-        if st < ce and cs < en:
-            return True
+        # 头或尾任一实体落在本分句内，都说明本分句已经被这条关系覆盖：
+        # 只查头实体会让「他住在北京」在触发词已抽到后又被兜底抽成「住」。
+        for ent in (getattr(t, "head", None), getattr(t, "tail", None)):
+            if ent is None:
+                continue
+            if ent.start < ce and cs < ent.end:
+                return True
     return False
 
 
-_SUBJECT_PRONOUNS = {"他", "她", "它", "他们", "她们", "它们"}
+_SUBJECT_PRONOUNS = {
+    "我", "你", "您", "他", "她", "它", "我们", "你们", "他们", "她们", "它们",
+    "咱们", "大家", "自己",
+}
+_THIRD_PERSON = {"他", "她", "它", "他们", "她们", "它们"}
+
+
+def _voice_clause(clause: list[Token], text: str):
+    """识别「A 把 B + 动词」「B 被 A + 动词」并返回 (头/尾跨度与动词)。
+
+    返回 (head_span, tail_span, verb_text)，跨度均为相对句子的 (start, end, text)；
+    不构成完整把/被结构时返回 None。主语 / 宾语仍走与开放谓词相同的实体猜测。
+    """
+    prep_idx = -1
+    prep = ""
+    for i, t in enumerate(clause):
+        if t.text in ("把", "被"):
+            prep_idx, prep = i, t.text
+            break
+    if prep_idx < 0:
+        return None
+    ptok = clause[prep_idx]
+    vidx = -1
+    for i in range(prep_idx + 1, len(clause)):
+        t = clause[i]
+        if t.text in _BAD_VERBS or t.text in _AUX_VERBS or not _is_content(t.text):
+            continue
+        if t.flag != "v":
+            continue
+        # 「灭霸/v 打败/v」：前一个 v 其实是被切开的专名，跳过取后一个真动词
+        if (i + 1 < len(clause) and clause[i + 1].flag == "v"
+                and clause[i + 1].start == t.end
+                and clause[i + 1].text not in _BAD_VERBS):
+            continue
+        vidx = i
+        break
+    if vidx < 0:
+        return None
+    vtok = clause[vidx]
+    clause_start = clause[0].start
+    before = text[clause_start:ptok.start]
+    between = text[ptok.end:vtok.start]
+    raw_head = before if prep == "把" else between
+    raw_tail = between if prep == "把" else before
+    head_lo = clause_start if prep == "把" else ptok.end
+    tail_lo = ptok.end if prep == "把" else clause_start
+
+    def _clean(raw: str, lo: int):
+        stripped = raw.strip()
+        if not stripped:
+            return None
+        lead = raw.find(stripped)
+        span = _clean_left(stripped)
+        if not span or not _valid_span(span, 2):
+            return None
+        idx = stripped.find(span)
+        if idx < 0:
+            return None
+        return (lo + lead + idx, lo + lead + idx + len(span), span)
+
+    head_span = _clean(raw_head, head_lo)
+    tail_span = _clean(raw_tail, tail_lo)
+    if head_span is None or tail_span is None:
+        return None
+    if head_span[0] == tail_span[0] and head_span[1] == tail_span[1]:
+        return None
+    return head_span, tail_span, vtok.text
 
 
 def _shift_entity(ent: Entity, base: int, sent_index: int) -> Entity:
@@ -403,6 +484,36 @@ def open_extract(
                 last_subject = max(before, key=lambda e: e.start)
             if _clause_covered(sent_triples, c_start, c_end):
                 continue
+            # 把字句 / 被字句：先按语态还原「施事 + 动词 + 受事」，再走实体猜测
+            voice = _voice_clause(clause, text)
+            if voice is not None:
+                (hs, he, hspan), (ts, te, tspan), vtext = voice
+                head = resolve(hs, he, hspan, "head")
+                tail = resolve(ts, te, tspan, "tail")
+                if head is not None and tail is not None and head is not tail:
+                    last_subject = head
+                    rules = TRIGGER_INDEX.get(vtext, [])
+                    if rules:
+                        vrule = rules[0]
+                        for r in rules:
+                            if r.accepts(head.type, tail.type):
+                                vrule = r
+                                break
+                        vkey, vlabel = vrule.key, vrule.label
+                    else:
+                        vkey, vlabel = OPEN_KEY, vtext
+                    relations.append({
+                        "head": head, "tail": tail, "key": vkey,
+                        "relation_label": vlabel, "confidence": OPEN_CONFIDENCE,
+                        "trigger": vtext, "rule_base": "open",
+                        "evidence": text, "sentence_index": sent.index,
+                        "score_parts": {
+                            "base": OPEN_CONFIDENCE, "distance_penalty": 0.0,
+                            "adjust": 0.0,
+                        },
+                        "matched_template": "",
+                    })
+                continue
             verb = _find_verb(clause)
             verb_text = ""
             verb_start = verb_end = 0
@@ -411,6 +522,9 @@ def open_extract(
             if verb is not None:
                 verb_text = verb.text
                 verb_start, verb_end = verb.start, verb.end
+                # 「跑得很快」是动补结构，不是「跑 + 很快」的动宾关系
+                if text[verb_end:c_end].lstrip().startswith("得"):
+                    continue
                 left = _clean_left(text[c_start:verb_start])
                 right, measure = _clean_right(text[verb_end:c_end])
                 if not right:
@@ -433,10 +547,7 @@ def open_extract(
                 right, measure = _clean_right(text[verb_end:c_end])
 
             pronoun_subject = left in _SUBJECT_PRONOUNS
-            if pronoun_subject:
-                if last_subject is None:
-                    continue
-            elif not _valid_span(left, 2):
+            if not pronoun_subject and not _valid_span(left, 2):
                 continue
 
             # 「他的儿子-灭霸」：领属称谓短语 + 同位语名字
@@ -462,13 +573,17 @@ def open_extract(
             tail = resolve(rs, re_, check_right, "tail", tail_hint)
             if tail is None:
                 continue
+            lspan = _find_span(text, left, c_start)
+            if lspan is None:
+                continue
+            ls, le = lspan
             if pronoun_subject:
-                head = last_subject
+                # 第三人称优先承接上文人物；我 / 你 / 我们等直接以代词本身为实体
+                if last_subject is not None and left in _THIRD_PERSON:
+                    head = last_subject
+                else:
+                    head = resolve(ls, le, left, "head", "PERSON")
             else:
-                lspan = _find_span(text, left, c_start)
-                if lspan is None:
-                    continue
-                ls, le = lspan
                 if ls == rs and le == re_:
                     continue
                 head_hint = (
