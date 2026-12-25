@@ -27,7 +27,7 @@ from .nlp.tokenizer import warmup
 from .routers import config, extract, meta, quality
 
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
-VERSION = "3.5.0"
+VERSION = "3.6.0"
 
 
 @asynccontextmanager
@@ -42,7 +42,7 @@ app = FastAPI(
     description=(
         "基于词典与词法规则的中文实体识别 + 关系抽取服务。\n\n"
         "识别实体：人物 / 组织机构 / 地理位置 / 时间 / 金额 / 产品技术\n"
-        "抽取关系：19 类，输出 <头实体, 关系, 尾实体> 三元组\n"
+        "抽取关系：22 类，输出 <头实体, 关系, 尾实体> 三元组\n"
         "支持人工校正、证据联动与界面化评测；英文走 spaCy 扩展引擎"
     ),
     version=VERSION,

@@ -6,6 +6,7 @@ from __future__ import annotations
 import threading
 import time
 
+from .backfill import backfill_entities
 from .entity import Entity, EntityRecognizer, refresh_gazetteers
 from .explanation import attach as attach_explanations
 from .language import resolve_language
@@ -92,6 +93,11 @@ def analyze(
         recognizer, extractor = _engines()
         sentences = split_sentences(text)
         entities = recognizer.recognize(text, sentences, custom_terms=custom_terms)
+        # 关系触发词两侧缺实体时，按规则允许的类型回填未登录词（见 backfill.py）
+        entities = sorted(
+            [*entities, *backfill_entities(text, sentences, entities)],
+            key=lambda e: e.start,
+        )
         for i, e in enumerate(entities, start=1):
             e.id = f"e{i}"
         triples = extractor.extract(sentences, entities)

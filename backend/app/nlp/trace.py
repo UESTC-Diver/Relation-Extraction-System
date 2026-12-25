@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+from .backfill import backfill_entities
 from .entity import Entity, refresh_gazetteers
 from .lexicon import (
     apply_custom_triggers,
@@ -114,20 +115,24 @@ def trace_analyze(text: str, **kwargs: Any) -> dict:
         all_cands = [e for group in raw_candidates.values() for e in group]
         accepted = recognizer._resolve_overlaps(all_cands)
         recognizer._assign_sentence(accepted, sentences)
+        # ⑥ 关系触发词回填：触发词两侧缺实体时按规则类型约束补齐未登录词
+        backfilled = backfill_entities(text, sentences, accepted)
+        candidate_data["关系回填"] = [_entity_dict(e) for e in backfilled]
+        accepted = sorted([*accepted, *backfilled], key=lambda e: e.start)
         for i, e in enumerate(accepted, start=1):
             e.id = f"e{i}"
         accepted_spans = {(e.start, e.end) for e in accepted}
         rejected = [e for e in all_cands if (e.start, e.end) not in accepted_spans]
-        ent_status = "error" if not accepted else ("warn" if rejected else "ok")
+        ent_status = "error" if not accepted else ("ok" if backfilled else ("warn" if rejected else "ok"))
         ent_note = (
-            "五路候选全落空：实体识别依赖词典、工商/地名后缀、上下文线索或 jieba 词性；"
-            "未命中任何一路时后续关系层无从配对。"
+            "词典、后缀、上下文、正则与词性全落空，关系触发词两侧也取不到可回填的词语。"
             if not accepted else
-            f"按跨度最长优先、同跨度分数优先消解重叠，{len(rejected)} 个候选被合并或丢弃。"
+            f"按跨度最长优先、同跨度分数优先消解重叠，{len(rejected)} 个候选被合并或丢弃；"
+            f"关系触发词回填补出 {len(backfilled)} 个未登录实体（来源 trigger，置信度 0.62）。"
         )
         stages.append(_stage(
             "entities", "实体识别", ent_status,
-            f"{len(accepted)} 个实体（{len(all_cands)} 个候选）",
+            f"{len(accepted)} 个实体（{len(all_cands)} 个候选 + {len(backfilled)} 个回填）",
             {
                 "candidates": candidate_data,
                 "accepted": [_entity_dict(e) for e in accepted],

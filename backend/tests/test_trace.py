@@ -10,7 +10,7 @@ from app.main import app
 from app.nlp.pipeline import analyze
 from app.nlp.trace import trace_analyze
 
-TEXT = "猪猪侠爱吃棒棒糖"
+TEXT = "猪猪侠钟情于棒棒糖"
 TERMS = [
     {"text": "猪猪侠", "type": "PERSON"},
     {"text": "棒棒糖", "type": "PRODUCT"},
@@ -18,7 +18,7 @@ TERMS = [
 RELATIONS = [{
     "key": "like", "label": "喜爱",
     "head_types": ["PERSON"], "tail_types": ["PRODUCT"],
-    "triggers": ["爱吃"],
+    "triggers": ["钟情于"],
 }]
 
 
@@ -29,13 +29,13 @@ def reset_engine():
 
 
 def test_trace_stages_and_breakpoint():
-    data = trace_analyze(TEXT)
+    data = trace_analyze("甲乙丙丁")
     stages = {s["key"]: s for s in data["stages"]}
     assert list(stages) == [
         "sentences", "tokens", "entities", "pronouns", "templates", "triggers", "dedupe",
     ]
     assert stages["sentences"]["status"] == "ok"
-    assert stages["tokens"]["data"][0] == {"text": "猪猪", "flag": "n", "start": 0, "end": 2}
+    assert stages["tokens"]["data"][0] == {"text": "甲乙丙丁", "flag": "nz", "start": 0, "end": 4}
     assert stages["entities"]["status"] == "error"
     assert stages["triggers"]["status"] == "error"
     assert data["result"]["relations"] == []
@@ -70,9 +70,11 @@ def test_trace_matches_analyze_on_real_news():
 
 def test_trace_api():
     client = TestClient(app)
-    resp = client.post("/api/trace", json={"text": TEXT, "use_user_config": False})
+    # 默认无配置：通用关系 fond 已内置，猪猪侠 / 棒棒糖由触发词回填补齐
+    resp = client.post("/api/trace", json={"text": "猪猪侠爱吃棒棒糖", "use_user_config": False})
     assert resp.status_code == 200
     stages = resp.json()["stages"]
     assert len(stages) == 7
-    assert stages[2]["status"] == "error"
+    assert stages[2]["status"] == "ok"
+    assert resp.json()["result"]["relations"][0]["relation"] == "fond"
     assert client.post("/api/trace", json={"text": "  "}).status_code == 400

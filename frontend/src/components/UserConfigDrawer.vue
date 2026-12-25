@@ -59,11 +59,11 @@
         <div class="uc-section-head">
           <div>
             <h3>自定义关系</h3>
-            <p>定义关系类型、头尾实体类型与触发词，与内置 19 类平等参与抽取</p>
+            <p>定义关系类型、头尾实体类型与触发词，与内置 22 类平等参与抽取</p>
           </div>
           <button class="uc-add" type="button" @click="addRelation">+ 添加关系</button>
         </div>
-        <div v-if="!config.custom_relations.length" class="uc-empty">暂无自定义关系，仅使用内置 19 类</div>
+        <div v-if="!config.custom_relations.length" class="uc-empty">暂无自定义关系，仅使用内置 22 类</div>
         <div v-for="(rel, i) in config.custom_relations" :key="'r' + i" class="uc-rel-card">
           <div class="uc-row">
             <input v-model="rel.key" class="uc-input uc-rel-key" type="text" placeholder="key，如 like" :aria-label="`第 ${i + 1} 个关系 key`" />

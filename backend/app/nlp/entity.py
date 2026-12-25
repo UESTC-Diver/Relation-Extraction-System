@@ -158,6 +158,15 @@ MONEY_RE = re.compile(
     r"\d+(?:\.\d+)?(?:亿美元|万美元|亿欧元|亿元|万元|亿|万|美元|元|欧元)"
     r"(?!名|人|台|辆|家|个|吨|平|次|户|条|件)"
 )
+# 书名号作品名：《三体》-> 实体文本取书名号内部，类型 PRODUCT
+BOOK_TITLE_RE = re.compile(r"《([^《》\n]{1,20})》")
+# 产品型号：品牌 + 数字 + 品类词（小米14手机 / 华为Mate60手机）。
+# 前缀排除常见动词与虚词，避免把「发布了小米14手机」整段吞进产品名。
+PRODUCT_MODEL_RE = re.compile(
+    r"[^\s\dA-Za-z，。；！？、的了着过在发推出上市和与及将已曾又再也都就才而但却把被给让使向从对为于以之其该本这那各每有是为从]"
+    r"{1,5}\d+[A-Za-z0-9]*"
+    r"(?:手机|平板|电脑|芯片|汽车|耳机|手表|电视|相机|眼镜|路由器|笔记本)"
+)
 EN_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[\-\.][A-Za-z0-9]+)*")
 
 _ALL_WORDS = sorted(
@@ -434,6 +443,16 @@ class EntityRecognizer:
         for m in MONEY_RE.finditer(text):
             out.append(Entity(m.start(), m.end(), m.group(0), "MONEY",
                               _TYPE_SCORE["suffix"] - 8, "regex"))
+        for m in BOOK_TITLE_RE.finditer(text):
+            title = m.group(1).strip()
+            if len(title) >= 1:
+                out.append(Entity(m.start(1), m.end(1), title, "PRODUCT",
+                                  _TYPE_SCORE["suffix"] - 4, "regex"))
+        for m in PRODUCT_MODEL_RE.finditer(text):
+            piece = m.group(0)
+            if len(piece) >= 3:
+                out.append(Entity(m.start(), m.end(), piece, "PRODUCT",
+                                  _TYPE_SCORE["suffix"] - 5, "regex"))
         for m in EN_TOKEN_RE.finditer(text):
             piece = m.group(0)
             low = piece.lower()

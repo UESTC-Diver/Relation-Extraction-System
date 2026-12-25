@@ -42,6 +42,9 @@ jobs:
           # 门槛设在 0.85：低于此说明有实质回退，而不是评测集改动带来的正常波动。
           python -c "import json; d=json.load(open('/tmp/eval.json')); assert d['f1'] >= 0.85, d"
 
+      - name: General daily sentence cases
+        run: python eval/general_eval.py
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

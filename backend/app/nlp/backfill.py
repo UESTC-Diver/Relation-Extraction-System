@@ -1,0 +1,243 @@
+# -*- coding: utf-8 -*-
+"""关系触发的实体回填：让未登录词也能被识别为实体。
+
+问题来源
+--------
+纯规则抽取强依赖词典与后缀：「喜羊羊喜欢灰太狼」「小明喜欢小红」「猪猪侠爱吃
+棒棒糖」里的名字既不在词表、也没有「公司 / 市」这类后缀或职称上下文，五路实体
+识别全部落空，后面的关系层自然无从配对（断点在实体层，不在关系层）。
+
+做法
+----
+关系规则本身已经声明了触发词与头尾实体类型约束（例如 fond 规则：触发词
+「喜欢 / 爱吃」，头实体 PERSON，尾实体 PERSON/PRODUCT/…）。当触发词某一侧在
+窗口内没有任何实体时，就把紧邻触发词的那段连续词语取出来，按规则允许的类型
+回填成实体；类型不唯一时用轻量启发式判定（小X/老X/姓氏/角色后缀 → PERSON，
+否则尾侧优先 PRODUCT）。回填出的实体与词典命中实体一样参与后续关系抽取与
+去重，只是置信度更低、来源标记为 trigger，便于区分「词典认识」与「上下文推断」。
+"""
+
+from __future__ import annotations
+
+from .entity import Entity, STOPWORDS
+from .lexicon import (
+    COMPOUND_SURNAMES,
+    PERSON_SURNAMES,
+    TRIGGER_INDEX,
+    TRIGGERS_BY_LENGTH,
+)
+from .tokenizer import Sentence
+
+_BACKFILL_SCORE = 62
+_BACKFILL_SOURCE = "trigger"
+# 只回填这些"常见名词型"实体；时间、金额有专门正则，不靠上下文猜
+_BACKFILL_TYPES = ("PERSON", "ORG", "LOC", "PRODUCT")
+
+_CONTENT_CHAR = set(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    "一二三四五六七八九十百千万零〇"
+    "的了着过地在和与及同并又也还都就才而但却把被给让使向从对为于以之其该本这那各每"
+)
+# ASCII 字母数字也算内容字符（用于「小米14」这类）；标点与空白是边界
+_PUNCT = set("，。；！？,.!?;：:、（）()《》“”\"'‘’【】[]{}<> \t\r\n")
+
+_NOISE_LEAD = set("的了着过地在和与及同并又也还都就才而但却把被给让使向从对为于以之其该本这那各每")
+_LEFT_TRAILING = (
+    "已经", "宣布", "计划", "决定", "表示", "正式", "目前", "近日", "日前",
+    "拟", "将", "已", "曾", "也", "还", "又", "再", "均", "都", "就", "才",
+)
+_RIGHT_LIGHT_VERBS = set("喝吃看玩听读写买做")
+_RIGHT_TRAIL = set("的了着过地得")
+_CONJ = set("和与及同")
+_PRONOUNS = {
+    "我们", "他们", "她们", "它们", "大家", "人们", "自己", "对方", "双方",
+    "这", "那", "其", "它", "他", "她", "我", "你", "您", "谁", "什么",
+    "这个", "那个", "这些", "那些", "这里", "那里", "这样", "那样",
+}
+# 虚构角色名的常见结尾（喜羊羊 / 灰太狼 / 猪猪侠 / 熊大 等）
+_CHARACTER_SUFFIXES = (
+    "公主", "王子", "超人", "队长", "大侠", "侠客", "魔王", "侠", "王",
+    "狼", "羊", "猫", "兔", "熊", "龙", "狐", "鹰", "仙子",
+)
+_PERSON_FORBIDDEN = set("省市县区镇州国集团部委局行院校的了和与及是在于对为这那")
+
+
+def _is_content(ch: str) -> bool:
+    return ch not in _PUNCT and (ch in _CONTENT_CHAR or "\u4e00" <= ch <= "\u9fff"
+                                  or ch.isascii() and ch.isalnum())
+
+
+def _looks_like_person(span: str) -> bool:
+    if not 2 <= len(span) <= 4:
+        return False
+    if any(ch in _PERSON_FORBIDDEN for ch in span):
+        return False
+    if span[0] in "小老阿" and 2 <= len(span) <= 3:
+        return True
+    if span[:2] in COMPOUND_SURNAMES or span[0] in PERSON_SURNAMES:
+        return True
+    if len(span) >= 2 and span.endswith(_CHARACTER_SUFFIXES):
+        return True
+    if len(span) == 2 and span[0] == span[1]:
+        return True
+    return False
+
+
+def _valid_span(span: str) -> bool:
+    if not 2 <= len(span) <= 6:
+        return False
+    if span in _PRONOUNS or span in STOPWORDS:
+        return False
+    return all(ch not in "的了着过地得和与及并又也还都就才而但却把被给让使向从对为于以之其该本这那各每" for ch in span)
+
+
+def _clean_left(text: str, pos: int, ents: list[Entity], max_len: int = 8) -> tuple[str, int, int] | None:
+    limit = max(0, pos - max_len)
+    for e in ents:
+        if e.end <= pos and e.end > limit:
+            limit = e.end
+    start = pos
+    while start > limit and _is_content(text[start - 1]):
+        start -= 1
+    raw = text[start:pos]
+    if not raw:
+        return None
+    # 并列结构只取最后一项：「小王和小明喜欢电影」-> 小明
+    for i in range(len(raw) - 1, -1, -1):
+        if raw[i] in _CONJ and i + 1 < len(raw):
+            raw = raw[i + 1:]
+            start = pos - len(raw)
+            break
+    while raw and raw[0] in _NOISE_LEAD:
+        raw = raw[1:]
+        start += 1
+    changed = True
+    while changed and raw:
+        changed = False
+        for w in _LEFT_TRAILING:
+            if raw.endswith(w) and len(raw) - len(w) >= 2:
+                raw = raw[:-len(w)]
+                changed = True
+                break
+    if len(raw) > 6:
+        raw = raw[-6:]
+        start = pos - 6
+    if not _valid_span(raw):
+        return None
+    return raw, start, pos
+
+
+def _clean_right(text: str, pos: int, ents: list[Entity], max_len: int = 10) -> tuple[str, int, int] | None:
+    limit = min(len(text), pos + max_len)
+    for e in ents:
+        if e.start >= pos and e.start < limit and e.end > pos:
+            limit = e.start
+    end = pos
+    while end < limit and _is_content(text[end]):
+        end += 1
+    raw = text[pos:end]
+    if not raw:
+        return None
+    for i, ch in enumerate(raw):
+        if ch in _CONJ and i >= 2:
+            raw = raw[:i]
+            end = pos + len(raw)
+            break
+    while raw and raw[0] in _NOISE_LEAD:
+        raw = raw[1:]
+        pos += 1
+    while len(raw) > 2 and raw[0] in _RIGHT_LIGHT_VERBS:
+        raw = raw[1:]
+        pos += 1
+    while len(raw) > 2 and raw[-1] in _RIGHT_TRAIL:
+        raw = raw[:-1]
+        end -= 1
+    if not _valid_span(raw):
+        return None
+    return raw, pos, pos + len(raw)
+
+
+def _infer_type(span: str, allowed: tuple[str, ...], role: str) -> str | None:
+    allowed = tuple(t for t in allowed if t in _BACKFILL_TYPES)
+    if not allowed:
+        return None
+    if len(allowed) == 1:
+        return allowed[0]
+    if "PERSON" in allowed and _looks_like_person(span):
+        return "PERSON"
+    if role == "tail" and "PRODUCT" in allowed:
+        return "PRODUCT"
+    for t in ("PERSON", "ORG", "LOC", "PRODUCT"):
+        if t in allowed:
+            return t
+    return None
+
+
+def _has_entity(ents: list[Entity], side: str, pos: int, window: int) -> bool:
+    if side == "left":
+        return any(e.end <= pos and pos - e.end <= window for e in ents)
+    return any(e.start >= pos and e.start - pos <= window for e in ents)
+
+
+def _sentence_index(start: int, sentences: list[Sentence]) -> int:
+    for s in sentences:
+        if s.start <= start < s.end:
+            return s.index
+    return sentences[-1].index if sentences else 0
+
+
+def backfill_entities(
+    text: str, sentences: list[Sentence], entities: list[Entity]
+) -> list[Entity]:
+    """按触发词两侧缺失的实体类型回填未登录实体，返回新增的实体列表。"""
+    occupied: list[Entity] = list(entities)
+    added: list[Entity] = []
+
+    occurrences: list[tuple[int, int, list]] = []
+    for trig in TRIGGERS_BY_LENGTH:
+        start = 0
+        while True:
+            idx = text.find(trig, start)
+            if idx < 0:
+                break
+            occurrences.append((idx, idx + len(trig), TRIGGER_INDEX.get(trig, [])))
+            start = idx + 1
+    occurrences.sort(key=lambda x: (x[0], -(x[1] - x[0])))
+
+    for ts, te, rules in occurrences:
+        # 触发词落在已有实体内部（如「腾讯控股」里的「控股」）时跳过
+        if any(e.start <= ts and te <= e.end for e in occupied):
+            continue
+        for rule in rules:
+            if not getattr(rule, "backfill", False):
+                continue
+            produced = False
+            if _backfillable(rule.head_types) and not _has_entity(occupied, "left", ts, rule.window):
+                cand = _clean_left(text, ts, occupied)
+                if cand:
+                    span, s, e = cand
+                    etype = _infer_type(span, tuple(rule.head_types), "head")
+                    if etype:
+                        ent = Entity(s, e, span, etype, _BACKFILL_SCORE,
+                                     _BACKFILL_SOURCE, _sentence_index(s, sentences))
+                        occupied.append(ent)
+                        added.append(ent)
+                        produced = True
+            if _backfillable(rule.tail_types) and not _has_entity(occupied, "right", te, rule.window):
+                cand = _clean_right(text, te, occupied)
+                if cand:
+                    span, s, e = cand
+                    etype = _infer_type(span, tuple(rule.tail_types), "tail")
+                    if etype:
+                        ent = Entity(s, e, span, etype, _BACKFILL_SCORE,
+                                     _BACKFILL_SOURCE, _sentence_index(s, sentences))
+                        occupied.append(ent)
+                        added.append(ent)
+                        produced = True
+            if produced:
+                break
+    return added
+
+
+def _backfillable(types) -> bool:
+    return any(t in _BACKFILL_TYPES for t in types)

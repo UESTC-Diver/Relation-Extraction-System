@@ -99,6 +99,7 @@ ORG_GAZETTEER = [
     "顺丰速运", "顺丰", "中通快递", "圆通速递", "申通快递", "韵达股份",
     "海底捞", "农夫山泉", "伊利集团", "蒙牛乳业", "贵州茅台", "五粮液",
     "青岛啤酒", "安踏体育", "李宁公司", "特步", "海澜之家",
+    "瑞幸咖啡", "瑞幸",
     # 国际企业
     "苹果公司", "苹果", "微软公司", "微软", "谷歌", "Alphabet", "亚马逊",
     "Meta", "特斯拉", "英伟达", "英特尔", "AMD", "高通", "台积电",
@@ -286,6 +287,9 @@ class RelationRule:
     symmetric: bool = False
     window: int = 22
     forward_pair: bool = False  # 允许 "总部位于杭州的阿里巴巴" 结构
+    # 论元缺实体的开放关系（喜好 / 居住 / 创作）允许按上下文回填未登录词；
+    # 财经类关系有词典、后缀与上下文线索覆盖，不回填以免把普通名词当实体。
+    backfill: bool = False
 
     def accepts(self, head_type: str, tail_type: str) -> bool:
         return head_type in self.head_types and tail_type in self.tail_types
@@ -414,6 +418,29 @@ RELATION_RULES: list[RelationRule] = [
         triggers=["隶属于", "隶属", "下属", "归入"],
         description="组织之间的行政隶属关系",
     ),
+    # ---- 通用日常关系（不依赖财经领域，覆盖日常文本里的基础表达） ----
+    RelationRule(
+        key="fond", label="喜欢", color="#ec4899",
+        head_types=("PERSON",), tail_types=("PERSON", "PRODUCT", "ORG", "LOC"),
+        triggers=["喜欢", "喜爱", "爱好", "偏爱", "钟爱", "热爱", "爱吃", "爱喝",
+                  "爱看", "爱玩", "爱听", "爱读", "迷恋", "迷上"],
+        description="人物对人、事物或活动的喜好",
+        backfill=True,
+    ),
+    RelationRule(
+        key="reside", label="居住在", color="#14b8a6",
+        head_types=("PERSON",), tail_types=("LOC",),
+        triggers=["住在", "居住于", "居住在", "定居于", "定居在", "家住", "生活在"],
+        description="人物长期居住的地点",
+        backfill=True,
+    ),
+    RelationRule(
+        key="author", label="创作", color="#a16207",
+        head_types=("PERSON",), tail_types=("PRODUCT",),
+        triggers=["作者", "创作者", "著者", "创作", "撰写", "著有", "编写"],
+        description="人物创作的作品",
+        backfill=True,
+    ),
 ]
 
 RELATION_MAP: dict[str, RelationRule] = {r.key: r for r in RELATION_RULES}
@@ -471,6 +498,9 @@ SPECIAL_PATTERNS: list[tuple[str, str, int, int]] = [
     (r"{0}(?:的)?(?:总部)?(?:位于|坐落于|设在|设于){1}", "locate", 0, 1),
     # 签约
     (r"{0}与{1}(?:正式)?(?:签署|签订|达成)(?:战略)?(?:合作)?(?:协议)", "sign", 0, 1),
+    # 作品与作者（书名号被掩码留在实体右侧，故允许可选的 》，例如「《三体》的作者是刘慈欣」）
+    (r"{0}》?的(?:作者|创作者|著者)(?:是|为)?{1}", "author", 1, 0),
+    (r"{0}(?:是|为){1}》?的(?:作者|创作者|著者)", "author", 0, 1),
 ]
 
 # 触发词容错：允许在触发词内部插入 0~3 个副词性单字（"总部仍位于""总部现已设在"）。
@@ -511,7 +541,7 @@ def entity_catalog() -> list[dict]:
 #
 # relation.py 在模块级 `from .lexicon import TRIGGER_INDEX, TRIGGERS_BY_LENGTH`，
 # 拿到的是同一个 dict / list 对象。因此这里**原地**清空再填充，改动立刻对
-# 抽取器可见，不需要重建 RelationExtractor，也不碰 19 类规则目录与配色。
+# 抽取器可见，不需要重建 RelationExtractor，也不碰内置规则目录与配色。
 # --------------------------------------------------------------------------- #
 import threading  # noqa: E402  (放在末尾是为了让上面的资源定义先完成)
 

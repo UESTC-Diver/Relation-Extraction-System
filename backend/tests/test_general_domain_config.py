@@ -19,7 +19,7 @@ TERMS = [
 RELATIONS = [{
     "key": "like", "label": "喜爱",
     "head_types": ["PERSON"], "tail_types": ["PRODUCT"],
-    "triggers": ["爱吃", "喜欢"],
+    "triggers": ["钟情于"],
 }]
 
 
@@ -32,7 +32,7 @@ def reset_engine():
 
 
 def test_custom_terms_fix_tokenization_and_custom_relation_extracts():
-    text = "猪猪侠爱吃棒棒糖"
+    text = "猪猪侠钟情于棒棒糖"
     assert ("猪猪侠", "nr") not in [(t.text, t.flag) for t in tokenize(text)]
 
     result = analyze(text, custom_terms=TERMS, custom_relations=RELATIONS)
@@ -47,12 +47,12 @@ def test_custom_terms_fix_tokenization_and_custom_relation_extracts():
 
 
 def test_revoking_user_terms_restores_default_words():
-    analyze("猪猪侠爱吃棒棒糖", custom_terms=TERMS, custom_relations=RELATIONS)
+    analyze("猪猪侠钟情于棒棒糖", custom_terms=TERMS, custom_relations=RELATIONS)
     analyze("重置")
-    tokens = [(t.text, t.flag) for t in tokenize("猪猪侠爱吃棒棒糖")]
+    tokens = [(t.text, t.flag) for t in tokenize("猪猪侠钟情于棒棒糖")]
     assert ("棒棒糖", "n") in tokens  # jieba 默认词未被 del_word 破坏
     assert ("猪猪侠", "nr") not in tokens
-    assert analyze("猪猪侠爱吃棒棒糖")["relations"] == []
+    assert analyze("猪猪侠钟情于棒棒糖")["relations"] == []
 
 
 def test_domain_packs_are_equal_and_swappable():
@@ -73,7 +73,7 @@ def test_domain_packs_are_equal_and_swappable():
 def test_custom_domain_pack_registration():
     pack = {"cartoon": {"PERSON": ["猪猪侠"], "PRODUCT": ["棒棒糖"]}}
     result = analyze(
-        "猪猪侠爱吃棒棒糖",
+        "猪猪侠钟情于棒棒糖",
         domain_packs=["common", "cartoon"],
         domain_pack_data=pack,
         custom_relations=RELATIONS,
@@ -112,7 +112,7 @@ def test_api_user_config_roundtrip(tmp_path, monkeypatch):
     assert "domain_packs" in client.get("/api/schema").json()
 
     extracted = client.post(
-        "/api/extract", json={"text": "猪猪侠爱吃棒棒糖", "save": False}
+        "/api/extract", json={"text": "猪猪侠钟情于棒棒糖", "save": False}
     )
     assert extracted.status_code == 200
     assert ("猪猪侠", "like", "棒棒糖") in [
@@ -120,6 +120,6 @@ def test_api_user_config_roundtrip(tmp_path, monkeypatch):
         for r in extracted.json()["result"]["relations"]
     ]
     plain = client.post(
-        "/api/extract", json={"text": "猪猪侠爱吃棒棒糖", "save": False, "use_user_config": False}
+        "/api/extract", json={"text": "猪猪侠钟情于棒棒糖", "save": False, "use_user_config": False}
     )
     assert plain.json()["result"]["relations"] == []
