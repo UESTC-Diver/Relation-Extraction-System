@@ -45,6 +45,10 @@ _CONJ_MARKERS = ("和", "与", "及", "同", "、", "以及", "连同")
 _CLAUSE_BREAKS = "，。；！？,.!?;；"
 # 分句以这些词开头时，主语继承上一分句（主语链）
 _CHAIN_STARTERS = ("并", "且", "也", "还", "同时", "另外", "此外")
+# 描述主语自身属性的关系：「A隶属于B，位于C」里「位于」所在分句没有主语，
+# 主语是上一分句的主语 A，而不是离触发词最近的 B（零主语分句）。
+_ZERO_SUBJECT_KEYS = {"locate", "headquarter", "founded_at"}
+_ZERO_SUBJECT_MAX_GAP = 2  # 分句开头到触发词之间最多允许「其」「均」这类单字
 # “双方”类代词可支撑的关系：签约 / 合作 / 竞争 / 供应 / 诉讼
 _AGREEMENT_KEYS = {"sign", "cooperate", "compete", "supply", "sue"}
 # “供货/供应”后紧跟这些词时是名词短语（供货协议），不是供应事件
@@ -86,6 +90,8 @@ def _humanize_template(template: str) -> str:
     import re as _re
 
     text = template.replace("{0}", "A").replace("{1}", "B").replace("{2}", "C")
+    # 「任意若干字」的字符类片段显示成省略号，不把正则语法暴露给使用者
+    text = _re.sub(r"\[\^[^\]]*\]\{\d+,\d+\}\??", "…", text)
     text = _re.sub(r"\(\?:([^|)]+)(?:\|[^)]*)?\)\??", r"\1", text)
     return text.replace("?", "")
 
@@ -429,6 +435,12 @@ class RelationExtractor:
             if person and person.type == "PERSON" and person.start != org.start:
                 return [self._make(person, org, rule, odist, sent, display, "attributive", -0.03)]
 
+        # ---- 零主语分句：「A隶属于B，位于C」——主语取上一分句的主语 A ----
+        if rule.key in _ZERO_SUBJECT_KEYS:
+            inherited = self._zero_subject(text, ents, rule, ts, te, sent, display)
+            if inherited:
+                return [inherited]
+
         # ---- 分句以"并/且/也……"开头：主语继承上一分句（主语链）----
         if self._chain_clause_start(text, ts):
             chained = self._chained_subject(text, ents, rule, ts, te, sent, trig)
@@ -524,6 +536,49 @@ class RelationExtractor:
             return False
         seg = text[br + 1:ts]
         return len(seg) <= 10 and seg.startswith(_CHAIN_STARTERS)
+
+    @staticmethod
+    def _clause_break_before(text: str, pos: int) -> int:
+        br = -1
+        for ch in _CLAUSE_BREAKS:
+            p = text.rfind(ch, 0, pos)
+            if p > br:
+                br = p
+        return br
+
+    def _zero_subject(self, text: str, ents: list[Entity], rule, ts, te, sent, trig) -> Triple | None:
+        """零主语分句：触发词所在分句没有自己的主语时，主语沿用上一分句的主语。
+
+        只在三种条件同时成立时生效，其余情况交回原有的就近配对：
+        1. 触发词前确实有分句边界（句首分句不算零主语）；
+        2. 分句开头到触发词之间没有实体，且最多夹一两个单字（「其」「均」）；
+        3. 上一分句里能找到符合头实体类型约束的主语。
+        """
+        br = self._clause_break_before(text, ts)
+        if br < 0:
+            return None
+        seg = text[br + 1:ts].strip()
+        if len(seg) > _ZERO_SUBJECT_MAX_GAP:
+            return None
+        real = [e for e in ents if not isinstance(e, Pseudo)]
+        if any(e.start > br and e.end <= ts for e in real):
+            return None
+        prev_br = self._clause_break_before(text, br)
+        candidates = [e for e in real if e.end <= br and e.type in rule.head_types]
+        in_prev = [e for e in candidates if e.start > prev_br]
+        subj = (in_prev or candidates or [None])[0]
+        if subj is None:
+            return None
+        obj, odist = None, 0
+        for e in real:
+            if e.start < te or e is subj:
+                continue
+            d = e.start - te
+            if d <= rule.window and rule.accepts(subj.type, e.type) and (obj is None or d < odist):
+                obj, odist = e, d
+        if obj is None:
+            return None
+        return self._make(subj, obj, rule, odist + 2, sent, trig, "chain", -0.03)
 
     def _chained_subject(self, text: str, ents: list[Entity], rule, ts, te, sent, trig) -> Triple | None:
         """主语链："此前，A 已……，并与 B 签署……" -> 头实体取上一分句主语 A。"""
@@ -715,6 +770,13 @@ class RelationExtractor:
         result = [
             t for t in result
             if not (t.key == "supply" and (t.head.text, t.tail.text) in sign_pairs)
+        ]
+        # 同一对机构已判为「控股」时，「旗下 / 子公司」触发出的 subsidiary 是重复且方向易错的，去掉
+        control_pairs = {(t.head.text, t.tail.text) for t in result if t.key == "control"}
+        result = [
+            t for t in result
+            if not (t.key == "subsidiary" and ((t.head.text, t.tail.text) in control_pairs
+                                               or (t.tail.text, t.head.text) in control_pairs))
         ]
         result.sort(key=lambda t: (-t.confidence, t.sentence_index))
         return result

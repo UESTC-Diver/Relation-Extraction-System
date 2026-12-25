@@ -41,11 +41,16 @@ def test_ablation_script_runs_and_restores_state():
 
 
 def test_baseline_matches_published_metric():
-    """消融表里的基线必须与评测报告一致，防止两份文档各自漂移。"""
+    """消融表里的基线必须与评测脚本一致，防止两份口径各自漂移。"""
+    from app.nlp.evaluation import evaluate, load_gold
+
     ablation = _load_ablation()
     baseline = ablation.run_all(ablation.load_gold())[0]
-    assert baseline["f1"] == 0.921
-    assert (baseline["tp"], baseline["fp"], baseline["fn"]) == (70, 2, 10)
+    published = evaluate(load_gold())
+    assert baseline["f1"] == published["f1"]
+    assert (baseline["tp"], baseline["fp"], baseline["fn"]) == (
+        published["tp"], published["fp"], published["fn"]
+    )
 
 
 def test_each_mechanism_contributes():

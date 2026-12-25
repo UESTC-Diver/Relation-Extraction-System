@@ -6,12 +6,18 @@ from __future__ import annotations
 import threading
 import time
 
-from .entity import Entity, EntityRecognizer
+from .entity import Entity, EntityRecognizer, refresh_gazetteers
 from .explanation import attach as attach_explanations
 from .language import resolve_language
-from .lexicon import ENTITY_TYPE_ORDER, ENTITY_TYPES, apply_custom_triggers
+from .lexicon import (
+    ENTITY_TYPE_ORDER,
+    ENTITY_TYPES,
+    apply_custom_triggers,
+    apply_domain_packs,
+    register_domain_pack,
+)
 from .relation import RelationExtractor
-from .tokenizer import split_sentences, warmup
+from .tokenizer import split_sentences, sync_jieba_dictionary, warmup
 
 _recognizer: EntityRecognizer | None = None
 _extractor: RelationExtractor | None = None
@@ -37,13 +43,18 @@ def analyze(
     custom_terms: list[dict] | None = None,
     custom_triggers: dict[str, list[str]] | None = None,
     language: str = "zh",
+    domain_packs: list[str] | None = None,
+    custom_relations: list[dict] | None = None,
+    domain_pack_data: dict | None = None,
 ) -> dict:
     """对文本执行实体识别与关系抽取，返回可直接序列化的结果。
 
-    custom_terms    —— 用户自定义词典，[{"text": ..., "type": ...}]
-    custom_triggers —— 用户自定义关系触发词，{关系 key: [触发词...]}
-    language        —— "zh"（默认，内部调用保持中文链路）/ "auto"（按 CJK
-                       占比自动选）/ "en"（spaCy 双引擎）
+    custom_terms     —— 用户自定义词典，[{"text": ..., "type": ...}]，同步注入 jieba
+    custom_triggers  —— 用户自定义关系触发词，{关系 key: [触发词...]}
+    domain_packs     —— 要挂载的领域包（全部平权、可叠加），默认 common + business
+    custom_relations —— 用户自定义关系类型，[{key, label, head_types, tail_types, triggers}]
+    language         —— "zh"（默认，内部调用保持中文链路）/ "auto"（按 CJK
+                        占比自动选）/ "en"（spaCy 双引擎）
 
     注意：默认值保留 "zh"，让评测、规则实验室等内部调用维持
     原来的确定性中文链路；面向用户的抽取接口默认传 "auto" 做自动识别。
@@ -70,7 +81,14 @@ def analyze(
     # 自定义触发词按签名增量同步，同一套配置下是常数级空操作。
     # 索引是全局的，配置→抽取必须在同一把锁内完成，否则领域包并发会串味。
     with analysis_lock:
-        apply_custom_triggers(custom_triggers)
+        # 配置 → 抽取必须在同一把锁内完成：领域包、分词词典、实体词表与
+        # 触发词索引都是进程级全局的，并发不同配置会互相串味。
+        for pack_name, pack_terms in (domain_pack_data or {}).items():
+            register_domain_pack(pack_name, pack_terms)
+        apply_domain_packs(domain_packs)
+        refresh_gazetteers()
+        sync_jieba_dictionary(custom_terms)
+        apply_custom_triggers(custom_triggers, custom_relations)
         recognizer, extractor = _engines()
         sentences = split_sentences(text)
         entities = recognizer.recognize(text, sentences, custom_terms=custom_terms)

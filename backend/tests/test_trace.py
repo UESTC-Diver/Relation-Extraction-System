@@ -1,0 +1,78 @@
+# -*- coding: utf-8 -*-
+"""分步追踪回归：快照阶段完整、断点定位准确、结果与 analyze 一致。"""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.nlp.pipeline import analyze
+from app.nlp.trace import trace_analyze
+
+TEXT = "猪猪侠爱吃棒棒糖"
+TERMS = [
+    {"text": "猪猪侠", "type": "PERSON"},
+    {"text": "棒棒糖", "type": "PRODUCT"},
+]
+RELATIONS = [{
+    "key": "like", "label": "喜爱",
+    "head_types": ["PERSON"], "tail_types": ["PRODUCT"],
+    "triggers": ["爱吃"],
+}]
+
+
+@pytest.fixture(autouse=True)
+def reset_engine():
+    yield
+    analyze("重置")
+
+
+def test_trace_stages_and_breakpoint():
+    data = trace_analyze(TEXT)
+    stages = {s["key"]: s for s in data["stages"]}
+    assert list(stages) == [
+        "sentences", "tokens", "entities", "pronouns", "templates", "triggers", "dedupe",
+    ]
+    assert stages["sentences"]["status"] == "ok"
+    assert stages["tokens"]["data"][0] == {"text": "猪猪", "flag": "n", "start": 0, "end": 2}
+    assert stages["entities"]["status"] == "error"
+    assert stages["triggers"]["status"] == "error"
+    assert data["result"]["relations"] == []
+
+
+def test_trace_with_custom_config_matches_analyze():
+    kwargs = {"custom_terms": TERMS, "custom_relations": RELATIONS}
+    data = trace_analyze(TEXT, **kwargs)
+    stages = {s["key"]: s for s in data["stages"]}
+    assert stages["entities"]["status"] == "ok"
+    assert data["stages"][1]["data"][0] == {
+        "text": "猪猪侠", "flag": "nr", "start": 0, "end": 3,
+    }
+    assert stages["dedupe"]["data"]["final"][0]["relation"] == "like"
+    expected = analyze(TEXT, **kwargs)
+    data["result"]["stats"].pop("elapsed_ms")
+    expected["stats"].pop("elapsed_ms")
+    assert data["result"] == expected
+
+
+def test_trace_matches_analyze_on_real_news():
+    text = "9月5日，腾讯控股宣布以每股58美元的价格收购搜狗公司全部流通股。"
+    data = trace_analyze(text)
+    expected = analyze(text)
+    data["result"]["stats"].pop("elapsed_ms")
+    expected["stats"].pop("elapsed_ms")
+    assert data["result"] == expected
+    assert ("腾讯控股", "acquire", "搜狗公司") in [
+        (r["head"], r["relation"], r["tail"]) for r in data["result"]["relations"]
+    ]
+
+
+def test_trace_api():
+    client = TestClient(app)
+    resp = client.post("/api/trace", json={"text": TEXT, "use_user_config": False})
+    assert resp.status_code == 200
+    stages = resp.json()["stages"]
+    assert len(stages) == 7
+    assert stages[2]["status"] == "error"
+    assert client.post("/api/trace", json={"text": "  "}).status_code == 400

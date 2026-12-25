@@ -18,6 +18,8 @@ from starlette.concurrency import run_in_threadpool
 from .. import db
 from ..nlp.lexicon import RELATION_RULES
 from ..nlp.pipeline import analyze
+from ..nlp.trace import trace_analyze
+from ..nlp.user_config import config_to_kwargs, load_user_config
 
 router = APIRouter(prefix="/api", tags=["抽取"])
 
@@ -57,11 +59,17 @@ class ExtractRequest(BaseModel):
     title: str | None = Field(default=None, description="自定义标题，留空则自动截取")
     save: bool = Field(default=True, description="是否写入历史记录")
     language: str = Field(default="auto", description="语言：auto（按 CJK 占比自动选，默认）/ zh（自研规则引擎）/ en（spaCy 引擎）")
+    use_user_config: bool = Field(default=True, description="是否应用已保存的通用领域词包与自定义关系配置")
 
 
 class ExtractResponse(BaseModel):
     record_id: int | None = None
     result: dict
+
+
+class TraceRequest(BaseModel):
+    text: str = Field(..., description="待追踪的文本")
+    use_user_config: bool = Field(default=True, description="是否应用已保存的通用领域配置")
 
 
 _PUNCT = set("，。、；：！？（）《》〈〉「」『』“”‘’…—·～￥％")
@@ -254,6 +262,7 @@ def _run(
     save: bool,
     source: str,
     language: str = "auto",
+    use_user_config: bool = True,
 ) -> ExtractResponse:
     text = text.strip()
     if not text:
@@ -264,7 +273,8 @@ def _run(
     if lang not in ("auto", "zh", "en"):
         raise HTTPException(status_code=400, detail=f"未知语言：{language}（仅支持 auto / zh / en）")
     try:
-        result = analyze(text, language=lang)
+        kwargs = config_to_kwargs(load_user_config()) if use_user_config else {}
+        result = analyze(text, language=lang, **kwargs)
     except RuntimeError as exc:
         # 英文模型缺失时不 500，给出可操作的提示
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -280,7 +290,10 @@ def _run(
 @router.post("/extract", response_model=ExtractResponse, summary="粘贴文本抽取")
 def extract_text(payload: ExtractRequest) -> ExtractResponse:
     with _extract_slot():
-        return _run(payload.text, payload.title, payload.save, "text", payload.language)
+        return _run(
+            payload.text, payload.title, payload.save, "text",
+            payload.language, payload.use_user_config,
+        )
 
 
 @router.post("/extract/file", response_model=ExtractResponse, summary="上传文本文件抽取")
@@ -288,14 +301,29 @@ async def extract_file(
     file: UploadFile = File(..., description=".txt / .md / .text / .pdf / .docx，纯本地解析"),
     save: bool = True,
     language: str = "auto",
+    use_user_config: bool = True,
 ) -> ExtractResponse:
     text, title = await _read_upload(file)
     if not _extract_slots.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="抽取任务过多，请稍后重试")
     try:
-        return await run_in_threadpool(_run, text, title, save, "file", language)
+        return await run_in_threadpool(
+            _run, text, title, save, "file", language, use_user_config
+        )
     finally:
         _extract_slots.release()
+
+
+@router.post("/trace", summary="分步追踪抽取过程（定位断点）")
+def trace_text(payload: TraceRequest) -> dict:
+    text = payload.text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="文本内容为空")
+    if len(text) > MAX_CHARS:
+        raise HTTPException(status_code=413, detail=f"文本过长（{len(text)} 字），请控制在 {MAX_CHARS} 字以内")
+    with _extract_slot():
+        kwargs = config_to_kwargs(load_user_config()) if payload.use_user_config else {}
+        return trace_analyze(text, **kwargs)
 
 
 @router.get("/health", summary="健康检查")

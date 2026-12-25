@@ -11,7 +11,7 @@ from ..nlp.entity import canonical_name
 from ..nlp.lexicon import (
     ENTITY_TYPES,
     RELATION_MAP,
-    RELATION_RULES,
+    domain_pack_catalog,
     entity_catalog,
     relation_catalog,
 )
@@ -160,5 +160,6 @@ def schema() -> dict:
     return {
         "entity_types": entity_catalog(),
         "relation_types": relation_catalog(),
-        "relation_count": len(RELATION_RULES),
+        "relation_count": len(relation_catalog()),
+        "domain_packs": domain_pack_catalog(),
     }
