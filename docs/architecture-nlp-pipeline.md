@@ -138,8 +138,8 @@
 
 同一句「猪猪侠爱吃棒棒糖」在 3.6.0 不配置任何词典即可输出：
 实体 `猪猪侠(PERSON, trigger)`、`棒棒糖(PRODUCT, trigger)`，关系 `猪猪侠 —喜欢→ 棒棒糖`。
-验收使用**独立于金标准的通用测试集** `backend/eval/general_cases.json`（28 条，
-与 `gold.json` 互不参与），`python eval/general_eval.py` 逐条核对期望实体与关系，当前 **28/28 通过**；
+验收使用**独立于金标准的通用测试集** `backend/eval/general_cases.json`（30 条，
+与 `gold.json` 互不参与），`python eval/general_eval.py` 逐条核对期望实体与关系，当前 **30/30 通过**；
 主评测 `gold.json` 的 F1 保持 **0.949** 不回退（`eval/run_eval.py` 已验证）。
 
 ## 6. 评测口径与证据

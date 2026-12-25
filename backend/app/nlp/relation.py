@@ -416,6 +416,17 @@ class RelationExtractor:
 
         lefts = self._nearest(ents, ts, side="left", window=rule.window)
         rights = self._nearest(ents, te, side="right", window=rule.window)
+        # 亲属 / 社交称谓只在同一分句内配对：避免「A 是 B 的哥哥，C 打他的儿子 D」里
+        # B 跨逗号把 D 认成自己的儿子（跨分句的亲属关系应跟随本分句主语）
+        if rule.key in ("kin", "social"):
+            lefts = [
+                (e, d) for e, d in lefts
+                if not any(ch in text[e.end:ts] for ch in _CLAUSE_BREAKS)
+            ]
+            rights = [
+                (e, d) for e, d in rights
+                if not any(ch in text[te:e.start] for ch in _CLAUSE_BREAKS)
+            ]
 
         # ---- "A 为 B 供应 C"：B 是接收方，头实体取句内主语 A ----
         if rule.key == "supply" and lefts:
@@ -456,6 +467,15 @@ class RelationExtractor:
             return pair
         wide_lefts = self._nearest(ents, ts, side="left", window=rule.window + 16)
         wide_rights = self._nearest(ents, te, side="right", window=rule.window + 16)
+        if rule.key in ("kin", "social"):
+            wide_lefts = [
+                (e, d) for e, d in wide_lefts
+                if not any(ch in text[e.end:ts] for ch in _CLAUSE_BREAKS)
+            ]
+            wide_rights = [
+                (e, d) for e, d in wide_rights
+                if not any(ch in text[te:e.start] for ch in _CLAUSE_BREAKS)
+            ]
         pair = self._match_pair(wide_lefts, wide_rights, rule, sent, display)
         if pair:
             return pair

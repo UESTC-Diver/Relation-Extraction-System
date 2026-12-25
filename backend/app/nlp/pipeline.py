@@ -107,8 +107,7 @@ def analyze(
         triples = extractor.extract(sentences, entities)
         # 一条关系都没抽出来的句子走开放谓词兜底（见 open_rel.py）：
         # 按「主语 + 动词 + 宾语」猜实体，并以句中动词当关系名。
-        covered = {t.sentence_index for t in triples}
-        extra_entities, open_items = open_extract(sentences, entities, covered)
+        extra_entities, open_items = open_extract(sentences, entities, triples)
         if open_items:
             if extra_entities:
                 entities = sorted([*entities, *extra_entities], key=lambda e: e.start)

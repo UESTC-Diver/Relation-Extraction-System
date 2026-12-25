@@ -64,6 +64,14 @@ _CHARACTER_SUFFIXES = (
     "公主", "王子", "超人", "队长", "大侠", "侠客", "魔王", "侠", "王",
     "狼", "羊", "猫", "兔", "熊", "龙", "狐", "鹰", "仙子",
 )
+# 职称 / 身份称谓：封闭小词表，任何「X博士 / X教授 / X先生 / X医生」都按人物算，
+# 不必把具体名字收进词典（奇异博士、王教授、李医生…）。
+_PERSON_TITLES = (
+    "博士", "教授", "先生", "女士", "医生", "大夫", "老师", "律师", "校长",
+    "院长", "经理", "总监", "总裁", "董事长", "将军", "大师", "冠军", "作家",
+    "画家", "歌手", "演员", "导演", "记者", "专家", "院士", "船长", "机长",
+    "警官", "法官", "神父", "牧师", "少校", "上尉", "中尉", "元帅", "首相",
+)
 _PERSON_FORBIDDEN = set("省市县区镇州国集团部委局行院校的了和与及是在于对为这那")
 # 「X 是 Y 的哥哥」这类倒装亲属句：触发词在句尾，触发词扫描拿不到右侧实体，
 # 先用句式槽位把两侧未知专名猜成人物，再交给模板层配关系。
@@ -109,7 +117,7 @@ def _looks_like_person(span: str) -> bool:
         return True
     if span[:2] in COMPOUND_SURNAMES or span[0] in PERSON_SURNAMES:
         return True
-    if len(span) >= 2 and span.endswith(_CHARACTER_SUFFIXES):
+    if len(span) >= 2 and span.endswith((*_CHARACTER_SUFFIXES, *_PERSON_TITLES)):
         return True
     if len(span) == 2 and span[0] == span[1]:
         return True
@@ -161,7 +169,8 @@ def _clean_left(text: str, pos: int, ents: list[Entity], max_len: int = 8) -> tu
         start = pos - 6
     if not _valid_span(raw):
         return None
-    return raw, start, pos
+    # 末尾剥掉「的 / 之」或副词后，结束位置要跟着收回，否则实体跨度会多吞一个字
+    return raw, start, start + len(raw)
 
 
 def _clean_right(text: str, pos: int, ents: list[Entity], max_len: int = 10) -> tuple[str, int, int] | None:

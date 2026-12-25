@@ -182,8 +182,7 @@ def trace_analyze(text: str, **kwargs: Any) -> dict:
             doc.observe_objects(sent, ents)
 
         # 没有任何关系命中的句子走开放谓词兜底，同步回写追踪快照
-        covered = {t.sentence_index for t in raw_triples}
-        extra_ents, open_items = open_extract(sentences, accepted, covered)
+        extra_ents, open_items = open_extract(sentences, accepted, raw_triples)
         if open_items:
             if extra_ents:
                 accepted = sorted([*accepted, *extra_ents], key=lambda e: e.start)
