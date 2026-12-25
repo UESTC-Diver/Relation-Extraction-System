@@ -295,6 +295,14 @@ class RelationRule:
         return head_type in self.head_types and tail_type in self.tail_types
 
 
+# 亲属称谓是封闭小词表（人名/物名才是开放集合）：句子只要出现「X 的爸爸是 Y」
+# 或「X 是 Y 的哥哥」，两端任何未知专名都能按人物猜出来，不必逐个收词。
+KIN_TERMS: tuple[str, ...] = (
+    "爸爸", "妈妈", "父亲", "母亲", "哥哥", "姐姐", "弟弟", "妹妹",
+    "爷爷", "奶奶", "外公", "外婆", "叔叔", "阿姨", "舅舅", "姑姑",
+    "伯伯", "妻子", "丈夫", "老婆", "老公", "儿子", "女儿",
+)
+
 RELATION_RULES: list[RelationRule] = [
     RelationRule(
         key="acquire", label="收购", color="#f43f5e",
@@ -441,6 +449,15 @@ RELATION_RULES: list[RelationRule] = [
         description="人物创作的作品",
         backfill=True,
     ),
+    # 亲属称谓是封闭小词表（不像人名/物名是开放集合）：只要句子里出现
+    # 「X 的爸爸是 Y」，两端是任何未知专名都能按人物回填，不必逐个收词。
+    RelationRule(
+        key="kin", label="亲属", color="#db2777",
+        head_types=("PERSON",), tail_types=("PERSON",),
+        triggers=list(KIN_TERMS),
+        description="人物之间的亲属关系（爸爸 / 妈妈 / 哥哥 / 姐姐等）",
+        backfill=True,
+    ),
 ]
 
 RELATION_MAP: dict[str, RelationRule] = {r.key: r for r in RELATION_RULES}
@@ -501,6 +518,8 @@ SPECIAL_PATTERNS: list[tuple[str, str, int, int]] = [
     # 作品与作者（书名号被掩码留在实体右侧，故允许可选的 》，例如「《三体》的作者是刘慈欣」）
     (r"{0}》?的(?:作者|创作者|著者)(?:是|为)?{1}", "author", 1, 0),
     (r"{0}(?:是|为){1}》?的(?:作者|创作者|著者)", "author", 0, 1),
+    # 亲属：「X 是 Y 的哥哥」→ X 是 Y 的哥哥（正序「X 的哥哥是 Y」走触发词即可）
+    (r"{0}(?:是|为){1}的(?:" + "|".join(KIN_TERMS) + r")", "kin", 0, 1),
 ]
 
 # 触发词容错：允许在触发词内部插入 0~3 个副词性单字（"总部仍位于""总部现已设在"）。

@@ -28,7 +28,7 @@ def test_schema_lists_all_relation_types(client):
     assert r.status_code == 200
     data = r.json()
     assert len(data["entity_types"]) == 6
-    assert data["relation_count"] == len(data["relation_types"]) == 22
+    assert data["relation_count"] == len(data["relation_types"]) == 23
 
 
 def test_extract_text_returns_result_and_record(client):

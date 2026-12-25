@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""通用日常句式回归：17 条用例必须全过，守住「不配置词典也能抽日常句」。"""
+"""通用日常句式回归：19 条用例必须全过，守住「不配置词典也能抽日常句」。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ def test_general_cases_all_pass():
     report = run()
     failed = [c for c in report["cases"] if not c["passed"]]
     assert report["failed"] == 0, failed
-    assert report["total"] == 17
+    assert report["total"] == 19
 
 
 def test_plain_daily_sentences_work_without_config():

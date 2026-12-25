@@ -19,10 +19,14 @@
 
 from __future__ import annotations
 
+import re
+
 from .entity import Entity, STOPWORDS
 from .lexicon import (
     COMPOUND_SURNAMES,
+    KIN_TERMS,
     PERSON_SURNAMES,
+    RELATION_MAP,
     TRIGGER_INDEX,
     TRIGGERS_BY_LENGTH,
 )
@@ -60,6 +64,14 @@ _CHARACTER_SUFFIXES = (
     "狼", "羊", "猫", "兔", "熊", "龙", "狐", "鹰", "仙子",
 )
 _PERSON_FORBIDDEN = set("省市县区镇州国集团部委局行院校的了和与及是在于对为这那")
+# 「X 是 Y 的哥哥」这类倒装亲属句：触发词在句尾，触发词扫描拿不到右侧实体，
+# 先用句式槽位把两侧未知专名猜成人物，再交给模板层配关系。
+_REVERSE_KIN_RE = re.compile(
+    r"(?P<head>[\u4e00-\u9fffA-Za-z0-9]{2,4})(?:是|为)"
+    r"(?P<tail>[\u4e00-\u9fffA-Za-z0-9]{2,4})的(?:"
+    + "|".join(sorted(KIN_TERMS, key=len, reverse=True))
+    + r")"
+)
 
 
 def _is_content(ch: str) -> bool:
@@ -119,6 +131,10 @@ def _clean_left(text: str, pos: int, ents: list[Entity], max_len: int = 8) -> tu
                 raw = raw[:-len(w)]
                 changed = True
                 break
+    # 「灭霸的爸爸是灭建国」：左侧属格标记「的 / 之」不属于人名，剥掉
+    while raw and raw[-1] in "的之" and len(raw) > 1:
+        raw = raw[:-1]
+        changed = True
     if len(raw) > 6:
         raw = raw[-6:]
         start = pos - 6
@@ -147,6 +163,10 @@ def _clean_right(text: str, pos: int, ents: list[Entity], max_len: int = 10) -> 
         raw = raw[1:]
         pos += 1
     while len(raw) > 2 and raw[0] in _RIGHT_LIGHT_VERBS:
+        raw = raw[1:]
+        pos += 1
+    # 系词 / 称呼动词（是 / 为 / 叫）不是实体的一部分
+    while len(raw) > 2 and raw[0] in "是为叫":
         raw = raw[1:]
         pos += 1
     while len(raw) > 2 and raw[-1] in _RIGHT_TRAIL:
@@ -199,6 +219,30 @@ def backfill_entities(
     added: list[Entity] = []
     dropped: list[Entity] = []
 
+    def _accept(ent: Entity) -> None:
+        for old in list(occupied):
+            if old is ent:
+                continue
+            if old.start < ent.end and ent.start < old.end:
+                occupied.remove(old)
+                dropped.append(old)
+        occupied.append(ent)
+        added.append(ent)
+
+    kin_rule = RELATION_MAP.get("kin")
+    if kin_rule is not None:
+        for m in _REVERSE_KIN_RE.finditer(text):
+            for group, types in (("head", kin_rule.head_types),
+                                 ("tail", kin_rule.tail_types)):
+                s0, s1 = m.span(group)
+                span = m.group(group)
+                if any(e.start < s1 and s0 < e.end for e in occupied):
+                    continue
+                etype = _infer_type(span, tuple(types), "head" if group == "head" else "tail")
+                if etype:
+                    _accept(Entity(s0, s1, span, etype, _BACKFILL_SCORE,
+                                   _BACKFILL_SOURCE, _sentence_index(s0, sentences)))
+
     occurrences: list[tuple[int, int, list]] = []
     for trig in TRIGGERS_BY_LENGTH:
         start = 0
@@ -218,16 +262,6 @@ def backfill_entities(
             if not getattr(rule, "backfill", False):
                 continue
             produced = False
-
-            def _accept(ent: Entity) -> None:
-                for old in list(occupied):
-                    if old is ent:
-                        continue
-                    if old.start < ent.end and ent.start < old.end:
-                        occupied.remove(old)
-                        dropped.append(old)
-                occupied.append(ent)
-                added.append(ent)
 
             if _backfillable(rule.head_types) and not _has_entity(occupied, "left", ts, rule.window):
                 cand = _clean_left(text, ts, occupied)
