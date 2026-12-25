@@ -141,6 +141,15 @@
             </div>
 
             <button
+              class="btn-quiet"
+              type="button"
+              title="添加用户词与自定义关系，适配通用领域文本"
+              @click="configOpen = true"
+            >
+              领域配置
+            </button>
+
+            <button
               v-if="text.trim()"
               class="btn-quiet"
               type="button"
@@ -323,6 +332,7 @@
 
     <HistoryDrawer v-model="historyOpen" @load="onLoadRecord" />
     <TraceDrawer v-model="traceOpen" :text="text" />
+    <UserConfigDrawer v-model="configOpen" @saved="onConfigSaved" @sample="onConfigSample" />
     <EntityFixDialog
       v-model="entityFixOpen"
       :entities="result?.entities || []"
@@ -372,6 +382,7 @@ const TheoryPage = defineAsyncComponent(() => import('./components/TheoryPage.vu
 const HistoryDrawer = defineAsyncComponent(() => import('./components/HistoryDrawer.vue'))
 const EntityFixDialog = defineAsyncComponent(() => import('./components/EntityFixDialog.vue'))
 const TraceDrawer = defineAsyncComponent(() => import('./components/TraceDrawer.vue'))
+const UserConfigDrawer = defineAsyncComponent(() => import('./components/UserConfigDrawer.vue'))
 // /theory 是原理说明整页：流水线图与 19 类关系例句都不需要组件库，
 // 首页与工作台不为它付体积成本，只在访问该路由时才下载对应 chunk。
 
@@ -465,6 +476,7 @@ const samples = ref([])
 const stats = ref({})
 const historyOpen = ref(false)
 const traceOpen = ref(false)
+const configOpen = ref(false)
 const activeRecordId = ref(null)
 const graphRef = ref(null)
 const entityFixOpen = ref(false)
@@ -805,6 +817,20 @@ async function runExtract({ save = true } = {}) {
   }
 }
 
+/** 用户配置保存后关闭抽屉，用新配置重抽当前文本（不写历史，保持库干净）。 */
+function onConfigSaved() {
+  configOpen.value = false
+  if (text.value.trim()) runExtract({ save: false })
+}
+
+/** 一键导入示例：填入示例文本并用新配置重抽，让效果立即可见。 */
+function onConfigSample(sampleText) {
+  text.value = sampleText
+  title.value = '通用领域示例：猪猪侠爱吃棒棒糖'
+  configOpen.value = false
+  runExtract({ save: false })
+}
+
 /** 保存当前结果快照（含未保存的人工校正），而不是重新跑一遍抽取。 */
 async function saveCurrent() {
   if (!result.value) return
@@ -1062,7 +1088,7 @@ onBeforeUnmount(() => {
    SPA 转场后这些占位符的懒渲染 slot 会被提前填充，作为 flex 子项把 .layout 挤成 0。
    真正浮层 teleport 到 body，不受这里影响：让占位符脱离 flex 流即可。 */
 .app > :is(el-dialog, el-drawer),
-.app > :is(.history-drawer, .trace-drawer, .batch-dialog, .ev-dialog, .an-dialog, .rl-dialog, .ef-dialog, .review-dialog) {
+.app > :is(.history-drawer, .trace-drawer, .uc-drawer, .batch-dialog, .ev-dialog, .an-dialog, .rl-dialog, .ef-dialog, .review-dialog) {
   position: absolute;
   width: 0;
   height: 0;

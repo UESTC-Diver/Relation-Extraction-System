@@ -159,7 +159,9 @@
 由 API 层显式读取并传给 `analyze()`——**引擎层不读磁盘，评测与内部调用保持确定性**。
 
 接口：`GET/PUT /api/user-config`、`GET /api/domain-packs`、`GET /api/schema`（含 `domain_packs`），
-`POST /api/extract` 支持 `use_user_config: false` 临时绕过。
+`POST /api/extract` 支持 `use_user_config: false` 临时绕过。工作台结果面板「领域配置」抽屉提供同一套能力的图形入口：
+可增删用户词与自定义关系、勾选平权领域包，内置「导入示例并体验」一键填入「猪猪侠爱吃棒棒糖」的示例配置并重抽，
+「恢复默认」清空配置。
 
 配上「猪猪侠 / 棒棒糖」两个用户词与 `like` 关系后，同一句输出 `猪猪侠 —喜爱→ 棒棒糖`，
 且分词变为 `猪猪侠/nr · 爱/v · 吃/v · 棒棒糖/n`；下次请求不带配置时全部恢复，不串味。

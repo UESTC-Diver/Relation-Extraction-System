@@ -10,7 +10,7 @@ venv/
 # dist/
 
 # 数据库与临时文件（运行时数据不进版本库）
-backend/data/user_config.json
+**/user_config.json
 backend/data/*.db
 backend/data/*.db-journal
 backend/data/*.db-wal
