@@ -120,6 +120,9 @@ class Triple:
     # 仅用于「为什么抽出来」的展示，不参与去重 / 排序 / 评测
     score_parts: dict = field(default_factory=dict)
     matched_template: str = ""
+    # 开放谓词兜底时关系标签直接取句中动词（如「讨厌 / 踢 / 写」），
+    # 为空时回落到规则目录里的 label。
+    relation_label: str = ""
 
     def as_dict(self) -> dict:
         rule = RELATION_MAP[self.key]
@@ -133,7 +136,7 @@ class Triple:
             "tail_type": self.tail.type,
             "tail_id": self.tail.id,
             "relation": self.key,
-            "relation_label": rule.label,
+            "relation_label": self.relation_label or rule.label,
             "relation_color": rule.color,
             "confidence": round(self.confidence, 2),
             "evidence": self.evidence.strip(),

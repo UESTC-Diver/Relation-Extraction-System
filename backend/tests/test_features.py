@@ -74,7 +74,7 @@ def test_counters_stay_in_sync_through_writes(client):
 def test_health_reports_runtime_details(client):
     data = client.get("/api/health").json()
     assert data["status"] == "ok"
-    assert data["relation_types"] == 23
+    assert data["relation_types"] == 26
     assert data["version"]
     assert data["full_text_search"] is True
     assert data["max_concurrent_extract"] >= 1

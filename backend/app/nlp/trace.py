@@ -17,6 +17,7 @@ from .lexicon import (
     apply_domain_packs,
     register_domain_pack,
 )
+from .open_rel import open_extract
 from .pipeline import _engines, analysis_lock, analyze
 from .relation import DocumentContext, Triple
 from .tokenizer import split_sentences, sync_jieba_dictionary, tokenize
@@ -179,6 +180,42 @@ def trace_analyze(text: str, **kwargs: Any) -> dict:
             raw_triples.extend(trig)
             doc.observe(abs_ents)
             doc.observe_objects(sent, ents)
+
+        # 没有任何关系命中的句子走开放谓词兜底，同步回写追踪快照
+        covered = {t.sentence_index for t in raw_triples}
+        extra_ents, open_items = open_extract(sentences, accepted, covered)
+        if open_items:
+            if extra_ents:
+                accepted = sorted([*accepted, *extra_ents], key=lambda e: e.start)
+                for i, e in enumerate(accepted, start=1):
+                    e.id = f"e{i}"
+                stages[2]["data"]["accepted"] = [_entity_dict(e) for e in accepted]
+                stages[2]["status"] = "ok"
+                stages[2]["summary"] = (
+                    f"{len(accepted)} 个实体（含 {len(extra_ents)} 个开放谓词猜测）"
+                )
+                stages[2]["note"] = stages[2].get("note", "") + (
+                    f" 开放谓词兜底按主谓宾猜出 {len(extra_ents)} 个实体（来源 guess，置信度 0.55）。"
+                )
+                stages[2]["status"] = "ok"
+                stages[2]["summary"] = (
+                    f"{len(accepted)} 个实体（含 {len(extra_ents)} 个开放谓词猜测）"
+                )
+                stages[2]["note"] = stages[2].get("note", "") + (
+                    f" 开放谓词兜底按主谓宾猜出 {len(extra_ents)} 个实体（来源 guess，置信度 0.55）。"
+                )
+            for item in open_items:
+                ot = Triple(
+                    head=item["head"], tail=item["tail"], key=item["key"],
+                    confidence=item["confidence"],
+                    sentence_index=item["sentence_index"],
+                    evidence=item["evidence"], trigger=item["trigger"],
+                    rule_base=item["rule_base"], score_parts=item["score_parts"],
+                    matched_template=item["matched_template"],
+                    relation_label=item["relation_label"],
+                )
+                trigger_all.append({"sentence": ot.sentence_index, "open": True, **_triple_dict(ot)})
+                raw_triples.append(ot)
 
         stages.append(_stage(
             "pronouns", "指代消解", "ok", f"{len(pseudo_all)} 个指代词", pseudo_all,

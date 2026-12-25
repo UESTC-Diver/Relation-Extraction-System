@@ -303,6 +303,14 @@ KIN_TERMS: tuple[str, ...] = (
     "伯伯", "妻子", "丈夫", "老婆", "老公", "儿子", "女儿",
 )
 
+# 社交角色称谓：同样是封闭小词表，用来识别「X 和 Y 是朋友」「X 是 Y 的老师」
+# 这类不依赖词典的日常人际关系。
+SOCIAL_ROLES: tuple[str, ...] = (
+    "好朋友", "朋友", "同学", "同事", "队友", "搭档", "伙伴", "邻居", "室友",
+    "同桌", "网友", "恋人", "情侣", "夫妻", "对手", "敌人", "上司", "下属",
+    "老板", "员工", "客户", "老师", "学生", "师傅", "徒弟", "偶像", "粉丝",
+)
+
 RELATION_RULES: list[RelationRule] = [
     RelationRule(
         key="acquire", label="收购", color="#f43f5e",
@@ -458,6 +466,27 @@ RELATION_RULES: list[RelationRule] = [
         description="人物之间的亲属关系（爸爸 / 妈妈 / 哥哥 / 姐姐等）",
         backfill=True,
     ),
+    # 开放谓词兜底：动词不在任何触发词表里时，由 open_rel.py 用「主语+动词+宾语」
+    # 直接以句中动词命名关系，避免为每个新动词往词典里补一条规则。
+    RelationRule(
+        key="action", label="动作", color="#64748b",
+        head_types=("PERSON", "ORG", "LOC", "PRODUCT"),
+        tail_types=("PERSON", "ORG", "LOC", "PRODUCT", "TIME", "MONEY"),
+        triggers=[],
+        description="开放谓词兜底：未登记触发词的动词按主谓宾结构动态命名（关系标签取句中动词）",
+    ),
+    RelationRule(
+        key="social", label="社交", color="#0891b2",
+        head_types=("PERSON",), tail_types=("PERSON",),
+        triggers=[],
+        description="人物之间的社交关系（朋友 / 同学 / 同事 / 老师 / 学生等）",
+    ),
+    RelationRule(
+        key="study", label="就读", color="#2563eb",
+        head_types=("PERSON",), tail_types=("ORG",),
+        triggers=[],
+        description="人物在某学校读书学习",
+    ),
 ]
 
 RELATION_MAP: dict[str, RelationRule] = {r.key: r for r in RELATION_RULES}
@@ -520,6 +549,13 @@ SPECIAL_PATTERNS: list[tuple[str, str, int, int]] = [
     (r"{0}(?:是|为){1}》?的(?:作者|创作者|著者)", "author", 0, 1),
     # 亲属：「X 是 Y 的哥哥」→ X 是 Y 的哥哥（正序「X 的哥哥是 Y」走触发词即可）
     (r"{0}(?:是|为){1}的(?:" + "|".join(KIN_TERMS) + r")", "kin", 0, 1),
+    # 社交：「X 和 Y 是朋友」「X 是 Y 的老师」
+    (r"{0}(?:和|与|跟|同){1}(?:是|为)(?:" + "|".join(SOCIAL_ROLES) + r")", "social", 0, 1),
+    (r"{0}(?:是|为){1}的(?:" + "|".join(SOCIAL_ROLES) + r")", "social", 0, 1),
+    (r"{0}的(?:" + "|".join(SOCIAL_ROLES) + r")(?:是|为){1}", "social", 0, 1),
+    # 就读 / 工作：「X 在 Y 读书」「X 在 Y 工作」
+    (r"{0}在{1}(?:读书|就读|学习|上学|深造)", "study", 0, 1),
+    (r"{0}在{1}(?:工作|上班|任职)", "employ", 0, 1),
 ]
 
 # 触发词容错：允许在触发词内部插入 0~3 个副词性单字（"总部仍位于""总部现已设在"）。

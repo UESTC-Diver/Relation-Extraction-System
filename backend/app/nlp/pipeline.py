@@ -17,7 +17,8 @@ from .lexicon import (
     apply_domain_packs,
     register_domain_pack,
 )
-from .relation import RelationExtractor
+from .open_rel import open_extract
+from .relation import RelationExtractor, Triple
 from .tokenizer import split_sentences, sync_jieba_dictionary, warmup
 
 _recognizer: EntityRecognizer | None = None
@@ -104,6 +105,25 @@ def analyze(
         for i, e in enumerate(entities, start=1):
             e.id = f"e{i}"
         triples = extractor.extract(sentences, entities)
+        # 一条关系都没抽出来的句子走开放谓词兜底（见 open_rel.py）：
+        # 按「主语 + 动词 + 宾语」猜实体，并以句中动词当关系名。
+        covered = {t.sentence_index for t in triples}
+        extra_entities, open_items = open_extract(sentences, entities, covered)
+        if open_items:
+            if extra_entities:
+                entities = sorted([*entities, *extra_entities], key=lambda e: e.start)
+                for i, e in enumerate(entities, start=1):
+                    e.id = f"e{i}"
+            for item in open_items:
+                triples.append(Triple(
+                    head=item["head"], tail=item["tail"], key=item["key"],
+                    confidence=item["confidence"],
+                    sentence_index=item["sentence_index"],
+                    evidence=item["evidence"], trigger=item["trigger"],
+                    rule_base=item["rule_base"], score_parts=item["score_parts"],
+                    matched_template=item["matched_template"],
+                    relation_label=item["relation_label"],
+                ))
 
     relations = []
     for i, t in enumerate(triples, start=1):

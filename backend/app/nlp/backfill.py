@@ -27,6 +27,7 @@ from .lexicon import (
     KIN_TERMS,
     PERSON_SURNAMES,
     RELATION_MAP,
+    SOCIAL_ROLES,
     TRIGGER_INDEX,
     TRIGGERS_BY_LENGTH,
 )
@@ -71,6 +72,26 @@ _REVERSE_KIN_RE = re.compile(
     r"(?P<tail>[\u4e00-\u9fffA-Za-z0-9]{2,4})的(?:"
     + "|".join(sorted(KIN_TERMS, key=len, reverse=True))
     + r")"
+)
+_ROLE_ALT = "|".join(sorted(SOCIAL_ROLES, key=len, reverse=True))
+# 「小明和小红是朋友」「小明是小红的老师」
+_PAIR_SOCIAL_RE = re.compile(
+    r"(?P<a>[\u4e00-\u9fff]{2,4}?)(?:和|与|跟|同)"
+    r"(?P<b>[\u4e00-\u9fff]{2,4}?)(?:是|为)(?:" + _ROLE_ALT + r")"
+)
+_REV_SOCIAL_RE = re.compile(
+    r"(?P<a>[\u4e00-\u9fff]{2,4}?)(?:是|为)"
+    r"(?P<b>[\u4e00-\u9fff]{2,4}?)的(?:" + _ROLE_ALT + r")"
+)
+_FWD_SOCIAL_RE = re.compile(
+    r"(?P<a>[\u4e00-\u9fff]{2,4}?)的(?:" + _ROLE_ALT + r")"
+    r"(?:是|为)(?P<b>[\u4e00-\u9fff]{2,4})"
+)
+# 「小明在清华大学读书」「小明在腾讯工作」
+_SCHOOL_WORK_RE = re.compile(
+    r"(?P<who>[\u4e00-\u9fff]{2,4}?)在"
+    r"(?P<place>[\u4e00-\u9fffA-Za-z0-9]{2,12}?)"
+    r"(?P<act>读书|就读|学习|上学|深造|工作|上班|任职)"
 )
 
 
@@ -229,6 +250,25 @@ def backfill_entities(
         occupied.append(ent)
         added.append(ent)
 
+    def _ensure(s0: int, s1: int, span: str, etype: str) -> Entity | None:
+        """已有实体覆盖该片段就复用，不制造交叠；否则新建并登记。"""
+        for old in list(occupied):
+            if old.start < s1 and s0 < old.end:
+                # jieba 把并列连词并进人名（「和小红」），丢掉这个错误跨度后重猜
+                if (old.text and old.text[0] in "和与跟同"
+                        and old.start == s0 - 1 and old.end == s1
+                        and old.text != span):
+                    occupied.remove(old)
+                    dropped.append(old)
+                    continue
+                if (s0 <= old.start and old.end <= s1) or (old.start <= s0 and s1 <= old.end):
+                    return old
+                return None
+        ent = Entity(s0, s1, span, etype, _BACKFILL_SCORE,
+                     _BACKFILL_SOURCE, _sentence_index(s0, sentences))
+        _accept(ent)
+        return ent
+
     kin_rule = RELATION_MAP.get("kin")
     if kin_rule is not None:
         for m in _REVERSE_KIN_RE.finditer(text):
@@ -236,12 +276,32 @@ def backfill_entities(
                                  ("tail", kin_rule.tail_types)):
                 s0, s1 = m.span(group)
                 span = m.group(group)
-                if any(e.start < s1 and s0 < e.end for e in occupied):
+                ent = _ensure(s0, s1, span, _infer_type(span, tuple(types), "head") or "")
+                if ent is None:
                     continue
-                etype = _infer_type(span, tuple(types), "head" if group == "head" else "tail")
-                if etype:
-                    _accept(Entity(s0, s1, span, etype, _BACKFILL_SCORE,
-                                   _BACKFILL_SOURCE, _sentence_index(s0, sentences)))
+                if not ent.type or ent.type not in _BACKFILL_TYPES:
+                    _accept(ent)
+
+    # 社交称谓句式槽位：两侧未知人名猜成 PERSON
+    social_rule = RELATION_MAP.get("social")
+    if social_rule is not None:
+        for regex in (_PAIR_SOCIAL_RE, _REV_SOCIAL_RE, _FWD_SOCIAL_RE):
+            for m in regex.finditer(text):
+                for group in ("a", "b"):
+                    s0, s1 = m.span(group)
+                    span = m.group(group)
+                    _ensure(s0, s1, span, "PERSON")
+
+    # 就读 / 工作：人物猜 PERSON，地点机构优先复用已有实体，否则按 ORG 猜
+    if "study" in RELATION_MAP and "employ" in RELATION_MAP:
+        for m in _SCHOOL_WORK_RE.finditer(text):
+            ws, we = m.span("who")
+            _ensure(ws, we, m.group("who"), "PERSON")
+            ps, pe = m.span("place")
+            place = m.group("place")
+            act = m.group("act")
+            etype = "ORG" if act in ("读书", "就读", "学习", "上学", "深造") else "ORG"
+            _ensure(ps, pe, place, etype)
 
     occurrences: list[tuple[int, int, list]] = []
     for trig in TRIGGERS_BY_LENGTH:

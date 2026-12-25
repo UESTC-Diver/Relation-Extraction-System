@@ -26,9 +26,10 @@ STRATEGIES: dict[str, tuple[str, str]] = {
     "coref": ("指代消解", "「双方 / 该公司 / 后者」等回指词落地到前文真实实体"),
     "chain": ("主语链", "分句以「并 / 且 / 也」开头，主语继承上一分句"),
     "manual": ("人工校正", "由人工录入或改写，不经过规则引擎"),
+    "open": ("开放谓词兜底", "句中没有命中任何已登记关系时，按「主语 + 动词 + 宾语」猜测，并以句中动词命名关系"),
 }
 
-_BASE_CONF = {"pattern": 0.96, "coref": 0.90}
+_BASE_CONF = {"pattern": 0.96, "coref": 0.90, "open": 0.55}
 
 
 def _type_label(key: str) -> str:
