@@ -11,6 +11,7 @@ from dataclasses import replace
 from typing import Any
 
 from .backfill import backfill_entities
+from .copula import copula_extract
 from .entity import Entity, refresh_gazetteers
 from .lexicon import (
     apply_custom_triggers,
@@ -18,7 +19,7 @@ from .lexicon import (
     register_domain_pack,
 )
 from .open_rel import open_extract
-from .pipeline import _engines, analysis_lock, analyze
+from .pipeline import _engines, _item_to_triple, analysis_lock, analyze
 from .relation import DocumentContext, Triple
 from .tokenizer import split_sentences, sync_jieba_dictionary, tokenize
 
@@ -181,6 +182,31 @@ def trace_analyze(text: str, **kwargs: Any) -> dict:
             doc.observe(abs_ents)
             doc.observe_objects(sent, ents)
 
+        # 整句没有关系的系词判断（什么是 X / A 是 B）先走系词兜底
+        copula_new, copula_dropped, copula_items = copula_extract(
+            sentences, accepted, raw_triples
+        )
+        if copula_dropped:
+            gone = {id(e) for e in copula_dropped}
+            accepted = [e for e in accepted if id(e) not in gone]
+        if copula_new:
+            accepted = sorted([*accepted, *copula_new], key=lambda e: e.start)
+            for i, e in enumerate(accepted, start=1):
+                e.id = f"e{i}"
+            stages[2]["data"]["accepted"] = [_entity_dict(e) for e in accepted]
+            stages[2]["status"] = "ok"
+            stages[2]["summary"] = (
+                f"{len(accepted)} 个实体（含 {len(copula_new)} 个系词回填概念）"
+            )
+            stages[2]["note"] = stages[2].get("note", "") + (
+                f" 系词兜底补出 {len(copula_new)} 个概念实体（来源 copula，置信度 0.62）。"
+            )
+        copula_data: list[dict] = []
+        for item in copula_items:
+            ct = _item_to_triple(item)
+            raw_triples.append(ct)
+            copula_data.append({"sentence": ct.sentence_index, **_triple_dict(ct)})
+
         # 没有任何关系命中的句子走开放谓词兜底，同步回写追踪快照
         extra_ents, open_items = open_extract(sentences, accepted, raw_triples)
         if open_items:
@@ -229,6 +255,13 @@ def trace_analyze(text: str, **kwargs: Any) -> dict:
             "triggers", "触发词扫描", "ok" if trigger_all else "error",
             f"{len(trigger_all)} 条命中", trigger_all,
             "按长度降序扫描触发词，跳过实体内部命中，在窗口内按头尾类型约束取最近兼容实体；并/且开头继承主语。",
+        ))
+
+        stages.append(_stage(
+            "copula", "系词属性兜底", "ok" if copula_data else "warn",
+            f"{len(copula_data)} 条关系",
+            copula_data,
+            "整句没有命中任何已登记关系时，按「A 是 B / A 属于 B / 什么是 X」补出 is_a 属性关系与概念实体（来源 copula，置信度 0.62）。",
         ))
 
         deduped = extractor._dedupe(raw_triples)

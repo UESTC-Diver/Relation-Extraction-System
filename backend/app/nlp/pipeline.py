@@ -7,6 +7,7 @@ import threading
 import time
 
 from .backfill import backfill_entities
+from .copula import copula_extract
 from .entity import Entity, EntityRecognizer, refresh_gazetteers
 from .explanation import attach as attach_explanations
 from .language import resolve_language
@@ -28,6 +29,19 @@ _extractor: RelationExtractor | None = None
 # 触发词，两次并发 analyze 若不串行，A 的索引会被 B 覆盖，抽出错误结果。
 # 同一配置下 apply 是签名相同的 O(1) 空操作，锁的开销可忽略。
 analysis_lock = threading.RLock()
+
+
+def _item_to_triple(item: dict) -> Triple:
+    """把 copula / open_rel 的字典结果转成统一的 Triple。"""
+    return Triple(
+        head=item["head"], tail=item["tail"], key=item["key"],
+        confidence=item["confidence"],
+        sentence_index=item["sentence_index"],
+        evidence=item["evidence"], trigger=item["trigger"],
+        rule_base=item["rule_base"], score_parts=item["score_parts"],
+        matched_template=item["matched_template"],
+        relation_label=item["relation_label"],
+    )
 
 
 def _engines() -> tuple[EntityRecognizer, RelationExtractor]:
@@ -105,7 +119,21 @@ def analyze(
         for i, e in enumerate(entities, start=1):
             e.id = f"e{i}"
         triples = extractor.extract(sentences, entities)
-        # 一条关系都没抽出来的句子走开放谓词兜底（见 open_rel.py）：
+        # 整句没有关系的系词判断（什么是 X / A 是 B）先走 copula.py：
+        # 补出概念实体与 is_a 关系，避免「我是射手座」这类句子 0 实体 0 关系。
+        copula_new, copula_dropped, copula_items = copula_extract(
+            sentences, entities, triples
+        )
+        if copula_dropped:
+            gone = {id(e) for e in copula_dropped}
+            entities = [e for e in entities if id(e) not in gone]
+        if copula_new:
+            entities = sorted([*entities, *copula_new], key=lambda e: e.start)
+            for i, e in enumerate(entities, start=1):
+                e.id = f"e{i}"
+        for item in copula_items:
+            triples.append(_item_to_triple(item))
+        # 其余没有任何关系的分句走开放谓词兜底（见 open_rel.py）：
         # 按「主语 + 动词 + 宾语」猜实体，并以句中动词当关系名。
         extra_entities, open_items = open_extract(sentences, entities, triples)
         if open_items:
@@ -114,15 +142,7 @@ def analyze(
                 for i, e in enumerate(entities, start=1):
                     e.id = f"e{i}"
             for item in open_items:
-                triples.append(Triple(
-                    head=item["head"], tail=item["tail"], key=item["key"],
-                    confidence=item["confidence"],
-                    sentence_index=item["sentence_index"],
-                    evidence=item["evidence"], trigger=item["trigger"],
-                    rule_base=item["rule_base"], score_parts=item["score_parts"],
-                    matched_template=item["matched_template"],
-                    relation_label=item["relation_label"],
-                ))
+                triples.append(_item_to_triple(item))
 
     relations = []
     for i, t in enumerate(triples, start=1):

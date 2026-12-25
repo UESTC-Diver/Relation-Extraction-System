@@ -23,7 +23,8 @@
 | ② 分词 | `tokenizer.py:tokenize` | 句子 → `Token(text, flag, start, end)` |
 | ③ 实体识别 | `entity.py:EntityRecognizer.recognize` | token 流 → `Entity(start, end, text, type, score, source)` |
 | ④ 关系抽取 | `relation.py:RelationExtractor.extract` | 句子 + 实体 → `Triple(head, relation, tail, ...)` |
-| ⑤ 解释与输出 | `explanation.py:attach` | 三元组 + 证据句 → 可序列化 dict |
+| ⑤ 系词与开放兜底 | `copula.py` / `open_rel.py` | 整句零关系 → 系词「A 是 B」补 is_a 与概念实体；其余零关系分句按主谓宾猜 `action` |
+| ⑥ 解释与输出 | `explanation.py:attach` | 三元组 + 证据句 → 可序列化 dict |
 
 **全程保留原文绝对字符偏移**，前端高亮、证据句定位、人工校正都依赖它。句内匹配前统一换算为句内相对坐标，
 避免「绝对偏移 vs 相对偏移」混用导致匹配永远落空（这条坑记在 README §5.5）。
@@ -167,7 +168,7 @@
 其余两层扩展：
 - **用户词典 `custom_terms`**：`[{"text": "猪猪侠", "type": "PERSON"}]`，同步注入 jieba 修正分词，请求结束自动撤销；
 - **自定义关系类型 `custom_relations`**：`[{"key": "like", "label": "喜爱", "head_types": ["PERSON"], "tail_types": ["PRODUCT"], "triggers": ["爱吃", "喜欢"]}]`，
-  动态构造 `RelationRule` 与内置 26 类平等参与扫描、解释与目录展示。
+  动态构造 `RelationRule` 与内置 27 类平等参与扫描、解释与目录展示。
 
 **准入红线**（只限词形，不限领域）：单词 2–32 字、实体类型合法、关系 key 为字母开头的标识符、触发词 2–16 字；
 不收单字与停用词，避免破坏分词与触发词判定。配置持久化在 `backend/data/user_config.json`，
@@ -198,7 +199,7 @@
 ## 9. 分步追踪（调试入口）
 
 `backend/app/nlp/trace.py:trace_analyze()` 复用 `entity.py` / `relation.py` 的真实识别方法，
-按同一顺序输出 7 个阶段快照，最终 `result` 直接调用 `analyze()` 取得，保证与生产结果完全一致。
+按同一顺序输出 8 个阶段快照（分句 / 分词 / 实体 / 指代 / 模板 / 触发词 / 系词兜底 / 去重），最终 `result` 直接调用 `analyze()` 取得，保证与生产结果完全一致。
 每步带 `status`（`ok` / `warn` / `error`）、可读摘要、诊断说明和结构化明细；`error` 即断点。
 
 | 阶段 | 能看到什么 |

@@ -21,6 +21,7 @@ const TYPE_LABEL = {
   TIME: '时间',
   MONEY: '金额',
   PRODUCT: '产品技术',
+  CONCEPT: '概念',
 }
 
 function pad(n) {

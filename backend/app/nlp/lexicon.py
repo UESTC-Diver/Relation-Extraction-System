@@ -24,9 +24,10 @@ ENTITY_TYPES: dict[str, dict] = {
     "TIME": {"label": "时间", "color": "#f59e0b", "short": "时"},
     "MONEY": {"label": "金额", "color": "#8b5cf6", "short": "额"},
     "PRODUCT": {"label": "产品技术", "color": "#f43f5e", "short": "品"},
+    "CONCEPT": {"label": "概念", "color": "#64748b", "short": "概"},
 }
 
-ENTITY_TYPE_ORDER = ["PERSON", "ORG", "LOC", "TIME", "MONEY", "PRODUCT"]
+ENTITY_TYPE_ORDER = ["PERSON", "ORG", "LOC", "TIME", "MONEY", "PRODUCT", "CONCEPT"]
 
 
 # --------------------------------------------------------------------------- #
@@ -492,6 +493,15 @@ RELATION_RULES: list[RelationRule] = [
         head_types=("PERSON",), tail_types=("ORG",),
         triggers=[],
         description="人物在某学校读书学习",
+    ),
+    # 系词属性兜底：由 copula.py 处理「A 是 B / A 属于 B / 什么是 X」，
+    # 不靠触发词扫描，避免「是」这个高频字干扰其他规则。
+    RelationRule(
+        key="is_a", label="是", color="#475569",
+        head_types=("PERSON", "ORG", "LOC", "PRODUCT", "CONCEPT", "TIME", "MONEY"),
+        tail_types=("CONCEPT",),
+        triggers=[],
+        description="判断句表达的类属或身份属性（A 是 B / A 是一名 B / A 属于 B）",
     ),
 ]
 

@@ -27,9 +27,10 @@ STRATEGIES: dict[str, tuple[str, str]] = {
     "chain": ("主语链", "分句以「并 / 且 / 也」开头，主语继承上一分句"),
     "manual": ("人工校正", "由人工录入或改写，不经过规则引擎"),
     "open": ("开放谓词兜底", "句中没有命中任何已登记关系时，按「主语 + 动词 + 宾语」猜测，并以句中动词命名关系"),
+    "copula": ("系词属性兜底", "整句没有命中任何已登记关系时，按「A 是 B / A 属于 B / 什么是 X」补出概念实体与属性关系"),
 }
 
-_BASE_CONF = {"pattern": 0.96, "coref": 0.90, "open": 0.55}
+_BASE_CONF = {"pattern": 0.96, "coref": 0.90, "open": 0.55, "copula": 0.62}
 
 
 def _type_label(key: str) -> str:

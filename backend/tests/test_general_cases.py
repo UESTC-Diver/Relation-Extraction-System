@@ -11,7 +11,7 @@ def test_general_cases_all_pass():
     report = run()
     failed = [c for c in report["cases"] if not c["passed"]]
     assert report["failed"] == 0, failed
-    assert report["total"] == 30
+    assert report["total"] == 36
 
 
 def test_plain_daily_sentences_work_without_config():
