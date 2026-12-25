@@ -148,6 +148,14 @@ PERSON_AFTER_BY = re.compile(
     rf"(?:由|被|与|和|同)((?:{_SURNAME_ALT})[\u4e00-\u9fa5]{{1,2}}?){_PERSON_TAIL}"
 )
 
+# 高频 nr 被当作人名时要求的人物上下文词
+_PERSON_PREV_WORDS = {"由", "被", "与", "和", "同", "向", "跟", "找", "叫", "让", "把", "对", "给"}
+_PERSON_NEXT_WORDS = {
+    "表示", "称", "说", "指出", "认为", "透露", "介绍", "强调", "坦言",
+    "宣布", "回应", "出生", "逝世", "去世", "创立", "创作", "执导", "主演",
+    "任职", "出任", "担任",
+}
+
 TIME_RE = re.compile(
     r"\d{4}年(?:\d{1,2}月(?:\d{1,2}日)?)?"
     r"|\d{1,2}月\d{1,2}日"
@@ -474,7 +482,7 @@ class EntityRecognizer:
             if len(piece) < 2 or piece in STOPWORDS:
                 continue
             if t.flag in ("nr", "nrfg", "nrt"):
-                if self._is_person(piece):
+                if self._is_person(piece) and self._nr_trusted(t, tokens):
                     out.append(Entity(t.start, t.end, piece, "PERSON",
                                       _TYPE_SCORE["pos"], "pos"))
             elif t.flag == "ns":
@@ -493,6 +501,39 @@ class EntityRecognizer:
     # ------------------------------------------------------------------ #
     # 工具
     # ------------------------------------------------------------------ #
+    def _nr_trusted(self, t: Token, tokens: list[Token]) -> bool:
+        """jieba 的 nr 标签噪声大（「荣耀」「明白」「王朝」都被标成 nr）。
+
+        低频 nr 与词典/复姓人名直接信任；高频 nr（>=100）必须有人物上下文佐证：
+        前一个词是职衔/介词，或后一个词是动词/言语动作，否则不当作人名。
+        """
+        piece = t.text.strip()
+        if piece in _PERSON_SET or piece[:2] in COMPOUND_SURNAMES:
+            return True
+        try:
+            import jieba
+
+            freq = jieba.dt.FREQ.get(piece)
+        except Exception:  # noqa: BLE001
+            freq = None
+        if freq is None or freq < 100:
+            return True
+        idx = next(
+            (i for i, x in enumerate(tokens) if x.start == t.start and x.end == t.end),
+            None,
+        )
+        if idx is None:
+            return False
+        if idx > 0:
+            prev = tokens[idx - 1].text
+            if prev in ROLE_WORDS or prev in _PERSON_PREV_WORDS:
+                return True
+        if idx + 1 < len(tokens):
+            nxt = tokens[idx + 1]
+            if nxt.flag == "v" or nxt.text in _PERSON_NEXT_WORDS:
+                return True
+        return False
+
     def _is_person(self, piece: str) -> bool:
         if not (2 <= len(piece) <= 4):
             return False

@@ -248,10 +248,89 @@ def load_cluener() -> dict[str, list[dict]]:
     return out
 
 
+def load_msra() -> dict[str, list[dict]]:
+    """MSRA NER（字符级 BIO，PER/ORG/LOC）-> train/test 句列表。"""
+    tag_map = {"PER": "PERSON", "ORG": "ORG", "LOC": "LOC"}
+    out: dict[str, list[dict]] = {}
+    for split in ("train", "test"):
+        path = RAW_DIR / "msra" / f"msra_{split}_bio.txt"
+        rows: list[dict] = []
+        if not path.exists():
+            out[split] = rows
+            continue
+        text_parts: list[str] = []
+        ents: list[dict] = []
+        cur: dict | None = None
+        offset = 0
+
+        def flush_sent() -> None:
+            nonlocal text_parts, ents, cur, offset
+            if cur is not None:
+                ents.append(cur)
+                cur = None
+            text = "".join(text_parts)
+            if text and ents:
+                keep = [
+                    e for e in ents
+                    if 0 <= e["start"] < e["end"] <= len(text)
+                    and text[e["start"]:e["end"]] == e["text"]
+                ]
+                # 不重叠：长优先（正常 BIO 不会重叠）
+                keep.sort(key=lambda x: (-(x["end"] - x["start"]), x["start"]))
+                picked: list[dict] = []
+                for e in keep:
+                    if all(e["end"] <= k["start"] or k["end"] <= e["start"] for k in picked):
+                        picked.append(e)
+                picked.sort(key=lambda e: e["start"])
+                if picked:
+                    rows.append({
+                        "id": f"msra-{split}-{len(rows)}", "source": "msra",
+                        "text": text, "entities": picked,
+                    })
+            text_parts = []
+            ents = []
+            offset = 0
+
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                flush_sent()
+                continue
+            parts = line.split("\t")
+            tok = parts[0]
+            tag = parts[1] if len(parts) > 1 else "O"
+            if not tok:
+                continue
+            start, end = offset, offset + len(tok)
+            if tag.startswith("B-"):
+                if cur is not None:
+                    ents.append(cur)
+                typ = tag_map.get(tag[2:], "ORG")
+                cur = {"text": tok, "type": typ, "start": start, "end": end}
+            elif tag.startswith("I-"):
+                typ = tag_map.get(tag[2:], "ORG")
+                if cur is not None and cur["type"] == typ:
+                    cur["text"] += tok
+                    cur["end"] = end
+                else:
+                    if cur is not None:
+                        ents.append(cur)
+                    cur = {"text": tok, "type": typ, "start": start, "end": end}
+            else:
+                if cur is not None:
+                    ents.append(cur)
+                    cur = None
+            text_parts.append(tok)
+            offset = end
+        flush_sent()  # 文件末尾最后一句
+        out[split] = rows
+    return out
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     duie_ner, duie_rel = load_duie()
     clu = load_cluener()
+    msra = load_msra()
 
     def dump(path: Path, rows: list[dict]):
         with path.open("w", encoding="utf-8") as fh:
@@ -262,6 +341,8 @@ def main() -> None:
     dump(OUT_DIR / "duie_rel.jsonl", duie_rel)
     for split, rows in clu.items():
         dump(OUT_DIR / f"cluener_{split}.jsonl", rows)
+    for split, rows in msra.items():
+        dump(OUT_DIR / f"msra_{split}.jsonl", rows)
 
     ent_c = Counter(e["type"] for r in duie_ner for e in r["entities"])
     rel_c = Counter(x["key"] for r in duie_rel for x in r["relations"])
@@ -271,6 +352,9 @@ def main() -> None:
     for split, rows in clu.items():
         c = Counter(e["type"] for r in rows for e in r["entities"])
         print(f"[cluener:{split}] {len(rows)} 句 实体 {sum(c.values())} 类型 {c.most_common()}")
+    for split, rows in msra.items():
+        c = Counter(e["type"] for r in rows for e in r["entities"])
+        print(f"[msra:{split}] {len(rows)} 句 实体 {sum(c.values())} 类型 {c.most_common()}")
 
 
 if __name__ == "__main__":

@@ -4,20 +4,24 @@
 输入：
     training/open/duie_ner.jsonl   training/open/duie_rel.jsonl
     training/open/cluener_train.jsonl / cluener_dev.jsonl
-    training/labels.jsonl          （DeepSeek 预标，source=generated/failure）
+    training/open/msra_train.jsonl / msra_test.jsonl
+    training/labels.jsonl          （DeepSeek 预标，source=generated/keyed/topic/failure）
 输出（training/kaggle_data/）：
     ner_train.jsonl / ner_dev.jsonl   句子 + 实体 span
     rel_train.jsonl / rel_dev.jsonl   实体对 + 关系 key（负例 label=NONE）
     stats.json                        统计
 
 切分原则：我们的金标准 gold.json 与通用矩阵 general_cases.json 绝不进入这里，
-保持「独立考试集」。DuIE / CLUENER / 合成各自切分，shuffle 固定种子保证可复现。
+保持「独立考试集」。开源数据用官方切分，合成数据整体 9:1 切分，固定种子可复现。
+NER 不混入 DuIE（DuIE 是部分标注：只标出现在三元组里的实体，直接当 BIO 金标会教坏模型）。
+关系样本只保留头尾实体类型符合该关系 schema 约束的正例（推理端也会按 schema 过滤）。
 """
 
 from __future__ import annotations
 
 import json
 import random
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -39,6 +43,35 @@ from app.nlp.lexicon import RELATION_RULES  # noqa: E402
 
 REL_KEYS = [r.key for r in RELATION_RULES]
 REL_LABELS = {r.key: r.label for r in RELATION_RULES}
+REL_SPEC = {r.key: r for r in RELATION_RULES}
+# 与推理端 model_extract._TYPE_COMPAT 一致：只有类型组合被某个关系允许的实体对才会进分类器
+TYPE_COMPAT = {(h, t) for r in RELATION_RULES for h in r.head_types for t in r.tail_types}
+# 可进入训练/验证的合成数据来源（labels.jsonl 里的 source 字段）
+SYN_SOURCES = {"generated", "keyed", "topic", "neg"}
+# 验证集里 MSRA 官方 test 最多取多少句（控制每轮 dev 评估耗时）
+MSRA_DEV_SAMPLE = 1000
+
+
+def _norm_text(s: str) -> str:
+    return re.sub(r"[\s，。？！,.?!；;：:、“”\"'（）()《》]", "", s or "")
+
+
+def _eval_norms() -> set[str]:
+    """评测集（gold + 通用矩阵）文本指纹：任何训练/验证文件都不得包含它们。"""
+    out: set[str] = set()
+    for path in (BASE / "eval" / "gold.json", BASE / "eval" / "general_cases.json"):
+        if not path.exists():
+            continue
+        for c in json.loads(path.read_text(encoding="utf-8")).get("cases", []):
+            out.add(_norm_text(c.get("text", "")))
+    return out
+
+
+EVAL_NORMS = _eval_norms()
+
+
+def _is_eval_text(text: str) -> bool:
+    return _norm_text(text) in EVAL_NORMS
 
 
 def load_jsonl(path: Path) -> list[dict]:
@@ -87,8 +120,12 @@ def _norm_ents(ents: list[dict]) -> list[dict]:
 
 
 def pair_rows(sent_id: str, text: str, ents: list[dict], rels: list[dict],
-              rng: random.Random) -> list[dict]:
-    """把一句的标注展开成「(头实体, 尾实体) -> key」样本，并补负例。"""
+              rng: random.Random, all_compat_neg: bool = False) -> list[dict]:
+    """把一句的标注展开成「(头实体, 尾实体) -> key」样本，并补负例。
+
+    all_compat_neg=True（负例/边界句）：枚举所有类型组合被某个关系允许的实体对
+    作为 NONE 负例，确保「主体—形容词」「人物—地点」等关键对都被训练到。
+    """
     out = []
     pos: set[tuple[int, int]] = set()
     for r in rels or []:
@@ -96,6 +133,12 @@ def pair_rows(sent_id: str, text: str, ents: list[dict], rels: list[dict],
         if not isinstance(hi, int) or not isinstance(ti, int) or key not in REL_LABELS:
             continue
         if hi == ti or not (0 <= hi < len(ents)) or not (0 <= ti < len(ents)):
+            continue
+        # 头尾实体类型必须符合该关系的 schema（与推理端 pipeline 的过滤一致）
+        spec = REL_SPEC.get(key)
+        if spec is None:
+            continue
+        if ents[hi]["type"] not in spec.head_types or ents[ti]["type"] not in spec.tail_types:
             continue
         if (hi, ti) in pos:
             continue
@@ -108,8 +151,15 @@ def pair_rows(sent_id: str, text: str, ents: list[dict], rels: list[dict],
     cands = [(i, j) for i in range(len(ents)) for j in range(len(ents))
              if i != j and (i, j) not in pos]
     if cands:
-        k = min(len(cands), max(1, min(MAX_NEG_PER_SENT, len(pos) or 1)))
-        for hi, ti in rng.sample(cands, k):
+        if all_compat_neg:
+            cands = [(i, j) for i, j in cands
+                     if (ents[i]["type"], ents[j]["type"]) in TYPE_COMPAT]
+            k = len(cands)
+        elif pos:
+            k = min(len(cands), max(1, min(MAX_NEG_PER_SENT, len(pos))))
+        else:
+            k = min(len(cands), MAX_NEG_PER_SENT)
+        for hi, ti in (cands if k == len(cands) else rng.sample(cands, k)):
             out.append({
                 "id": f"{sent_id}#{hi}-{ti}#NEG", "text": text,
                 "head": ents[hi], "tail": ents[ti], "label": "NONE",
@@ -138,56 +188,73 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     rng = random.Random(SEED)
 
-    # ---------- NER 数据
-    duie_ner = _dedupe(load_jsonl(OPEN_DIR / "duie_ner.jsonl"))
+    # ---------- NER 数据（CLUENER + MSRA 官方切分 + 合成 9:1；不使用 DuIE 部分标注）
     clu_train = _dedupe(load_jsonl(OPEN_DIR / "cluener_train.jsonl"))
     clu_dev = _dedupe(load_jsonl(OPEN_DIR / "cluener_dev.jsonl"))
+    msra_train = _dedupe(load_jsonl(OPEN_DIR / "msra_train.jsonl"))
+    msra_test = _dedupe(load_jsonl(OPEN_DIR / "msra_test.jsonl"))
+    msra_dev = (
+        rng.sample(msra_test, MSRA_DEV_SAMPLE)
+        if len(msra_test) > MSRA_DEV_SAMPLE else msra_test
+    )
 
-    duie_tr, duie_dv = _split(duie_ner, 0.1, rng)
-
-    syn_ner = []
+    syn_ner: list[dict] = []
+    syn_rel_all: list[dict] = []
     for r in load_jsonl(LABELS_PATH):
-        if r.get("source") == "generated" and r.get("ok") and r.get("entities"):
-            syn_ner.append({"id": r["id"], "text": r["text"], "entities": r["entities"]})
+        if not r.get("ok") or r.get("source") not in SYN_SOURCES:
+            continue
+        if _is_eval_text(r.get("text", "")):
+            continue
+        ents = _norm_ents(r.get("entities", []))
+        if not ents:
+            continue
+        src = str(r.get("source") or "syn")
+        # 负例/边界句（neg）由构造保证「按本项目口径不抽关系」，预标模型给的动作/属性关系
+        # 一律清空，只保留实体；这些句子在关系任务里提供 NONE 负样本。
+        rels = [] if src == "neg" else list(r.get("relations") or [])
+        row = {"id": r.get("id", ""), "text": r["text"], "entities": ents, "source": src}
+        syn_ner.append(row)
+        if rels or src == "neg":
+            syn_rel_all.append({**row, "relations": rels})
     syn_ner = _dedupe(syn_ner)
+    syn_rel_all = _dedupe(syn_rel_all)
     syn_tr, syn_dv = _split(syn_ner, 0.1, rng)
+    dev_texts = {r["text"] for r in syn_dv}
+    syn_rel_tr = [r for r in syn_rel_all if r["text"] not in dev_texts]
+    syn_rel_dv = [r for r in syn_rel_all if r["text"] in dev_texts]
 
-    def ner_row(r: dict) -> dict:
-        return {"id": r["id"], "text": r["text"], "entities": _norm_ents(r.get("entities", []))}
+    def ner_row(r: dict) -> dict | None:
+        if _is_eval_text(r.get("text", "")):
+            return None
+        ents = _norm_ents(r.get("entities", []))
+        if not ents:
+            return None
+        return {"id": r["id"], "text": r["text"],
+                "source": r.get("source") or "other", "entities": ents}
 
-    ner_train = [ner_row(r) for r in (duie_tr + clu_train + syn_tr)]
-    ner_dev = [ner_row(r) for r in (duie_dv + clu_dev + syn_dv)]
-    ner_train = [r for r in ner_train if r["entities"]]
-    ner_dev = [r for r in ner_dev if r["entities"]]
+    ner_train = [x for r in (clu_train + msra_train + syn_tr) if (x := ner_row(r))]
+    ner_dev = [x for r in (clu_dev + msra_dev + syn_dv) if (x := ner_row(r))]
 
-    # ---------- 关系数据
+    # ---------- 关系数据（DuIE 9:1 + 合成 9:1；schema 不符的正例在 pair_rows 里剔除）
     duie_rel = _dedupe(load_jsonl(OPEN_DIR / "duie_rel.jsonl"))
-    rel_tr_src, rel_dv_src = _split(duie_rel, 0.1, rng)
-
-    syn_rel_src = [
-        {"id": r["id"], "text": r["text"], "entities": r.get("entities", []),
-         "relations": r.get("relations", [])}
-        for r in load_jsonl(LABELS_PATH)
-        if r.get("source") == "generated" and r.get("ok") and r.get("relations")
-    ]
-    syn_rel_src = _dedupe(syn_rel_src)
-    syn_rel_tr, syn_rel_dv = _split(syn_rel_src, 0.1, rng)
+    duie_rel_tr, duie_rel_dv = _split(duie_rel, 0.1, rng)
 
     def expand(rows: list[dict]) -> list[dict]:
         out: list[dict] = []
         for r in rows:
+            if _is_eval_text(r.get("text", "")):
+                continue
             ents = _norm_ents(r.get("entities", []))
-            # 关系里的 head_idx/tail_idx 对应 labels 里的 entities 顺序，_norm_ents 不改顺序
-            out.extend(pair_rows(r.get("id", ""), r["text"], ents, r.get("relations", []), rng))
+            out.extend(pair_rows(r.get("id", ""), r["text"], ents, r.get("relations", []),
+                                 rng, all_compat_neg=(r.get("source") == "neg")))
         return out
 
-    rel_train = cap_positives(expand(rel_tr_src + syn_rel_tr), rng)
-    rel_dev = expand(rel_dv_src + syn_rel_dv)
-    # 验证集同样限一下规模
+    rel_train = cap_positives(expand(duie_rel_tr + syn_rel_tr), rng)
+    rel_dev = expand(duie_rel_dv + syn_rel_dv)
     rel_dev_pos = [r for r in rel_dev if r["label"] != "NONE"]
     rel_dev_neg = [r for r in rel_dev if r["label"] == "NONE"]
     rng.shuffle(rel_dev_neg)
-    rel_dev = cap_positives(rel_dev_pos + rel_dev_neg[:min(len(rel_dev_neg), 6000)], rng)
+    rel_dev = cap_positives(rel_dev_pos + rel_dev_neg[:min(len(rel_dev_neg), 8000)], rng)
 
     def dump(name: str, rows: list[dict]) -> None:
         with (OUT_DIR / name).open("w", encoding="utf-8") as fh:
@@ -206,14 +273,17 @@ def main() -> None:
         "rel_train_labels": dict(Counter(r["label"] for r in rel_train)),
         "rel_dev_labels": dict(Counter(r["label"] for r in rel_dev)),
         "sources": {
-            "duie_ner": len(duie_ner), "cluener_train": len(clu_train),
-            "synthetic_ner": len(syn_ner), "synthetic_rel_sents": len(syn_rel_src),
+            "duie_ner_excluded": len(load_jsonl(OPEN_DIR / "duie_ner.jsonl")),
+            "duie_rel_sents": len(duie_rel),
+            "cluener_train": len(clu_train), "cluener_dev": len(clu_dev),
+            "msra_train": len(msra_train), "msra_dev_used": len(msra_dev),
+            "synthetic_ner": len(syn_ner), "synthetic_rel_sents": len(syn_rel_all),
         },
     }
     (OUT_DIR / "stats.json").write_text(
         json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    print(json.dumps(stats, ensure_ascii=False, indent=1)[:1800])
+    print(json.dumps(stats, ensure_ascii=False, indent=1)[:2400])
 
 
 if __name__ == "__main__":

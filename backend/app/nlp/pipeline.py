@@ -150,7 +150,8 @@ def analyze(
     custom_relations —— 用户自定义关系类型，[{key, label, head_types, tail_types, triggers}]
     language         —— "zh"（默认，内部调用保持中文链路）/ "auto"（按 CJK
                         占比自动选）/ "en"（spaCy 双引擎）
-    use_model        —— 是否启用微调模型通道（hfl/rbt3 实体 BIO + 实体对关系分类）。
+    use_model        —— 是否启用微调模型通道（中文 RoBERTa 实体 BIO + 实体对关系分类，
+                        marker_v1 实体标记输入）。
                         None 时读环境变量 IE_MODEL_ENABLED（默认关闭）；模型文件
                         缺失或 transformers 不可用时自动跳过，规则结果不受影响。
     model_mode       —— "fallback"（默认，只给规则零关系的句子补关系）/

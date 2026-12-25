@@ -36,6 +36,7 @@ backend/models/
 backend/training/raw/
 backend/training/open/
 backend/training/kaggle_data/
-backend/training/kaggle_out/
-backend/training/smoke_out/
+backend/training/kaggle_out*/
+backend/training/smoke_out*/
+backend/training/_*_urls.json
 backend/training/__pycache__/
