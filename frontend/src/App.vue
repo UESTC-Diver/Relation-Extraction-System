@@ -140,6 +140,16 @@
               </button>
             </div>
 
+            <button
+              v-if="text.trim()"
+              class="btn-quiet"
+              type="button"
+              title="逐步查看分句、分词、实体与关系决策，定位失手步骤"
+              @click="traceOpen = true"
+            >
+              分步追踪
+            </button>
+
             <el-dropdown
               v-if="result"
               trigger="click"
@@ -312,6 +322,7 @@
     </footer>
 
     <HistoryDrawer v-model="historyOpen" @load="onLoadRecord" />
+    <TraceDrawer v-model="traceOpen" :text="text" />
     <EntityFixDialog
       v-model="entityFixOpen"
       :entities="result?.entities || []"
@@ -360,6 +371,7 @@ const StatsOverview = defineAsyncComponent(() => import('./components/StatsOverv
 const TheoryPage = defineAsyncComponent(() => import('./components/TheoryPage.vue'))
 const HistoryDrawer = defineAsyncComponent(() => import('./components/HistoryDrawer.vue'))
 const EntityFixDialog = defineAsyncComponent(() => import('./components/EntityFixDialog.vue'))
+const TraceDrawer = defineAsyncComponent(() => import('./components/TraceDrawer.vue'))
 // /theory 是原理说明整页：流水线图与 19 类关系例句都不需要组件库，
 // 首页与工作台不为它付体积成本，只在访问该路由时才下载对应 chunk。
 
@@ -452,6 +464,7 @@ const schema = ref({ entity_types: [], relation_types: [] })
 const samples = ref([])
 const stats = ref({})
 const historyOpen = ref(false)
+const traceOpen = ref(false)
 const activeRecordId = ref(null)
 const graphRef = ref(null)
 const entityFixOpen = ref(false)
@@ -1049,7 +1062,7 @@ onBeforeUnmount(() => {
    SPA 转场后这些占位符的懒渲染 slot 会被提前填充，作为 flex 子项把 .layout 挤成 0。
    真正浮层 teleport 到 body，不受这里影响：让占位符脱离 flex 流即可。 */
 .app > :is(el-dialog, el-drawer),
-.app > :is(.history-drawer, .batch-dialog, .ev-dialog, .an-dialog, .rl-dialog, .ef-dialog, .review-dialog) {
+.app > :is(.history-drawer, .trace-drawer, .batch-dialog, .ev-dialog, .an-dialog, .rl-dialog, .ef-dialog, .review-dialog) {
   position: absolute;
   width: 0;
   height: 0;

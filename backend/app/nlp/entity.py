@@ -94,6 +94,33 @@ _NAME_FLAGS = {"n", "nr", "ns", "nt", "nz", "nrt", "nrfg", "j", "vn", "an", "eng
 _NATION_PREFIXES = {"中国", "中华"}
 # 序数词是央企名称的常见成分（"中国第一重型机械""第一人民医院"），jieba 标成 m。
 _ORDINAL_RE = re.compile(r"^第[一二三四五六七八九十百千万零〇0-9]+$")
+# 工商登记全称（「珠海银隆新能源有限公司」「重庆钢铁股份有限公司」）里，城市名是名称的一部分。
+# 只有后缀是法定组织形式时才允许从国内地名向前扩展；「德国默克集团」这类仍不扩展。
+_LEGAL_SUFFIXES = ("有限公司", "有限责任公司")
+_FOREIGN_PLACES = {
+    "日本", "印度", "俄罗斯", "新加坡", "加拿大", "澳大利亚", "巴西", "意大利", "西班牙",
+    "荷兰", "瑞士", "瑞典", "以色列", "沙特", "越南", "印尼", "印度尼西亚", "马来西亚",
+    "墨西哥", "南非", "土耳其", "波兰", "欧洲", "亚洲", "北美", "非洲", "中东", "东南亚",
+}
+# 被 jieba 粘进机构名左侧的控股 / 收购动词：「间接控股达达集团」→「达达集团」
+_ORG_LEFT_VERB_PREFIXES = ("间接控股", "直接控股", "全资控股", "控股", "持股", "收购", "并购")
+# 既在 STOPWORDS 里、又是机构名合法后缀成分的词：单独出现时不算实体，
+# 但在「XX集团」「XX集团有限公司」里不能拦断向左扩展。
+_SUFFIX_IN_STOPWORDS = {"集团"}
+# 单字专名恢复的触发动作与后缀范围（「间接控股达/达/集团」→「达达集团」）
+_CONTROL_ACTION_WORDS = ("控股", "收购", "并购", "兼并")
+_SINGLE_CHAR_NAME_SUFFIXES = {"集团"}
+
+
+def _is_domestic_place(word: str) -> bool:
+    return not word.endswith("国") and word not in _FOREIGN_PLACES
+
+
+def _near_control_action(tokens: list[Token], suffix_idx: int) -> bool:
+    """机构名后缀左侧一定窗口内是否出现控股 / 收购动作。"""
+    window = "".join(t.text for t in tokens[max(0, suffix_idx - 8):suffix_idx])
+    return any(w in window for w in _CONTROL_ACTION_WORDS)
+
 
 _SURNAME_ALT = "|".join(
     sorted(PERSON_SURNAMES | set(COMPOUND_SURNAMES), key=len, reverse=True)
@@ -143,6 +170,26 @@ _ORG_SET = set(ORG_GAZETTEER)
 _LOC_SET = set(LOC_GAZETTEER)
 _PERSON_SET = set(PERSON_GAZETTEER)
 _PRODUCT_SET = set(PRODUCT_GAZETTEER)
+
+
+def refresh_gazetteers() -> None:
+    """按 lexicon 当前活动领域包重建词典正则与类型集合（原地更新）。"""
+    global _ALL_WORDS, _DICT_RE
+    _ALL_WORDS = sorted(
+        set(ORG_GAZETTEER) | set(LOC_GAZETTEER)
+        | set(PERSON_GAZETTEER) | set(PRODUCT_GAZETTEER),
+        key=len,
+        reverse=True,
+    )
+    _DICT_RE = re.compile("|".join(_ALL_WORDS)) if _ALL_WORDS else re.compile(r"(?!)")
+    _ORG_SET.clear()
+    _ORG_SET.update(ORG_GAZETTEER)
+    _LOC_SET.clear()
+    _LOC_SET.update(LOC_GAZETTEER)
+    _PERSON_SET.clear()
+    _PERSON_SET.update(PERSON_GAZETTEER)
+    _PRODUCT_SET.clear()
+    _PRODUCT_SET.update(PRODUCT_GAZETTEER)
 
 
 @dataclass
@@ -308,24 +355,46 @@ class EntityRecognizer:
         word = tok.text
         if len(word) < 2 or not word.endswith(tuple(suffixes)):
             return None
-        if word in STOPWORDS or tok.flag in ("v", "p", "c", "d", "u", "r", "y", "m", "q"):
+        if word in STOPWORDS and word not in _SUFFIX_IN_STOPWORDS:
+            return None
+        if tok.flag in ("v", "p", "c", "d", "u", "r", "y", "m", "q"):
             return None
         start, text = tok.start, word
         j = i - 1
         while j >= 0 and len(text) < max_len:
             prev = tokens[j]
+            # 关系词不能并进机构名：「公司隶属于中国机械工业集团」到「隶属于」即止，
+            # 否则会把上一分句的主语一起吞进来（jieba 常把「隶属于」误标成 n）。
+            if prev.text in ORG_LEFT_RELATION_PREFIXES:
+                break
+            # 单字专名恢复：jieba 把「达达」切成两个动词时，允许在控股 / 收购动作
+            # 紧邻的「XX集团」左侧并入 2–4 个连续单字，避免整段机构名丢失。
+            single_char_name = (
+                word in _SINGLE_CHAR_NAME_SUFFIXES
+                and len(prev.text) == 1
+                and prev.text not in STOPWORDS
+                and _near_control_action(tokens, i)
+            )
             # 序数词（第一/第二…）虽被 jieba 标成 m，却是央企与医院名称的成分，
             # 允许它作为扩展前缀；其余词性仍按原规则。
-            if prev.flag not in _NAME_FLAGS and not _ORDINAL_RE.fullmatch(prev.text):
+            if (
+                prev.flag not in _NAME_FLAGS
+                and not _ORDINAL_RE.fullmatch(prev.text)
+                and not single_char_name
+            ):
                 break
             if forbid_loc_prefix and prev.text in _LOC_SET and prev.text not in _NATION_PREFIXES:
                 # 机构名不从一般地名上扩展（"德国" + "默克集团" ≠ "德国默克集团"）；
                 # "中国 / 中华"是国家级机构专名的组成部分，不在此列。
-                break
+                # 例外：法定全称里的国内城市名（「珠海」+「银隆新能源有限公司」）。
+                if not (word.endswith(_LEGAL_SUFFIXES) and _is_domestic_place(prev.text)):
+                    break
             if tokens[j + 1].start != prev.end:
                 break
             merged = prev.text + text
-            if len(merged) > max_len or prev.text in STOPWORDS:
+            if len(merged) > max_len or (
+                prev.text in STOPWORDS and prev.text not in _SUFFIX_IN_STOPWORDS
+            ):
                 break
             text, start = merged, prev.start
             j -= 1
@@ -333,6 +402,12 @@ class EntityRecognizer:
         # 只处理左侧，且只剥这些成句语义的前缀，名字中间的「控股」不动。
         for prefix in ORG_LEFT_RELATION_PREFIXES:
             if text.startswith(prefix) and len(text) > len(prefix) + 3:
+                start += len(prefix)
+                text = text[len(prefix):]
+                break
+        # 控股 / 收购动词被并进名字时同样剥掉，剩余部分至少 4 字才剥，避免误伤短名
+        for prefix in _ORG_LEFT_VERB_PREFIXES:
+            if text.startswith(prefix) and len(text) - len(prefix) >= 4:
                 start += len(prefix)
                 text = text[len(prefix):]
                 break

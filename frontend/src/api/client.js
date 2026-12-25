@@ -50,6 +50,13 @@ export const extractFile = (file, save = true, options = {}) => {
   )
 }
 
+export const traceText = (text, options = {}) =>
+  http.post(
+    '/trace',
+    { text, use_user_config: options.useUserConfig !== false },
+    { signal: options.signal },
+  )
+
 export const getSamples = () => http.get('/samples')
 
 export const getSchema = () => http.get('/schema')

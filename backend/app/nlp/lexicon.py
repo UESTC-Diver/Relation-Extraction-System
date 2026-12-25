@@ -446,6 +446,11 @@ SPECIAL_PATTERNS: list[tuple[str, str, int, int]] = [
     # 子公司 / 控股
     (r"{0}(?:将|已|正式)?(?:成为|变为|变身){1}的(?:全资|控股)?子公司", "subsidiary", 0, 1),
     (r"{0}的(?:全资|控股)?子公司(?:是|为|包括)?{1}", "subsidiary", 1, 0),
+    # 控股：「A（宣布已）完成对 B 的控股」——「控股」是名词，右侧没有宾语，触发词扫描找不到尾实体；
+    # 「A 通过旗下子公司间接控股 B」——两实体之间隔着修饰语，超出普通触发词的就近配对。
+    # 中间片段不允许跨分句、不允许夹别的实体（\ue000 是实体占位符），避免远距离误配。
+    (r"{0}[^，。；！？\ue000]{0,12}?对{1}的(?:间接|直接|全资|绝对)?控股", "control", 0, 1),
+    (r"{0}[^，。；！？\ue000]{0,14}?(?:间接|直接|全资|绝对)?控股(?:了)?{1}", "control", 0, 1),
     # 收购（主动 + 被动）
     (r"{0}(?:宣布)?(?:正式|全资)?(?:收购|并购|兼并)(?:了)?{1}", "acquire", 0, 1),
     (r"{0}(?:被|由){1}(?:全资|正式|整体)?(?:收购|并购|兼并)", "acquire", 1, 0),
@@ -477,7 +482,10 @@ FLEXIBLE_TRIGGERS: list[tuple[str, str, tuple[str, ...]]] = [
 
 
 def relation_catalog() -> list[dict]:
-    """供前端展示的关系类型目录。"""
+    """供前端展示的关系类型目录（含用户动态注册的关系类型）。"""
+    rules = list(RELATION_RULES) + [
+        RELATION_MAP[k] for k in _DYNAMIC_RELATION_KEYS if k in RELATION_MAP
+    ]
     return [
         {
             "key": r.key,
@@ -487,7 +495,7 @@ def relation_catalog() -> list[dict]:
             "head_types": list(r.head_types),
             "tail_types": list(r.tail_types),
         }
-        for r in RELATION_RULES
+        for r in rules
     ]
 
 
@@ -512,17 +520,75 @@ _BASE_TRIGGER_INDEX: dict[str, list[RelationRule]] = {
 }
 _TRIGGER_LOCK = threading.Lock()
 _LAST_TRIGGER_SIGNATURE: tuple = ()
+_DYNAMIC_RELATION_KEYS: set[str] = set()
 
 
-def apply_custom_triggers(extra: dict[str, list[str]] | None) -> None:
-    """把用户配置的领域触发词并入索引；签名未变时是 O(1) 的空操作。"""
+def apply_custom_triggers(
+    extra: dict[str, list[str]] | None,
+    custom_relations: list[dict] | None = None,
+) -> None:
+    """把用户配置的触发词与自定义关系类型并入索引；签名未变时是 O(1) 空操作。
+
+    custom_relations 每项形如：
+        {"key": "like", "label": "喜爱", "head_types": ["PERSON"],
+         "tail_types": ["PRODUCT"], "triggers": ["爱吃", "喜欢"]}
+    动态构造的 RelationRule 与内置规则平等参与触发词扫描与解释生成。
+    """
     global _LAST_TRIGGER_SIGNATURE
     source = extra or {}
-    signature = tuple(sorted((k, tuple(sorted(v))) for k, v in source.items()))
+    relations = custom_relations or []
+    signature = (
+        tuple(sorted((k, tuple(sorted(v))) for k, v in source.items())),
+        tuple(sorted(
+            (r.get("key", ""), r.get("label", ""),
+             tuple(r.get("head_types", [])), tuple(r.get("tail_types", [])),
+             tuple(sorted(r.get("triggers", []))))
+            for r in relations
+        )),
+    )
     with _TRIGGER_LOCK:
         if signature == _LAST_TRIGGER_SIGNATURE:
             return
+        # 先清理上一轮的动态规则，再重建，避免重复叠加
+        for key in list(RELATION_MAP):
+            if key in _DYNAMIC_RELATION_KEYS:
+                del RELATION_MAP[key]
+        _DYNAMIC_RELATION_KEYS.clear()
+
+        dynamic_rules: list[RelationRule] = []
+        for item in relations:
+            key = (item.get("key") or "").strip()
+            label = (item.get("label") or "").strip()
+            head_types = tuple(item.get("head_types") or ())
+            tail_types = tuple(item.get("tail_types") or ())
+            triggers = [str(t).strip() for t in (item.get("triggers") or []) if str(t).strip()]
+            if not (key and label and head_types and tail_types and triggers):
+                continue
+            if any(t not in ENTITY_TYPES for t in head_types + tail_types):
+                continue
+            rule = RelationRule(
+                key=key, label=label,
+                color=item.get("color") or "#64748b",
+                head_types=head_types, tail_types=tail_types,
+                triggers=tuple(dict.fromkeys(triggers)),
+                description=item.get("description") or "用户自定义关系类型",
+                symmetric=bool(item.get("symmetric", False)),
+                window=int(item.get("window", 22)),
+            )
+            dynamic_rules.append(rule)
+            RELATION_MAP[key] = rule
+            if rule.symmetric:
+                SYMMETRIC_RELATIONS.add(key)
+            else:
+                SYMMETRIC_RELATIONS.discard(key)
+            _DYNAMIC_RELATION_KEYS.add(key)
+
         index = {t: list(rules) for t, rules in _BASE_TRIGGER_INDEX.items()}
+        for rule in dynamic_rules:
+            for trig in rule.triggers:
+                bucket = index.setdefault(trig, [])
+                if rule not in bucket:
+                    bucket.append(rule)
         for key, triggers in source.items():
             rule = RELATION_MAP.get(key)
             if rule is None:
@@ -538,3 +604,95 @@ def apply_custom_triggers(extra: dict[str, list[str]] | None) -> None:
         TRIGGER_INDEX.update(index)
         TRIGGERS_BY_LENGTH[:] = sorted(index.keys(), key=len, reverse=True)
         _LAST_TRIGGER_SIGNATURE = signature
+
+
+# --------------------------------------------------------------------------- #
+# 通用领域词典包（平权、可叠加、可扩展）
+#
+# 所有包地位相同，不设"主域"或"冻结层"：
+# * common   —— 公共知识最小集（国家地区与通用地名）
+# * business —— 企业 / 人物 / 产品实例（原内置词表，按领域包平权挂载）
+# 可通过 register_domain_pack 注册任意新包，抽取时按需叠加。
+# --------------------------------------------------------------------------- #
+
+DOMAIN_PACKS: dict[str, dict[str, list[str]]] = {
+    "common": {
+        "ORG": [], "PERSON": [], "LOC": list(LOC_GAZETTEER), "PRODUCT": [],
+    },
+    "business": {
+        "ORG": list(ORG_GAZETTEER), "PERSON": list(PERSON_GAZETTEER),
+        "LOC": [], "PRODUCT": list(PRODUCT_GAZETTEER),
+    },
+}
+DEFAULT_DOMAIN_PACKS: tuple[str, ...] = ("common", "business")
+_GAZETTEER_TARGETS = {
+    "ORG": "ORG_GAZETTEER", "PERSON": "PERSON_GAZETTEER",
+    "LOC": "LOC_GAZETTEER", "PRODUCT": "PRODUCT_GAZETTEER",
+}
+_LAST_PACK_SIGNATURE: tuple[str, ...] | None = None
+
+
+def register_domain_pack(name: str, terms: dict | list[dict]) -> None:
+    """注册一个与其他包平权的领域词典包。
+
+    terms 支持两种形式：
+    * {"ORG": [...], "PERSON": [...], "LOC": [...], "PRODUCT": [...]}
+    * [{"text": "猪猪侠", "type": "PERSON"}, ...]
+    """
+    key = (name or "").strip()
+    if not key:
+        raise ValueError("领域包名称不能为空")
+    pack = {t: [] for t in _GAZETTEER_TARGETS}
+    if isinstance(terms, dict):
+        for t, words in terms.items():
+            if t in pack:
+                pack[t] = [str(w).strip() for w in (words or []) if str(w).strip()]
+    else:
+        for item in terms:
+            word = str(item.get("text", "")).strip()
+            etype = str(item.get("type", "")).strip().upper()
+            if word and etype in pack:
+                pack[etype].append(word)
+    with _TRIGGER_LOCK:
+        DOMAIN_PACKS[key] = pack
+        global _LAST_PACK_SIGNATURE
+        _LAST_PACK_SIGNATURE = None  # 使当前活动包重新合并
+
+
+def apply_domain_packs(packs: Sequence[str] | None = None) -> tuple[str, ...]:
+    """按给定包集合合并词典，原地更新四个词表；签名未变时是 O(1) 空操作。
+
+    注意：jieba 的默认词典与 HMM 词性识别不受领域包开关影响。卸载某个包
+    后，词典来源（gazetteer）不再命中该包词条，但 jieba 自带词仍可能经
+    词性兜底（pos）产出较短实体，这是通用规则层的正常行为。
+    """
+    global _LAST_PACK_SIGNATURE
+    names = tuple(dict.fromkeys(packs or DEFAULT_DOMAIN_PACKS))
+    with _TRIGGER_LOCK:
+        if names == _LAST_PACK_SIGNATURE:
+            return names
+        merged = {t: [] for t in _GAZETTEER_TARGETS}
+        seen = {t: set() for t in _GAZETTEER_TARGETS}
+        for name in names:
+            pack = DOMAIN_PACKS.get(name)
+            if not pack:
+                continue
+            for t, words in pack.items():
+                if t not in merged:
+                    continue
+                for w in words:
+                    if w and w not in seen[t]:
+                        seen[t].add(w)
+                        merged[t].append(w)
+        for t, attr in _GAZETTEER_TARGETS.items():
+            globals()[attr][:] = merged[t]
+        _LAST_PACK_SIGNATURE = names
+    return names
+
+
+def domain_pack_catalog() -> list[dict]:
+    """供前端展示当前可用的领域包。"""
+    return [
+        {"name": name, "counts": {t: len(words) for t, words in pack.items()}}
+        for name, pack in DOMAIN_PACKS.items()
+    ]

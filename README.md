@@ -42,7 +42,7 @@
 | **人工校正** | 三元组表格支持新增、修改、删除、**撤销 / 重做**（按钮与 `Ctrl/⌘ + Z`、`+ Shift + Z`）；点「保存校正」写回历史，保存后提示新增 / 删除条数，`rule_base` 区分自动与手工，人工行标注「人工」；实体清单的「校正」入口可改**实体边界、类型与归一写法**、增删实体，改动写入 `entity_corrections` 留痕；人工新增关系带进来的实体会随三元组一起回写记录快照与计数，未指定证据句的关系记为 `-1` 而不是错指到第 0 句；预览态可直接「保存为新记录」，已有记录也能「另存副本」不覆盖原件 |
 | **可解释性** | 每条三元组带一个 `explanation`：命中策略与判定方式、命中的触发词、句式模板骨架（如 `A宣布正式收购了B`）、类型约束（`组织机构 → 组织机构`）、置信度构成公式、证据句与 4 步判定链。三元组表格展开行即可看到；历史记录由同一份纯函数重建。解释字段不参与判定，P/R/F1 不变 |
 | **效果评测**（开发者 CLI，3.1.0 起不进界面） | 内置 **22 段**人工标注金标准集（80 条关系），`python eval/run_eval.py --json` 输出 P/R/F1、分类型指标与漏抽/误抽明细。3.1.0 移除界面评测台与 4 个 `/api/eval*` 接口，评测退守命令行，理由见 ADR 0010 |
-| **消融实验**（2.8.0） | `python eval/ablation.py` 用进程内 patch 逐个关掉三项手写机制重跑 22 篇金标准，**不改生产代码**：指代消解 −0.049 F1、主语链 −0.013、触发词容错 −0.013，三项全关 −0.075（F1 0.921→0.846）。证明每项机制都有可测贡献，工作量和思考是数字而非描述；3 条 pytest 守住「关掉机制必须变差」与「patch 不泄漏」 |
+| **消融实验**（2.8.0） | `python eval/ablation.py` 用进程内 patch 逐个关掉三项手写机制重跑 22 篇金标准，**不改生产代码**：指代消解 −0.041 F1、主语链 −0.013、触发词容错 −0.013，三项全关 −0.067（F1 0.949→0.882）。证明每项机制都有可测贡献，工作量和思考是数字而非描述；3 条 pytest 守住「关掉机制必须变差」与「patch 不泄漏」 |
 | **技术决策记录**（2.8.0 起，3.3.0 更新） | [`docs/decisions/`](docs/decisions/) 十二篇 ADR：中文自研规则不用 LTP/BERT、英文用 spaCy、推断关系强隔离、下线演示层功能、下线信息甄别与断言极性、收敛为三个入口、去 AI 味与评测退守命令行、**恢复滚动显现与换品牌标记**、**一屏只放一屏内容**。每篇按「背景 / 考虑过的方案 / 决策 / 取舍理由 / 事后证据」写，回答"为什么这么做而不是更省事的做法"——包括做过又撤掉的功能为什么撤，这是答辩时可复述、可追问的思考证据 |
 | **原理说明页**（3.0.0） | `/theory`：一张 SVG 流水线图（分句 → 分词 → 实体四通道 → 指代/主语链 → 关系模板与触发词 → 归一去重）+ 19 类关系的真实例句图例（从金标准实际抽取，覆盖不到的诚实标注缺口），让"系统怎么工作"不只在 README 里 |
 | **交互体验** | 内置 4 条中文新闻示例（一键切换并自动抽取）、空状态引导、字数计数、错误提示、响应式布局（≤1120px 单列，≤720px 顶栏与页签自动换行且 390px 无横向溢出）；结果与证据双向联动（表格→原文定位、图谱→三元组下钻、统计→原文定位）；长文本按 40 块分批挂载；图谱超过 80 个节点自动降级为环形布局。3.1.0 起全站标题衬线、正文无衬线；3.3.0 起首页按一屏一屏翻，翻到哪一屏、哪一屏才依次浮现，reduced-motion 下全关 |
@@ -88,7 +88,7 @@
 
 ![为什么抽出来](docs/screenshots/66-explain.png)
 
-量化证据改为开发者命令行：`python eval/run_eval.py --json` 实测 **P 0.972 / R 0.875 / F1 0.921 / Macro-F1 0.894**，`python eval/ablation.py` 给出逐项机制贡献；不占产品界面（ADR 0010）。
+量化证据改为开发者命令行：`python eval/run_eval.py --json` 实测 **P 0.974 / R 0.925 / F1 0.949 / Macro-F1 0.965**，`python eval/ablation.py` 给出逐项机制贡献；不占产品界面（ADR 0010）。
 
 390px 窄屏：顶栏与页签自动换行、输入框完整可见，无横向溢出。
 
@@ -265,7 +265,7 @@ python -m spacy download en_core_web_sm
 国内网络下载模型卡住时，可改用镜像直装 wheel（命令见 `requirements-en.txt` 注释）。未装模型时 `health` 报 `engines.en.available=false`，英文抽取返回 503 提示，**中文与其它功能完全不受影响**——两个引擎按语言分流，互不拖累。
 
 - 接口文档：<http://127.0.0.1:8000/docs>
-- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `3.1.0`）
+- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `3.4.0`）
 
 ### 3A. 前端开发模式（热更新）
 
@@ -320,11 +320,11 @@ python eval/run_eval.py            # 表格报告 + 漏抽/误抽明细
 python eval/run_eval.py --json     # 机读格式，便于接入 CI
 ```
 
-在 `eval/gold.json` 的 **22 段人工标注文本（80 条三元组 / 19 类关系全覆盖）**上计算 Precision / Recall / F1。当前结果 **P 0.972 · R 0.875 · F1 0.921 · Macro-F1 0.894**，完整的分类型指标与错误分析见 [`backend/eval/REPORT.md`](backend/eval/REPORT.md)。
+在 `eval/gold.json` 的 **22 段人工标注文本（80 条三元组 / 19 类关系全覆盖）**上计算 Precision / Recall / F1。当前结果 **P 0.974 · R 0.925 · F1 0.949 · Macro-F1 0.965**，完整的分类型指标与错误分析见 [`backend/eval/REPORT.md`](backend/eval/REPORT.md)。
 
 **为什么分数比旧版低，反而是进步**：2.6.0 之前这个集只有 10 段，且与规则同源，F1 报 0.98。2.7.0 扩到 32 段后掉到 0.893，量出了过拟合的程度。2.9.0 下线信息甄别与断言极性，把当时为负例加的 8 条纯负例与 2 条混合例移出金标准，回到 22 段真实案例 / F1 0.921——**评测数字重新只反映抽取能力**，不再被「这条负例该不该算」的口径稀释。代价是放弃了一层断言理解，取舍理由见 ADR 0008。
 
-**已知限制（写在明处的失败模式）**：① 「A隶属于B，位于C」这类句式，第二小句的主语会继承成最近的实体 B 而不是话题主语 A，属指代消解范畴，本轮未动；② 词典覆盖偏商业/科技，文化机构与历史人物类文本召回偏低——没有为了这个评测集去补具体词条，否则又变成对着答案调规则。
+**已知限制（写在明处的失败模式）**：① 「A隶属于B，位于C」这类零主语分句已由主语继承处理，但「该公司隶属于 X，总部位于 Y」里主语仍可能继承到宾语 X 而非话题主语 A；② 词典覆盖偏商业/科技，文化机构与历史人物类文本召回偏低——没有为了这个评测集去补具体词条，否则又变成对着答案调规则。
 
 3.1.0 起评测不再有界面入口：`/api/eval/gold`、`POST /api/eval`、`/api/eval/runs`、`/api/eval/runs/{id}` 与 `eval_runs` 表一并删除，只留 CLI 与消融两个开发者入口。两者都调用 `app/nlp/evaluation.py`，不存在第二套 P/R/F1 口径；删除理由见 ADR 0010。
 
@@ -334,8 +334,8 @@ python eval/run_eval.py --json     # 机读格式，便于接入 CI
 cd backend
 python -m pip install -r requirements-dev.txt
 python -m ruff check app tests   # lint 门禁
-python -m pytest -q              # 83 passed
-python eval/run_eval.py --json   # F1 ≥ 0.85（当前 0.921）
+python -m pytest -q              # 90 passed
+python eval/run_eval.py --json   # F1 ≥ 0.85（当前 0.949）
 
 cd ../frontend
 npm install
@@ -353,6 +353,8 @@ npm run build
 ---
 
 ## 五、NLP 实现原理
+
+> 想看逐行代码走查、c01 /「猪猪侠爱吃棒棒糖」两个逐例分析、通用领域扩展与泛化边界，见 [`docs/architecture-nlp-pipeline.md`](docs/architecture-nlp-pipeline.md)。
 
 ### 5.1 流水线
 
@@ -445,9 +447,12 @@ npm run build
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/health` | 健康检查：版本（3.1.0）、19 类关系数、记录数、库大小、FTS5 是否启用、并发上限、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
+| `GET` | `/api/health` | 健康检查：版本（3.4.0）、19 类关系数、记录数、库大小、FTS5 是否启用、并发上限、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
 | `POST` | `/api/extract` | 请求体 `{text, title, save, language}`，返回 `{record_id, result}`；`language` 取 `auto`（默认）/ `zh`（自研规则引擎）/ `en`（spaCy 引擎），结果里回显 `language` / `language_detection`，每条关系带 `explanation`；英文模型缺失返回 503、并发超额返回 429 |
 | `POST` | `/api/extract/file` | `multipart/form-data` 上传 `.txt/.md/.text/.pdf/.docx`（≤2MB），可选 `language` query 参数；纯文本自动识别编码，PDF / DOCX 走本地解析库 |
+| `POST` | `/api/trace` | 请求体 `{text, use_user_config}`，返回 7 个阶段中间快照（分句 / 分词 / 五路实体候选与消解 / 指代 / 模板 / 触发词 / 去重）及最终 `result`；不落库，用于定位断点 |
+| `GET` / `PUT` | `/api/user-config` | 读写通用领域配置：平权领域包、用户词典、自定义关系类型与触发词（持久化在 `backend/data/user_config.json`，不进版本库） |
+| `GET` | `/api/domain-packs` | 列出当前可用的平权领域包及各包词条数 |
 
 **记录与统计**
 
@@ -582,16 +587,16 @@ CREATE TABLE relations (
 
 | 指标 | 数值 |
 | --- | --- |
-| Precision | **0.972** |
-| Recall | **0.875** |
-| F1 | **0.921** |
-| Macro-F1 | **0.894** |
+| Precision | **0.974** |
+| Recall | **0.925** |
+| F1 | **0.949** |
+| Macro-F1 | **0.965** |
 
-系统在 22 篇上共输出 72 条三元组（TP 70 / FP 2），金标准 80 条中命中 70 条（漏抽 10 条）。误抽主要来自「A隶属于B，位于C」句式下第二小句主语继承偏差；漏抽集中在两类：词典未覆盖的文化机构/历史地名，以及触发词拆分在实体两侧的复杂句式。逐段指标、分类型结果与完整错误清单见 [`backend/eval/REPORT.md`](backend/eval/REPORT.md)。
+系统在 22 篇上共输出 76 条三元组（TP 74 / FP 2），金标准 80 条中命中 74 条（漏抽 6 条）。误抽一条来自标注口径（小米搬迁后的新总部），一条来自「该公司隶属于 X，总部位于 Y」的主语继承偏差；漏抽集中在复合地名切散、机构名边界与跨句指代。逐段指标、分类型结果与完整错误清单见 [`backend/eval/REPORT.md`](backend/eval/REPORT.md)。
 
-**为什么从 0.98 掉到 0.921 是进步**：早先的 10 段金标准与规则同源，分数虚高。2.7.0 扩到 32 段量出过拟合；2.9.0 把为甄别功能加的负例移出后，回到 22 段纯抽取口径。现在的数字只反映抽取能力，且错误分析直接点名了下一步该修哪里（实体边界，见 ADR 0008 的事后证据）。
+**为什么从 0.98 掉到 0.921 是进步**：早先的 10 段金标准与规则同源，分数虚高。2.7.0 扩到 32 段量出过拟合；2.9.0 把为甄别功能加的负例移出后，回到 22 段纯抽取口径。现在的数字只反映抽取能力，且错误分析直接点名了下一步该修哪里（实体边界，见 ADR 0008 的事后证据）；补齐控股与零主语分句后已提升到 0.949。
 
-**消融证明机制不是装饰**：`python eval/ablation.py` 在不改生产代码的前提下逐项关掉手写机制重跑同一批金标准——指代消解 −0.049、主语链 −0.013、触发词容错 −0.013，三项全关 −0.075（0.921 → 0.846）。方向与预期一致，且 3 条 pytest 守着"关掉必须变差"与"patch 不泄漏"。
+**消融证明机制不是装饰**：`python eval/ablation.py` 在不改生产代码的前提下逐项关掉手写机制重跑同一批金标准——指代消解 −0.041、主语链 −0.013、触发词容错 −0.013，三项全关 −0.067（0.949 → 0.882）。方向与预期一致，且 3 条 pytest 守着"关掉必须变差"与"patch 不泄漏"。
 
 ---
 
@@ -616,22 +621,23 @@ CREATE TABLE relations (
 - **样式分层**：`styles.css` 是首页与工作台共用的基础层；Element Plus 的组件库 CSS 与皮肤覆盖放在 `element-setup.js` / `element-overrides.css`，只在 `/app` 动态加载。新增 `--el-*` 变量或组件级覆盖时请写进 `element-overrides.css`（选择器保留 `html` 前缀），否则首页会白下载组件样式、工作台会被默认蓝盖掉。
 - 修改后建议执行 `python devtools/check.py` 做回归，再 `npm run build` 刷新前端产物。
 - 提交前依次运行 `python -m ruff check app tests`、`python -m pytest`、`python eval/run_eval.py`；前端运行 `npm run lint && npm test && npm run build`。CI（`.github/workflows/ci.yml`）在 push 与 PR 上自动执行同样步骤，评测会断言 F1 不低于门槛。
+- **版本号约定**：每个版本一条提交，message 以 `feat: 3.x.y ...` / `fix: 3.x.y ...` 开头并打同名 `v3.x.y` tag；同步更新 `backend/app/main.py` 的 `VERSION`、本文件 `/api/health` 两处版本说明与「交付基线」标题。语义化递增：修 bug 升补丁位，新增能力升次版本。
 - 凡涉及抽取规则、词典或置信度的改动，务必再跑一次 `python eval/run_eval.py` 确认 F1 未回退；新增错误类型可先补进 `eval/gold.json`，让改动有可验证的收益。评测算法只有 `app/nlp/evaluation.py` 一份，CLI 与消融实验都调用它，不要在界面里另写一套 P/R/F1。
 - 人工校正的留痕查询集中在 `store.py`；改安全策略看 `security.py` 与 `backend/.env.example`。
 - 首页演示数据在 `frontend/src/data/landing-demo.json`，原理页例句在 `frontend/src/data/relation-examples.json`。改过抽取规则后要重新从 `pipeline.analyze()` 导出；首页不展示评测数字，评测集与指标只在 `backend/eval/` 与本文第九节维护。
 - 视觉改动可用 `design-taste-frontend` 的 `lint.mjs`（源码静态检查）与 `inspect.mjs`（生产构建 1440 / 768 / 390 渲染检查）复核，当前结论见「首页：可交互的产品入口」。
 - `npm run build` 会清空 `frontend/dist/`，截图辅助文件之类的临时内容不要留在 `dist/` 里。
 
-### 交付基线（2026-12-02 实测，3.3.1）
+### 交付基线（2026-12-25 实测，3.4.0）
 
 | 项目 | 结论 |
 | --- | --- |
-| 接口回归 | `python -m pytest -q` → **83 passed**（3.0.0 删去 97 条只测已下线功能的用例，3.1.0 再删 2 条评测接口用例；保留输入/抽取/记录/校正/安全/双语全部核心链路），每个用例把 `db.DB_PATH` 指向 `tmp_path` 并放宽限流额度，不碰真实库 |
+| 接口回归 | `python -m pytest -q` → **104 passed**（3.0.0 删去 97 条只测已下线功能的用例，3.1.0 再删 2 条评测接口用例；保留输入/抽取/记录/校正/安全/双语全部核心链路，并新增控股与零主语、通用领域配置与分步追踪回归），每个用例把 `db.DB_PATH` 指向 `tmp_path` 并放宽限流额度，不碰真实库 |
 | 静态检查 | `python -m ruff check app tests` → **All checks passed**；前端 `npm run lint` → **clean** |
-| CI 门禁 | `.github/workflows/ci.yml`：backend 跑依赖锁校验 + ruff + pytest + `eval/run_eval.py --json`（断言 F1 门槛，基线 0.921）；frontend 跑 lockfile 校验 + `npm ci && npm run lint && npm test && npm run build` |
-| 效果评测 | **22 篇 / 80 条三元组：P 0.972 / R 0.875 / F1 0.921 / Macro-F1 0.894**（CLI）。3.0.0–3.3.1 只有边缘层与表达层变动，未触碰抽取逻辑，指标与 2.9.0 一致 |
-| 消融实验 | `python eval/ablation.py` → 完整 F1 0.921；关掉指代消解 0.872（−0.049）、主语链 0.908（−0.013）、触发词容错 0.908（−0.013）、三项全关 **0.846（−0.075）**。3 条测试守住基线数字、逐项贡献方向与 patch 复原 |
-| 收敛边界 | `app.main.app` 的 `/api` 端点为 10 个、六类：抽取、文件上传、记录（含人工校正）、统计、样例、schema；评测接口 3.1.0 移除。前端三个入口 `/`、`/app`、`/theory`，其余路径回落到 SPA 入口；`docs/decisions/` 7 篇 ADR（含下线与收敛决策） |
+| CI 门禁 | `.github/workflows/ci.yml`：backend 跑依赖锁校验 + ruff + pytest + `eval/run_eval.py --json`（断言 F1 门槛 0.85，当前 0.949）；frontend 跑 lockfile 校验 + `npm ci && npm run lint && npm test && npm run build` |
+| 效果评测 | **22 篇 / 80 条三元组：P 0.974 / R 0.925 / F1 0.949 / Macro-F1 0.965**（CLI）。3.0.0–3.3.1 只有边缘层与表达层变动，指标与 2.9.0 一致；3.4.0 补齐控股与零主语后提升 |
+| 消融实验 | `python eval/ablation.py` → 完整 F1 0.949；关掉指代消解 0.908（−0.041）、主语链 0.936（−0.013）、触发词容错 0.936（−0.013）、三项全关 **0.882（−0.067）**。3 条测试守住基线一致性、逐项贡献方向与 patch 复原 |
+| 收敛边界 | `app.main.app` 的 `/api` 端点为 13 个路径 / 17 个操作：抽取与分步追踪、文件上传、记录（含人工校正）、统计、样例、schema、通用领域配置与健康检查；评测接口 3.1.0 移除。前端三个入口 `/`、`/app`、`/theory`，其余路径回落到 SPA 入口；`docs/decisions/` 7 篇 ADR（含下线与收敛决策） |
 | 真浏览器验证 | Playwright 走查 **41 项断言全过**：三入口可达、输入框默认可见、1440 / 390 / 360 三档 0 横向溢出、0 JS 运行时错误、0 个 4xx/5xx 请求；**打开时第二屏 `top` 等于视口高度（一个像素都不露出）、首屏 3 个区块全部入场且错开 0/90/180ms**、首屏底部已无「往下看」按钮；滚动到底后首页 43/43、原理页 7/7 区块全部显现，无未触发的空白带；`prefers-reduced-motion` 下不启用显现动画且内容全可见；重拍 3.3.1 真截图（1440 / 390 首屏、示例屏、能力屏），逐张看过文字渲染、截断、留白与对齐 |
 | 生产构建 | `npm run build` 通过、无体积警告；首页入口**不请求 Element Plus**，`/theory` 与 `/app` 各自独立 chunk，只在访问时下载 |
 | 安全集 | CORS 默认白名单（本机 8000 / Vite 5173）、per-IP 滑动窗口限流（默认 120 次/分）、全局请求体上限 4 MB、上传扩展名 + magic bytes 双检、PDF ≤60 页 + 解析硬超时、DOCX 解压体积上限、结构化 JSON 访问日志 + `X-Request-ID` |

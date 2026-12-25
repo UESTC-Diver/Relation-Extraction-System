@@ -13,13 +13,6 @@ from dataclasses import dataclass
 import jieba
 import jieba.posseg as pseg
 
-from .lexicon import (
-    LOC_GAZETTEER,
-    ORG_GAZETTEER,
-    PERSON_GAZETTEER,
-    PRODUCT_GAZETTEER,
-)
-
 _DICT_LOADED = False
 
 # 句子结束符（保留在句子内部）
@@ -44,21 +37,84 @@ class Token:
     end: int
 
 
+_TYPE_TO_TAG = {"ORG": "nt", "PERSON": "nr", "LOC": "ns", "PRODUCT": "nz"}
+_TAG_FREQ = {"nt": 20000, "nr": 20000, "ns": 20000, "nz": 12000}
+# 当前由本系统注入 jieba 的词 -> 词性；用于增量同步与撤销，避免请求间串味
+_INJECTED: dict[str, str] = {}
+# jieba 初始默认词典快照：撤销注入时必须恢复原词频，不能用 del_word 直接清零
+_DEFAULT_FREQ: dict[str, int] = {}
+_DEFAULT_TAG: dict[str, str] = {}
+
+
+def _restore_default_word(word: str) -> None:
+    """把曾被本系统覆盖的词恢复为 jieba 初始状态。"""
+    freq = _DEFAULT_FREQ.get(word, 0)
+    if freq > 0:
+        old = jieba.dt.FREQ.get(word, 0)
+        jieba.dt.FREQ[word] = freq
+        jieba.dt.total += freq - old
+        tag = _DEFAULT_TAG.get(word)
+        if tag:
+            jieba.dt.user_word_tag_tab[word] = tag
+        else:
+            jieba.dt.user_word_tag_tab.pop(word, None)
+    else:
+        jieba.del_word(word)
+    jieba.finalseg.Force_Split_Words.discard(word)
+
+
 def _load_dict() -> None:
     global _DICT_LOADED
     if _DICT_LOADED:
         return
     jieba.initialize()
-    # 把领域词条写入 jieba，保证分词边界与词典一致
-    for word in ORG_GAZETTEER:
-        jieba.add_word(word, freq=20000, tag="nt")
-    for word in PERSON_GAZETTEER:
-        jieba.add_word(word, freq=20000, tag="nr")
-    for word in LOC_GAZETTEER:
-        jieba.add_word(word, freq=20000, tag="ns")
-    for word in PRODUCT_GAZETTEER:
-        jieba.add_word(word, freq=12000, tag="nz")
+    global _DEFAULT_FREQ, _DEFAULT_TAG
+    _DEFAULT_FREQ = dict(jieba.dt.FREQ)
+    _DEFAULT_TAG = dict(jieba.dt.user_word_tag_tab)
     _DICT_LOADED = True
+    sync_jieba_dictionary()
+
+
+def sync_jieba_dictionary(custom_terms: list[dict] | None = None) -> tuple[str, ...]:
+    """按当前活动领域包 + 用户自定义词同步 jieba 分词词典。
+
+    既注入新词，也撤销上一轮注入但本轮不再需要的词，保证不同请求的
+    自定义词与领域包不会串味。用户词优先级高于领域包；jieba 默认词典
+    已有的普通词（如「棒棒糖」）不覆盖词性，实体层靠 custom_terms 命中。
+    """
+    global _DICT_LOADED, _INJECTED, _DEFAULT_FREQ, _DEFAULT_TAG
+    if not _DICT_LOADED:
+        jieba.initialize()
+        _DEFAULT_FREQ = dict(jieba.dt.FREQ)
+        _DEFAULT_TAG = dict(jieba.dt.user_word_tag_tab)
+        _DICT_LOADED = True
+    from . import lexicon
+
+    words: dict[str, str] = {}
+    for etype, tag in _TYPE_TO_TAG.items():
+        for word in getattr(lexicon, f"{etype}_GAZETTEER"):
+            words[word] = tag
+    for item in custom_terms or []:
+        word = str(item.get("text", "")).strip()
+        tag = _TYPE_TO_TAG.get(str(item.get("type", "")).strip().upper())
+        if not (word and tag and len(word) >= 2):
+            continue
+        if word in _DEFAULT_FREQ and word not in words:
+            continue  # 默认词保持原词频与词性，custom_terms 已在实体层直接命中
+        words[word] = tag
+    if words == _INJECTED:
+        return ()
+    for word in list(_INJECTED):
+        if word not in words:
+            _restore_default_word(word)
+    added: list[str] = []
+    for word, tag in words.items():
+        if _INJECTED.get(word) != tag:
+            _restore_default_word(word)
+            jieba.add_word(word, freq=_TAG_FREQ[tag], tag=tag)
+            added.append(word)
+    _INJECTED = words
+    return tuple(added)
 
 
 def warmup() -> None:

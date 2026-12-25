@@ -1,0 +1,70 @@
+{
+  "description": "通用领域泛化压力集（独立于 gold.json，不参与 CI 门禁与 F1 口径）。用于诊断未见词、无后缀实体、复杂主语与关系本体外的失败模式；每条 extra_relations 标记该关系是否超出内置 19 类本体。",
+  "cases": [
+    {
+      "id": "s01",
+      "title": "虚构角色与用品（本体外）",
+      "text": "猪猪侠爱吃棒棒糖",
+      "relations": [
+        {"head": "猪猪侠", "relation": "like", "tail": "棒棒糖"}
+      ],
+      "out_of_ontology": true
+    },
+    {
+      "id": "s02",
+      "title": "陌生无后缀机构与产品（本体外）",
+      "text": "星澜工作室开发了一款名为云帆的笔记软件",
+      "relations": [
+        {"head": "星澜工作室", "relation": "develop", "tail": "云帆"}
+      ],
+      "out_of_ontology": true
+    },
+    {
+      "id": "s03",
+      "title": "未见工商全称与控股（本体内）",
+      "text": "杭州镜湖科技有限公司完成对宁波远山智能装备有限公司的控股，持股比例达到60%。",
+      "relations": [
+        {"head": "杭州镜湖科技有限公司", "relation": "control", "tail": "宁波远山智能装备有限公司"}
+      ],
+      "out_of_ontology": false
+    },
+    {
+      "id": "s04",
+      "title": "隶属与总部位于的复杂主语（本体内）",
+      "text": "海川集团隶属于省国资委，总部位于杭州。",
+      "relations": [
+        {"head": "海川集团", "relation": "belong", "tail": "省国资委"},
+        {"head": "海川集团", "relation": "headquarter", "tail": "杭州"}
+      ],
+      "out_of_ontology": false
+    },
+    {
+      "id": "s05",
+      "title": "未见人名与无后缀机构任职（本体内）",
+      "text": "动画导演林晓晨加入星澜工作室，担任创意总监。",
+      "relations": [
+        {"head": "林晓晨", "relation": "employ", "tail": "星澜工作室"}
+      ],
+      "out_of_ontology": false
+    },
+    {
+      "id": "s06",
+      "title": "中英混合机构发布产品（本体内）",
+      "text": "极限AI实验室发布了开源模型极光Pro。",
+      "relations": [
+        {"head": "极限AI实验室", "relation": "launch", "tail": "极光Pro"}
+      ],
+      "out_of_ontology": false
+    },
+    {
+      "id": "s07",
+      "title": "冷僻姓氏教育背景（本体内）",
+      "text": "顾清和毕业于江南大学，任职于镜湖科技。",
+      "relations": [
+        {"head": "顾清和", "relation": "graduate", "tail": "江南大学"},
+        {"head": "顾清和", "relation": "employ", "tail": "镜湖科技"}
+      ],
+      "out_of_ontology": false
+    }
+  ]
+}

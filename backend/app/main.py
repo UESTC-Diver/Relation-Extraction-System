@@ -24,10 +24,10 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from . import db, security
 from .nlp.tokenizer import warmup
-from .routers import extract, meta, quality
+from .routers import config, extract, meta, quality
 
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
-VERSION = "3.3.1"
+VERSION = "3.4.0"
 
 
 @asynccontextmanager
@@ -133,6 +133,7 @@ async def safety_guard(request: Request, call_next):
 app.include_router(extract.router)
 app.include_router(meta.router)
 app.include_router(quality.router)
+app.include_router(config.router)
 
 
 @app.get("/", include_in_schema=False)

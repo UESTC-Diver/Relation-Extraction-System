@@ -1,0 +1,200 @@
+# -*- coding: utf-8 -*-
+"""分步追踪：把 analyze() 每一步的中间快照暴露出来，用于定位断点。
+
+追踪复用 entity.py / relation.py 的真实识别方法，不复制规则、不另起一套口径；
+最终 result 直接调用 analyze() 取得，保证与生产结果完全一致。
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+from .entity import Entity, refresh_gazetteers
+from .lexicon import (
+    apply_custom_triggers,
+    apply_domain_packs,
+    register_domain_pack,
+)
+from .pipeline import _engines, analysis_lock, analyze
+from .relation import DocumentContext, Triple
+from .tokenizer import split_sentences, sync_jieba_dictionary, tokenize
+
+_ENTITY_SOURCES = (
+    ("custom", "用户词典", lambda r, text, tokens, terms: r._custom_entities(text, terms)),
+    ("gazetteer", "领域词典", lambda r, text, tokens, terms: r._dict_entities(text)),
+    ("suffix", "后缀构词", lambda r, text, tokens, terms: r._suffix_entities(tokens)),
+    ("context", "上下文规则", lambda r, text, tokens, terms: r._context_entities(text)),
+    ("pattern", "正则与英文", lambda r, text, tokens, terms: r._pattern_entities(text)),
+    ("pos", "词性兜底", lambda r, text, tokens, terms: r._pos_entities(tokens)),
+)
+
+
+def _entity_dict(e: Entity) -> dict:
+    return {
+        "text": e.text, "type": e.type, "score": e.score,
+        "source": e.source, "start": e.start, "end": e.end,
+        "sentence_index": e.sentence_index,
+    }
+
+
+def _triple_dict(t: Triple) -> dict:
+    return {
+        "head": t.head.text, "relation": t.key, "tail": t.tail.text,
+        "head_type": t.head.type, "tail_type": t.tail.type,
+        "trigger": t.trigger, "rule_base": t.rule_base,
+        "confidence": round(t.confidence, 2),
+        "sentence_index": t.sentence_index, "evidence": t.evidence.strip(),
+    }
+
+
+def _stage(key: str, title: str, status: str, summary: str, data: Any, note: str = "") -> dict:
+    return {
+        "key": key, "title": title, "status": status,
+        "summary": summary, "note": note, "data": data,
+    }
+
+
+def trace_analyze(text: str, **kwargs: Any) -> dict:
+    """执行与 analyze() 相同的链路，返回各步快照与最终结果。"""
+    text = (text or "").strip()
+    custom_terms = kwargs.get("custom_terms") or []
+    if not text:
+        return {
+            "text": "",
+            "stages": [_stage("input", "输入", "warn", "文本为空", {})],
+            "result": analyze("", **kwargs),
+        }
+
+    with analysis_lock:
+        for pack_name, pack_terms in (kwargs.get("domain_pack_data") or {}).items():
+            register_domain_pack(pack_name, pack_terms)
+        active_packs = apply_domain_packs(kwargs.get("domain_packs"))
+        refresh_gazetteers()
+        sync_jieba_dictionary(custom_terms)
+        apply_custom_triggers(
+            kwargs.get("custom_triggers"), kwargs.get("custom_relations")
+        )
+        recognizer, extractor = _engines()
+
+        # ① 分句
+        sentences = split_sentences(text)
+        sent_data = [
+            {"index": s.index, "start": s.start, "end": s.end, "text": s.text}
+            for s in sentences
+        ]
+        stages = [_stage(
+            "sentences", "分句", "ok", f"{len(sentences)} 句", sent_data,
+            "按 。！？!?；; 与换行切分，保留全文字符偏移；不足 6 字的碎片并入上一句。",
+        )]
+
+        # ② 分词
+        tokens = tokenize(text)
+        tok_data = [
+            {"text": t.text, "flag": t.flag, "start": t.start, "end": t.end}
+            for t in tokens
+        ]
+        tok_summary = " · ".join(f"{t.text}/{t.flag}" for t in tokens[:24])
+        if len(tokens) > 24:
+            tok_summary += " …"
+        stages.append(_stage(
+            "tokens", "分词", "ok", tok_summary, tok_data,
+            f"jieba.posseg + {len(active_packs)} 个平权领域包（{', '.join(active_packs)}）注入词典；此时只有词与词性，尚无实体。",
+        ))
+
+        # ③ 实体：五路候选 + 重叠消解
+        raw_candidates = {
+            source: fn(recognizer, text, tokens, custom_terms)
+            for source, _, fn in _ENTITY_SOURCES
+        }
+        candidate_data = {
+            label: [_entity_dict(e) for e in raw_candidates[source]]
+            for source, label, _ in _ENTITY_SOURCES
+        }
+        all_cands = [e for group in raw_candidates.values() for e in group]
+        accepted = recognizer._resolve_overlaps(all_cands)
+        recognizer._assign_sentence(accepted, sentences)
+        for i, e in enumerate(accepted, start=1):
+            e.id = f"e{i}"
+        accepted_spans = {(e.start, e.end) for e in accepted}
+        rejected = [e for e in all_cands if (e.start, e.end) not in accepted_spans]
+        ent_status = "error" if not accepted else ("warn" if rejected else "ok")
+        ent_note = (
+            "五路候选全落空：实体识别依赖词典、工商/地名后缀、上下文线索或 jieba 词性；"
+            "未命中任何一路时后续关系层无从配对。"
+            if not accepted else
+            f"按跨度最长优先、同跨度分数优先消解重叠，{len(rejected)} 个候选被合并或丢弃。"
+        )
+        stages.append(_stage(
+            "entities", "实体识别", ent_status,
+            f"{len(accepted)} 个实体（{len(all_cands)} 个候选）",
+            {
+                "candidates": candidate_data,
+                "accepted": [_entity_dict(e) for e in accepted],
+                "rejected": [_entity_dict(e) for e in rejected],
+            },
+            ent_note,
+        ))
+
+        # ④⑤ 关系：指代消解 → 句式模板 → 触发词扫描 → 去重
+        by_sentence: dict[int, list[Entity]] = {}
+        for e in accepted:
+            by_sentence.setdefault(e.sentence_index, []).append(e)
+        doc = DocumentContext()
+        pseudo_all: list[dict] = []
+        template_all: list[dict] = []
+        trigger_all: list[dict] = []
+        raw_triples: list[Triple] = []
+
+        for sent in sentences:
+            abs_ents = sorted(by_sentence.get(sent.index, []), key=lambda x: x.start)
+            ents = []
+            for e in abs_ents:
+                start, end = e.start - sent.start, e.end - sent.start
+                if start < 0 or end > len(sent.text):
+                    continue
+                ents.append(replace(e, start=start, end=end))
+            pseudo = extractor._resolve_pronouns(sent, ents, doc)
+            if not ents and not pseudo:
+                doc.observe(abs_ents)
+                doc.observe_objects(sent, ents)
+                continue
+            pseudo_all.extend({
+                "sentence": sent.index, "text": p.text, "resolved": [r.text for r in p.resolved],
+            } for p in pseudo)
+            tpl = extractor._special_patterns(sent, ents)
+            template_all.extend({"sentence": sent.index, **_triple_dict(t)} for t in tpl)
+            trig = extractor._trigger_scan(sent, ents, pseudo, doc)
+            trigger_all.extend({"sentence": sent.index, **_triple_dict(t)} for t in trig)
+            raw_triples.extend(tpl)
+            raw_triples.extend(trig)
+            doc.observe(abs_ents)
+            doc.observe_objects(sent, ents)
+
+        stages.append(_stage(
+            "pronouns", "指代消解", "ok", f"{len(pseudo_all)} 个指代词", pseudo_all,
+            "把「该公司 / 双方 / 后者」生成指向上下文实体的伪实体，落地后不进入输出。",
+        ))
+        stages.append(_stage(
+            "templates", "句式模板", "ok" if template_all else "warn",
+            f"{len(template_all)} 条命中", template_all,
+            "在实体掩码句上跑正则，处理语序特殊或就近配对会搞反的句式。",
+        ))
+        stages.append(_stage(
+            "triggers", "触发词扫描", "ok" if trigger_all else "error",
+            f"{len(trigger_all)} 条命中", trigger_all,
+            "按长度降序扫描触发词，跳过实体内部命中，在窗口内按头尾类型约束取最近兼容实体；并/且开头继承主语。",
+        ))
+
+        deduped = extractor._dedupe(raw_triples)
+        dropped = [t for t in raw_triples if t not in deduped]
+        stages.append(_stage(
+            "dedupe", "去重与输出", "ok" if deduped else "error",
+            f"{len(deduped)} 条三元组（去重前 {len(raw_triples)} 条）",
+            {"final": [_triple_dict(t) for t in deduped], "dropped": [_triple_dict(t) for t in dropped]},
+            "按置信度与句序合并冲突，去除自环与重复关系。",
+        ))
+
+    result = analyze(text, **kwargs)
+    # 解释字段只做展示，与追踪快照并列返回，便于对照
+    return {"text": text, "active_packs": list(active_packs), "stages": stages, "result": result}
