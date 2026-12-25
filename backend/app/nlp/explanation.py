@@ -29,9 +29,10 @@ STRATEGIES: dict[str, tuple[str, str]] = {
     "open": ("开放谓词兜底", "句中没有命中任何已登记关系时，按「主语 + 动词 + 宾语」猜测，并以句中动词命名关系"),
     "copula": ("系词属性兜底", "整句没有命中任何已登记关系时，按「A 是 B / A 属于 B / 什么是 X」补出概念实体与属性关系"),
     "attr": ("属性句兜底", "分句没有任何已登记关系时，按「主语 + 很/真/非常 + 形容词」或「X 是 形容词 的」补出属性实体（ATTR）与 has_attr 关系"),
+    "model": ("模型抽取", "微调 hfl/rbt3 同时做实体 BIO 与实体对关系分类，置信度为模型 softmax 概率；只在规则没抽到关系的句子上补齐（或按 union 模式补充漏掉的关系）"),
 }
 
-_BASE_CONF = {"pattern": 0.96, "coref": 0.90, "open": 0.55, "copula": 0.62, "attr": 0.60}
+_BASE_CONF = {"pattern": 0.96, "coref": 0.90, "open": 0.55, "copula": 0.62, "attr": 0.60, "model": 0.70}
 
 
 def _type_label(key: str) -> str:

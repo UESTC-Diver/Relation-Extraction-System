@@ -1,0 +1,8 @@
+{"id": "llm-344", "source": "generated", "text": "明远科技收购了云图科技的子公司。", "entities": [], "relations": [], "ok": false, "problems": ["实体未在原文出现: '云图科技的子公司'", "关系实体缺失: '明远科技' / '云图科技的子公司'", "关系实体缺失: '云图科技的子公司' / '云图科技'"]}
+{"id": "llm-394", "source": "generated", "text": "王芳的母亲在苏州医院工作。", "entities": [], "relations": [], "ok": false, "problems": ["实体未在原文出现: '王芳的母亲'", "关系实体缺失: '王芳的母亲' / '王芳'", "关系实体缺失: '王芳的母亲' / '苏州医院'"]}
+{"id": "llm-484", "source": "generated", "text": "携程旅游与大理文旅局合作推广洱海生态游。", "entities": [], "relations": [], "ok": false, "problems": ["实体未在原文出现: '洱海生态游'", "关系实体缺失: '携程旅游' / '洱海生态游'", "关系实体缺失: '大理文旅局' / '洱海生态游'"]}
+{"id": "llm-924", "source": "generated", "text": "刘梅的母亲住在苏州姑苏区。", "entities": [], "relations": [], "ok": false, "problems": ["实体未在原文出现: '刘梅的母亲'", "关系实体缺失: '刘梅的母亲' / '苏州姑苏区'"]}
+{"id": "llm-947", "source": "generated", "text": "吴敏的儿子就读于北京四中。", "entities": [], "relations": [], "ok": false, "problems": ["实体未在原文出现: '吴敏的儿子'", "关系实体缺失: '吴敏的儿子' / '吴敏'", "关系实体缺失: '吴敏的儿子' / '北京四中'"]}
+{"id": "llm-1393", "source": "generated", "text": "王磊的妻子在深圳大学医院工作", "entities": [], "relations": [], "ok": false, "problems": ["关系实体缺失: '王磊的妻子' / '王磊'", "关系实体缺失: '王磊的妻子' / '深圳大学医院'"]}
+{"id": "llm-1840", "source": "generated", "text": "李华与赵敏结婚，婚礼在重庆举行。", "entities": [], "relations": [], "ok": false, "problems": ["关系实体缺失: '婚礼' / '重庆'"]}
+{"id": "llm-2149", "source": "generated", "text": "孙磊的团队获得了创新大赛一等奖。", "entities": [], "relations": [], "ok": false, "problems": ["实体未在原文出现: '孙磊的团队'", "关系实体缺失: '孙磊的团队' / '创新大赛一等奖'"]}

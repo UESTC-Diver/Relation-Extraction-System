@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 
+from . import model_extract
 from .attr import attr_extract
 from .backfill import backfill_entities
 from .copula import copula_extract
@@ -15,6 +17,7 @@ from .language import resolve_language
 from .lexicon import (
     ENTITY_TYPE_ORDER,
     ENTITY_TYPES,
+    RELATION_MAP,
     apply_custom_triggers,
     apply_domain_packs,
     register_domain_pack,
@@ -55,6 +58,79 @@ def _engines() -> tuple[EntityRecognizer, RelationExtractor]:
     return _recognizer, _extractor
 
 
+def _model_augment(
+    sentences, entities: list[Entity], triples: list[Triple], mode: str
+) -> tuple[list[Entity], list[Triple]]:
+    """把微调模型的实体 / 关系并入规则结果（就地返回新的两个列表）。
+
+    mode="fallback"：只处理规则没有任何关系的句子（默认，尽量不引入误报）；
+    mode="union"   ：所有句子都跑，仅追加规则没抽到的 (头, 关系, 尾)。
+    模型实体与已有规则实体按字符区间重叠对齐：重叠就沿用规则实体，不重复
+    生成；只有规则没认出来的片段才作为新实体加入（source="model"）。
+    """
+    covered = {t.sentence_index for t in triples}
+    known = {(t.head.text, t.key, t.tail.text) for t in triples}
+    new_entities: list[Entity] = []
+    new_triples: list[Triple] = []
+    for sent in sentences:
+        if mode == "fallback" and sent.index in covered:
+            continue
+        res = model_extract.predict_sentence(sent.text)
+        if not res["entities"] or not res["relations"]:
+            continue
+        sent_abs = [e for e in entities if e.start < sent.end and e.end > sent.start]
+        candidates: list[Entity] = []
+        mapped: list[Entity] = []
+        for me in res["entities"]:
+            s_abs, e_abs = sent.start + int(me["start"]), sent.start + int(me["end"])
+            hit = next((e for e in sent_abs if e.start < e_abs and s_abs < e.end), None)
+            if hit is None:
+                hit = next((e for e in new_entities if e.start < e_abs and s_abs < e.end), None)
+            if hit is None:
+                # 模型新实体先做候选：只有被采纳的关系用到了，才真正进入输出，
+                # 避免在片段 / 负例句上凭空多出一堆实体。
+                hit = Entity(
+                    start=s_abs, end=e_abs, text=me["text"], type=me["type"],
+                    score=round(float(me["score"]) * 100, 2), source="model",
+                    sentence_index=sent.index,
+                )
+                candidates.append(hit)
+            mapped.append(hit)
+        for rel in res["relations"]:
+            hi, ti = int(rel["head_idx"]), int(rel["tail_idx"])
+            if not (0 <= hi < len(mapped) and 0 <= ti < len(mapped)):
+                continue
+            key = rel["key"]
+            rule = RELATION_MAP.get(key)
+            if rule is None:
+                continue
+            head, tail = mapped[hi], mapped[ti]
+            if head is tail or head.text == tail.text:
+                continue
+            # 只接受头尾实体类型符合该关系 schema 约束的预测
+            if head.type not in rule.head_types or tail.type not in rule.tail_types:
+                continue
+            sig = (head.text, key, tail.text)
+            if sig in known:
+                continue
+            known.add(sig)
+            new_triples.append(Triple(
+                head=head, tail=tail, key=key, confidence=float(rel["confidence"]),
+                sentence_index=sent.index, evidence=sent.text.strip(), trigger="",
+                rule_base="model", relation_label="",
+            ))
+            for ent in (head, tail):
+                if any(ent is c for c in candidates) and not any(ent is e for e in new_entities):
+                    new_entities.append(ent)
+    if new_entities:
+        entities = sorted([*entities, *new_entities], key=lambda e: e.start)
+        for i, e in enumerate(entities, start=1):
+            e.id = f"e{i}"
+    if new_triples:
+        triples = [*triples, *new_triples]
+    return entities, triples
+
+
 def analyze(
     text: str,
     custom_terms: list[dict] | None = None,
@@ -63,6 +139,8 @@ def analyze(
     domain_packs: list[str] | None = None,
     custom_relations: list[dict] | None = None,
     domain_pack_data: dict | None = None,
+    use_model: bool | None = None,
+    model_mode: str | None = None,
 ) -> dict:
     """对文本执行实体识别与关系抽取，返回可直接序列化的结果。
 
@@ -72,6 +150,11 @@ def analyze(
     custom_relations —— 用户自定义关系类型，[{key, label, head_types, tail_types, triggers}]
     language         —— "zh"（默认，内部调用保持中文链路）/ "auto"（按 CJK
                         占比自动选）/ "en"（spaCy 双引擎）
+    use_model        —— 是否启用微调模型通道（hfl/rbt3 实体 BIO + 实体对关系分类）。
+                        None 时读环境变量 IE_MODEL_ENABLED（默认关闭）；模型文件
+                        缺失或 transformers 不可用时自动跳过，规则结果不受影响。
+    model_mode       —— "fallback"（默认，只给规则零关系的句子补关系）/
+                        "union"（规则结果之外再补充模型发现的新关系）。
 
     注意：默认值保留 "zh"，让评测、规则实验室等内部调用维持
     原来的确定性中文链路；面向用户的抽取接口默认传 "auto" 做自动识别。
@@ -158,6 +241,14 @@ def analyze(
                     e.id = f"e{i}"
             for item in open_items:
                 triples.append(_item_to_triple(item))
+        # 可选模型通道：微调模型补关系（默认关闭；模型文件不在时自动跳过）。
+        if use_model is None:
+            use_model = os.environ.get("IE_MODEL_ENABLED", "").strip().lower() in (
+                "1", "true", "yes", "on",
+            )
+        if use_model and model_extract.available():
+            mode = (model_mode or os.environ.get("IE_MODEL_MODE", "fallback")).strip().lower()
+            entities, triples = _model_augment(sentences, entities, triples, mode)
 
     relations = []
     for i, t in enumerate(triples, start=1):

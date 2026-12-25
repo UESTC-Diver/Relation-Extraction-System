@@ -11,6 +11,9 @@ venv/
 
 # 数据库与临时文件（运行时数据不进版本库）
 **/user_config.json
+.env
+.env.*
+!.env.example
 backend/data/*.db
 backend/data/*.db-journal
 backend/data/*.db-wal
@@ -27,3 +30,12 @@ Thumbs.db
 
 # 本地工具目录
 .workbuddy/
+
+# 深度学习通道：开源原始数据 / 转换中间件 / 训练产物 / 模型权重（体积大，不进版本库）
+backend/models/
+backend/training/raw/
+backend/training/open/
+backend/training/kaggle_data/
+backend/training/kaggle_out/
+backend/training/smoke_out/
+backend/training/__pycache__/
