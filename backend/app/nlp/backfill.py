@@ -188,10 +188,16 @@ def _sentence_index(start: int, sentences: list[Sentence]) -> int:
 
 def backfill_entities(
     text: str, sentences: list[Sentence], entities: list[Entity]
-) -> list[Entity]:
-    """按触发词两侧缺失的实体类型回填未登录实体，返回新增的实体列表。"""
+) -> tuple[list[Entity], list[Entity]]:
+    """按触发词两侧缺失的实体类型回填未登录实体。
+
+    返回 (新增实体, 被替换的旧实体)。旧实体若与回填结果重叠，说明它是分词
+    把触发词首个字吃进名字的产物（如「熊二爱吃蜂蜜」切成「熊二爱/nr」再回填
+    出「熊二」），应以回填结果为准把它丢弃，避免同一人物出现两个跨度。
+    """
     occupied: list[Entity] = list(entities)
     added: list[Entity] = []
+    dropped: list[Entity] = []
 
     occurrences: list[tuple[int, int, list]] = []
     for trig in TRIGGERS_BY_LENGTH:
@@ -212,6 +218,17 @@ def backfill_entities(
             if not getattr(rule, "backfill", False):
                 continue
             produced = False
+
+            def _accept(ent: Entity) -> None:
+                for old in list(occupied):
+                    if old is ent:
+                        continue
+                    if old.start < ent.end and ent.start < old.end:
+                        occupied.remove(old)
+                        dropped.append(old)
+                occupied.append(ent)
+                added.append(ent)
+
             if _backfillable(rule.head_types) and not _has_entity(occupied, "left", ts, rule.window):
                 cand = _clean_left(text, ts, occupied)
                 if cand:
@@ -220,8 +237,7 @@ def backfill_entities(
                     if etype:
                         ent = Entity(s, e, span, etype, _BACKFILL_SCORE,
                                      _BACKFILL_SOURCE, _sentence_index(s, sentences))
-                        occupied.append(ent)
-                        added.append(ent)
+                        _accept(ent)
                         produced = True
             if _backfillable(rule.tail_types) and not _has_entity(occupied, "right", te, rule.window):
                 cand = _clean_right(text, te, occupied)
@@ -231,12 +247,11 @@ def backfill_entities(
                     if etype:
                         ent = Entity(s, e, span, etype, _BACKFILL_SCORE,
                                      _BACKFILL_SOURCE, _sentence_index(s, sentences))
-                        occupied.append(ent)
-                        added.append(ent)
+                        _accept(ent)
                         produced = True
             if produced:
                 break
-    return added
+    return added, dropped
 
 
 def _backfillable(types) -> bool:

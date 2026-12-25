@@ -116,9 +116,13 @@ def trace_analyze(text: str, **kwargs: Any) -> dict:
         accepted = recognizer._resolve_overlaps(all_cands)
         recognizer._assign_sentence(accepted, sentences)
         # ⑥ 关系触发词回填：触发词两侧缺实体时按规则类型约束补齐未登录词
-        backfilled = backfill_entities(text, sentences, accepted)
+        backfilled, replaced = backfill_entities(text, sentences, accepted)
         candidate_data["关系回填"] = [_entity_dict(e) for e in backfilled]
-        accepted = sorted([*accepted, *backfilled], key=lambda e: e.start)
+        gone = {id(e) for e in replaced}
+        accepted = sorted(
+            [*(e for e in accepted if id(e) not in gone), *backfilled],
+            key=lambda e: e.start,
+        )
         for i, e in enumerate(accepted, start=1):
             e.id = f"e{i}"
         accepted_spans = {(e.start, e.end) for e in accepted}

@@ -6,113 +6,375 @@
       "id": "G01",
       "title": "卡通角色喜好",
       "text": "喜羊羊喜欢灰太狼",
-      "entities": [["喜羊羊", "PERSON"], ["灰太狼", "PERSON"]],
-      "relations": [["喜羊羊", "fond", "灰太狼"]]
+      "entities": [
+        [
+          "喜羊羊",
+          "PERSON"
+        ],
+        [
+          "灰太狼",
+          "PERSON"
+        ]
+      ],
+      "relations": [
+        [
+          "喜羊羊",
+          "fond",
+          "灰太狼"
+        ]
+      ]
     },
     {
       "id": "G02",
       "title": "昵称人物喜好",
       "text": "小明喜欢小红",
-      "entities": [["小明", "PERSON"], ["小红", "PERSON"]],
-      "relations": [["小明", "fond", "小红"]]
+      "entities": [
+        [
+          "小明",
+          "PERSON"
+        ],
+        [
+          "小红",
+          "PERSON"
+        ]
+      ],
+      "relations": [
+        [
+          "小明",
+          "fond",
+          "小红"
+        ]
+      ]
     },
     {
       "id": "G03",
       "title": "角色爱吃食物",
       "text": "猪猪侠爱吃棒棒糖",
-      "entities": [["猪猪侠", "PERSON"], ["棒棒糖", "PRODUCT"]],
-      "relations": [["猪猪侠", "fond", "棒棒糖"]]
+      "entities": [
+        [
+          "猪猪侠",
+          "PERSON"
+        ],
+        [
+          "棒棒糖",
+          "PRODUCT"
+        ]
+      ],
+      "relations": [
+        [
+          "猪猪侠",
+          "fond",
+          "棒棒糖"
+        ]
+      ]
     },
     {
       "id": "G04",
       "title": "喜欢做某事（动宾短语）",
       "text": "小红喜欢喝咖啡",
-      "entities": [["小红", "PERSON"], ["咖啡", "PRODUCT"]],
-      "relations": [["小红", "fond", "咖啡"]]
+      "entities": [
+        [
+          "小红",
+          "PERSON"
+        ],
+        [
+          "咖啡",
+          "PRODUCT"
+        ]
+      ],
+      "relations": [
+        [
+          "小红",
+          "fond",
+          "咖啡"
+        ]
+      ]
     },
     {
       "id": "G05",
       "title": "人物居住地",
       "text": "小王住在杭州",
-      "entities": [["小王", "PERSON"], ["杭州", "LOC"]],
-      "relations": [["小王", "reside", "杭州"]]
+      "entities": [
+        [
+          "小王",
+          "PERSON"
+        ],
+        [
+          "杭州",
+          "LOC"
+        ]
+      ],
+      "relations": [
+        [
+          "小王",
+          "reside",
+          "杭州"
+        ]
+      ]
     },
     {
       "id": "G06",
       "title": "毕业院校（回归）",
       "text": "张三毕业于清华大学",
-      "entities": [["张三", "PERSON"], ["清华大学", "ORG"]],
-      "relations": [["张三", "graduate", "清华大学"]]
+      "entities": [
+        [
+          "张三",
+          "PERSON"
+        ],
+        [
+          "清华大学",
+          "ORG"
+        ]
+      ],
+      "relations": [
+        [
+          "张三",
+          "graduate",
+          "清华大学"
+        ]
+      ]
     },
     {
       "id": "G07",
       "title": "任职公司（回归）",
       "text": "李四任职于腾讯公司",
-      "entities": [["李四", "PERSON"], ["腾讯公司", "ORG"]],
-      "relations": [["李四", "employ", "腾讯公司"]]
+      "entities": [
+        [
+          "李四",
+          "PERSON"
+        ],
+        [
+          "腾讯公司",
+          "ORG"
+        ]
+      ],
+      "relations": [
+        [
+          "李四",
+          "employ",
+          "腾讯公司"
+        ]
+      ]
     },
     {
       "id": "G08",
       "title": "人物创立组织（回归）",
       "text": "刘备创立了蜀汉集团",
-      "entities": [["刘备", "PERSON"], ["蜀汉集团", "ORG"]],
-      "relations": [["刘备", "found", "蜀汉集团"]]
+      "entities": [
+        [
+          "刘备",
+          "PERSON"
+        ],
+        [
+          "蜀汉集团",
+          "ORG"
+        ]
+      ],
+      "relations": [
+        [
+          "刘备",
+          "found",
+          "蜀汉集团"
+        ]
+      ]
     },
     {
       "id": "G09",
       "title": "品牌收购品牌",
       "text": "星巴克收购了瑞幸咖啡",
-      "entities": [["星巴克", "ORG"], ["瑞幸咖啡", "ORG"]],
-      "relations": [["星巴克", "acquire", "瑞幸咖啡"]]
+      "entities": [
+        [
+          "星巴克",
+          "ORG"
+        ],
+        [
+          "瑞幸咖啡",
+          "ORG"
+        ]
+      ],
+      "relations": [
+        [
+          "星巴克",
+          "acquire",
+          "瑞幸咖啡"
+        ]
+      ]
     },
     {
       "id": "G10",
       "title": "公司发布产品型号",
       "text": "小米公司发布了小米14手机",
-      "entities": [["小米公司", "ORG"], ["小米14手机", "PRODUCT"]],
-      "relations": [["小米公司", "launch", "小米14手机"]]
+      "entities": [
+        [
+          "小米公司",
+          "ORG"
+        ],
+        [
+          "小米14手机",
+          "PRODUCT"
+        ]
+      ],
+      "relations": [
+        [
+          "小米公司",
+          "launch",
+          "小米14手机"
+        ]
+      ]
     },
     {
       "id": "G11",
       "title": "书名号作品与作者",
       "text": "《三体》的作者是刘慈欣",
-      "entities": [["三体", "PRODUCT"], ["刘慈欣", "PERSON"]],
-      "relations": [["刘慈欣", "author", "三体"]]
+      "entities": [
+        [
+          "三体",
+          "PRODUCT"
+        ],
+        [
+          "刘慈欣",
+          "PERSON"
+        ]
+      ],
+      "relations": [
+        [
+          "刘慈欣",
+          "author",
+          "三体"
+        ]
+      ]
     },
     {
       "id": "G12",
       "title": "机构位于某地（回归）",
       "text": "故宫博物院位于北京市东城区",
-      "entities": [["故宫博物院", "ORG"], ["北京市东城区", "LOC"]],
-      "relations": [["故宫博物院", "locate", "北京市东城区"]]
+      "entities": [
+        [
+          "故宫博物院",
+          "ORG"
+        ],
+        [
+          "北京市东城区",
+          "LOC"
+        ]
+      ],
+      "relations": [
+        [
+          "故宫博物院",
+          "locate",
+          "北京市东城区"
+        ]
+      ]
     },
     {
       "id": "G13",
       "title": "变体：昵称互相喜欢",
       "text": "小刚喜欢小美",
-      "entities": [["小刚", "PERSON"], ["小美", "PERSON"]],
-      "relations": [["小刚", "fond", "小美"]]
+      "entities": [
+        [
+          "小刚",
+          "PERSON"
+        ],
+        [
+          "小美",
+          "PERSON"
+        ]
+      ],
+      "relations": [
+        [
+          "小刚",
+          "fond",
+          "小美"
+        ]
+      ]
     },
     {
       "id": "G14",
       "title": "变体：长辈称呼与居住地",
       "text": "李叔叔住在苏州",
-      "entities": [["李叔叔", "PERSON"], ["苏州", "LOC"]],
-      "relations": [["李叔叔", "reside", "苏州"]]
+      "entities": [
+        [
+          "李叔叔",
+          "PERSON"
+        ],
+        [
+          "苏州",
+          "LOC"
+        ]
+      ],
+      "relations": [
+        [
+          "李叔叔",
+          "reside",
+          "苏州"
+        ]
+      ]
     },
     {
       "id": "G15",
       "title": "变体：喜欢做某事（不同动词与食物）",
       "text": "熊大喜欢吃蜂蜜",
-      "entities": [["熊大", "PERSON"], ["蜂蜜", "PRODUCT"]],
-      "relations": [["熊大", "fond", "蜂蜜"]]
+      "entities": [
+        [
+          "熊大",
+          "PERSON"
+        ],
+        [
+          "蜂蜜",
+          "PRODUCT"
+        ]
+      ],
+      "relations": [
+        [
+          "熊大",
+          "fond",
+          "蜂蜜"
+        ]
+      ]
     },
     {
       "id": "G16",
       "title": "变体：机构投资（回归）",
       "text": "阿里巴巴投资了饿了么",
-      "entities": [["阿里巴巴", "ORG"], ["饿了么", "ORG"]],
-      "relations": [["阿里巴巴", "invest", "饿了么"]]
+      "entities": [
+        [
+          "阿里巴巴",
+          "ORG"
+        ],
+        [
+          "饿了么",
+          "ORG"
+        ]
+      ],
+      "relations": [
+        [
+          "阿里巴巴",
+          "invest",
+          "饿了么"
+        ]
+      ]
+    },
+    {
+      "id": "G17",
+      "title": "变体：分词把触发字并进人名后再回填",
+      "text": "熊二爱吃蜂蜜",
+      "entities": [
+        [
+          "熊二",
+          "PERSON"
+        ],
+        [
+          "蜂蜜",
+          "PRODUCT"
+        ]
+      ],
+      "relations": [
+        [
+          "熊二",
+          "fond",
+          "蜂蜜"
+        ]
+      ]
     }
   ]
 }

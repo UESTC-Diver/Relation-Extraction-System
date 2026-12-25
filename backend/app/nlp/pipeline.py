@@ -93,9 +93,12 @@ def analyze(
         recognizer, extractor = _engines()
         sentences = split_sentences(text)
         entities = recognizer.recognize(text, sentences, custom_terms=custom_terms)
-        # 关系触发词两侧缺实体时，按规则允许的类型回填未登录词（见 backfill.py）
+        # 关系触发词两侧缺实体时，按规则允许的类型回填未登录词（见 backfill.py），
+        # 并丢弃被回填结果替换的重叠旧实体（分词把触发字吃进名字的情况）。
+        backfilled, replaced = backfill_entities(text, sentences, entities)
+        gone = {id(e) for e in replaced}
         entities = sorted(
-            [*entities, *backfill_entities(text, sentences, entities)],
+            [*(e for e in entities if id(e) not in gone), *backfilled],
             key=lambda e: e.start,
         )
         for i, e in enumerate(entities, start=1):
