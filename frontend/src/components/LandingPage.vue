@@ -1,1383 +1,2052 @@
 <template>
-  <!--
-    首页是可交付产品入口：只留界面本身能表达的内容，不写说明、评测与作业式陈述。
-    视觉方向仍是 borrowed-category（seed 687035355）的中文报纸校样：纸色、红笔、边注栏。
-    两个创新模块：① 接口契约面板（点句子看输出字段，可调用 /api/extract 复现）
-    ② 纸墨朱主视觉价值段（Figma AI 生成，接替原「运行」命令屏的深色锚点）。
-    其余全部是标准控件 + 动效增强。
-  -->
-  <div class="lp">
-    <a class="lp-skip" href="#lp-main">跳到主要内容</a>
+  <div class="lp" :class="{ 'is-fallback': webglFailed }">
+    <a class="gl-skip" href="#lp-main">跳到主要内容</a>
 
-    <!-- ===================== 导航：纯色一行，无玻璃、无浮岛 ===================== -->
-    <header class="lp-nav-wrap" :class="{ 'is-scrolled': scrolled }">
-      <nav class="lp-nav" aria-label="页面导航">
-        <a class="lp-wordmark" href="/" aria-label="文本关系抽取系统，返回首页">
-          <BrandMark />
-          <span>文本关系抽取系统</span>
+    <div class="gl-space" aria-hidden="true"></div>
+    <canvas ref="canvasEl" class="gl-canvas" :class="{ 'is-ready': sceneReady }" aria-hidden="true"></canvas>
+
+    <div v-if="webglFailed" class="gl-fallback" aria-hidden="true">
+      <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+        <g fill="none" stroke-linecap="round">
+          <ellipse cx="820" cy="400" rx="360" ry="128" stroke="#3f7dff" stroke-width="1.4" opacity=".5" transform="rotate(-24 820 400)" />
+          <ellipse cx="820" cy="400" rx="300" ry="106" stroke="#ff6a3d" stroke-width="1.4" opacity=".55" transform="rotate(28 820 400)" />
+          <ellipse cx="820" cy="400" rx="460" ry="170" stroke="#9fc0ff" stroke-width="1" opacity=".18" transform="rotate(8 820 400)" />
+        </g>
+        <g fill="#3f8cff">
+          <circle cx="820" cy="400" r="7" />
+          <circle cx="980" cy="340" r="5" opacity=".8" />
+          <circle cx="690" cy="470" r="4" opacity=".7" />
+          <circle cx="930" cy="490" r="5" opacity=".75" />
+        </g>
+        <g fill="#f3bf5c">
+          <circle cx="640" cy="300" r="2.4" opacity=".8" />
+          <circle cx="1040" cy="300" r="2" opacity=".7" />
+          <circle cx="760" cy="250" r="1.8" opacity=".6" />
+          <circle cx="1110" cy="520" r="2.4" opacity=".7" />
+        </g>
+      </svg>
+    </div>
+
+    <header class="gl-nav-wrap" :class="{ 'is-scrolled': scrolled, 'is-open': menuOpen }">
+      <nav class="gl-nav" aria-label="页面导航">
+        <a class="gl-brand" href="/" @click="closeMenu">
+          <img class="gl-brand-logo" src="/uestc-logo.png" alt="" width="38" height="38" />
+          <span class="gl-brand-text">
+            <strong>文本关系抽取系统</strong>
+            <small>电子科技大学 · UESTC</small>
+          </span>
         </a>
 
-        <div class="lp-nav-links" :class="{ 'is-open': menuOpen }" :id="menuId">
+        <div :id="menuId" class="gl-links" :class="{ 'is-open': menuOpen }">
           <a
             v-for="item in navItems"
             :key="item.href"
             :href="item.href"
-            :aria-current="activeSection === item.href ? 'location' : undefined"
+            :class="{ 'is-active': activeSection === item.href }"
             @click="closeMenu"
-          >{{ item.label }}</a
-          >
-          <a class="lp-nav-mobile-cta" href="/app">进入工作台</a>
+          >{{ item.label }}</a>
         </div>
 
-        <a class="lp-nav-cta" href="/app">进入工作台 <span aria-hidden="true">→</span></a>
+        <a class="gl-nav-cta" href="/app">进入工作台 <span aria-hidden="true">→</span></a>
 
         <button
-          class="lp-menu-toggle"
+          class="gl-menu-btn"
           type="button"
-          :aria-expanded="menuOpen"
+          :aria-expanded="menuOpen ? 'true' : 'false'"
           :aria-controls="menuId"
-          :aria-label="menuOpen ? '关闭导航菜单' : '打开导航菜单'"
+          aria-label="打开或关闭导航菜单"
           @click="menuOpen = !menuOpen"
         >
           <span></span><span></span>
         </button>
       </nav>
-      <span class="lp-progress" :style="{ '--p': progress }" aria-hidden="true"></span>
     </header>
 
-    <main id="lp-main">
-      <!-- ===================== 首屏：通栏头条 + 接口契约面板 ===================== -->
-      <section class="lp-hero" aria-labelledby="lp-headline" data-screen>
-        <!-- 首屏三级依次入场：标题 → 说明 → 动作 -->
-        <div class="lp-frame">
-          <h1 id="lp-headline" class="lp-headline reveal">
-            <span class="lp-headline-wide">从一段中文新闻，<br />抽出带出处的三元组。</span>
-            <span class="lp-headline-narrow">从一段新闻，<br />抽出带出处的三元组。</span>
-            <span class="lp-headline-rule" aria-hidden="true"></span>
+    <main id="lp-main" class="gl-main">
+      <!-- ===================== 首屏 ===================== -->
+      <section ref="heroEl" class="gl-hero" data-screen aria-labelledby="gl-title">
+        <div class="gl-wrap gl-hero-inner">
+          <p class="gl-eyebrow reveal">
+            <i aria-hidden="true"></i>电子科技大学 · UESTC<i aria-hidden="true">·</i>1956 · 成都
+          </p>
+          <h1 id="gl-title" class="gl-h1 reveal">
+            从一段文字里，<br /><span class="gl-grad">看见关系。</span>
           </h1>
-
-          <div class="lp-hero-row">
-            <p class="lp-sub reveal">
-              词典与规则模板驱动的中文实体识别与关系抽取，本机运行，每条结果都能回到原文。
-            </p>
-            <div class="lp-hero-actions reveal">
-              <a class="lp-cta" href="/app">
-                进入工作台
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </a>
-              <a class="lp-cta-secondary" href="/theory">先看实现原理 <span aria-hidden="true">↗</span></a>
-            </div>
+          <p class="gl-hero-lede reveal">
+            面向中文与英文的实体识别与关系抽取系统。8 类实体、28 类关系，每条三元组都带着证据句，能一路追回原文。
+          </p>
+          <div class="gl-hero-cta reveal">
+            <a class="gl-btn gl-btn--primary" href="/app">进入工作台 <span aria-hidden="true">→</span></a>
+            <a class="gl-btn gl-btn--ghost" href="#features">看看它能做什么 <span aria-hidden="true">↓</span></a>
           </div>
+          <ul class="gl-hero-chips reveal" aria-label="核心特性">
+            <li v-for="chip in heroChips" :key="chip.label">
+              <i :style="{ background: chip.color }" aria-hidden="true"></i>{{ chip.label }}
+            </li>
+          </ul>
         </div>
+
+        <aside class="gl-float reveal" aria-hidden="true">
+          <div class="gl-float-head">
+            <span class="gl-live-dot"></span>真实抽取 · 第 1 句
+          </div>
+          <div class="gl-float-triple">
+            <b>腾讯控股</b><span class="gl-rel-pill">收购</span><b>搜狗公司</b>
+          </div>
+          <div class="gl-float-meta">
+            <span>证据句 · 置信度 0.77</span>
+            <span class="gl-float-bar"><i style="width: 77%"></i></span>
+          </div>
+          <p class="gl-float-ev">{{ heroEvidence }}</p>
+        </aside>
+
+        <div class="gl-scroll-cue" aria-hidden="true"><span>向下滚动</span><i></i></div>
       </section>
 
-      <!-- ===================== 第二屏：接口契约面板 =====================
-           【创新点 1】真实抽取结果 + 字段名/值，可调用真实接口复现。
-           独立成屏：首屏只有标题，往下翻才看到这一屏的示例。 -->
-      <section id="proof-sheet" class="lp-demo" data-screen aria-label="真实抽取示例">
-        <div class="lp-frame">
-            <div class="lp-sheet reveal" :class="{ 'is-done': runState === 'done', 'is-running': runState === 'running' }" data-ui>
-              <div class="lp-sheet-head">
-                <div>
-                  <h2 class="lp-sheet-title">{{ demo.title }}</h2>
-                </div>
-                <div class="lp-sheet-actions">
-                  <span class="lp-cap lp-sheet-count">
-                    {{ demo.stats.char_count }} 字 · {{ demo.stats.sentence_count }} 句 ·
-                    {{ demo.stats.entity_count }} 实体 · {{ demo.stats.relation_count }} 关系
+      <!-- ===================== 滚动分镜：五个功能 ===================== -->
+      <section id="features" ref="storyEl" class="gl-story" aria-label="功能介绍">
+        <article
+          v-for="(ch, i) in chapters"
+          :key="ch.id"
+          :id="ch.id"
+          class="gl-chapter"
+          :data-chapter="i"
+          :aria-labelledby="`${ch.id}-title`"
+        >
+          <div class="gl-wrap gl-chapter-inner">
+            <div class="gl-chapter-copy">
+              <p class="gl-step reveal"><span>{{ ch.step }}</span><i></i>{{ ch.kicker }} / 05</p>
+              <h2 :id="`${ch.id}-title`" class="gl-h2 reveal">{{ ch.title }}</h2>
+              <p class="gl-chapter-lede reveal">{{ ch.desc }}</p>
+              <ul class="gl-points reveal">
+                <li v-for="point in ch.points" :key="point">{{ point }}</li>
+              </ul>
+            </div>
+
+            <div class="gl-demo-card reveal" :class="`gl-demo--${ch.demo}`">
+              <template v-if="ch.demo === 'entities'">
+                <div class="gl-card-head"><span>原文 · 实体高亮</span><span class="gl-tag">8 类</span></div>
+                <div class="gl-ec-row">
+                  <span
+                    v-for="e in entityChips"
+                    :key="`${e.label}-${e.text}`"
+                    class="gl-ec"
+                    :style="{ '--c': e.color }"
+                  >
+                    <i aria-hidden="true"></i>{{ e.text }}<em>{{ e.label }}</em>
                   </span>
-                  <button
-                    class="lp-run"
-                    type="button"
-                    :disabled="runState === 'running'"
-                    :aria-label="runState === 'running' ? '正在请求接口' : '调用 /api/extract 重新抽取'"
-                    @click="runLiveExtract"
-                  >
-                    {{ runState === 'running' ? '正在请求…' : '调用接口重跑' }}
-                  </button>
                 </div>
-              </div>
+                <p class="gl-card-foot">示例取自真实 Demo：不同类型对应不同颜色，正文高亮与右侧清单联动</p>
+              </template>
 
-              <div class="lp-sheet-body">
-                <!-- 原文：逐句，实体用红笔标记 -->
-                <div class="lp-original">
-                  <span class="lp-sent-marker" :style="{ transform: `translateY(${sentMarkerY}px)` }" aria-hidden="true"></span>
-                  <button
-                    v-for="s in sentences"
-                    :key="s.index"
-                    :ref="(el) => setSentRef(el, s.index)"
-                    class="lp-sent"
-                    :class="{ 'is-active': activeSentence === s.index }"
-                    type="button"
-                    :aria-pressed="activeSentence === s.index"
-                    :aria-label="`第 ${s.index + 1} 句，抽出 ${relationsFor(s.index).length} 条关系`"
-                    @click="activeSentence = s.index"
-                  >
-                    <span class="lp-sent-no lp-cap">{{ s.index + 1 }}</span>
-                    <span class="lp-sent-text">
-                      <template v-for="(frag, fi) in fragmentsFor(s)" :key="fi">
-                        <mark v-if="frag.type === 'ent'" class="lp-ent" :title="`${frag.label}：${frag.text}`">{{ frag.text }}</mark>
-                        <template v-else>{{ frag.text }}</template>
-                      </template>
-                    </span>
-                    <span v-if="relationsFor(s.index).length" class="lp-sent-count lp-cap">
-                      {{ relationsFor(s.index).length }} 条
-                    </span>
-                  </button>
+              <template v-else-if="ch.demo === 'relation'">
+                <div class="gl-card-head"><span>三元组 · 置信度</span><span class="gl-tag">28 类</span></div>
+                <ul class="gl-triples">
+                  <li v-for="r in relationRows" :key="`${r.head}-${r.label}-${r.tail}`">
+                    <b>{{ r.head }}</b>
+                    <span class="gl-rel-pill">{{ r.label }}</span>
+                    <b>{{ r.tail }}</b>
+                    <em class="gl-conf">{{ r.confidence.toFixed(2) }}</em>
+                  </li>
+                </ul>
+                <p class="gl-card-foot">句式模板与触发词锚定 → 类型约束校验 → 输出带证据句的三元组</p>
+              </template>
+
+              <template v-else-if="ch.demo === 'evidence'">
+                <div class="gl-card-head">
+                  <span>证据句</span>
+                  <span class="gl-tag gl-tag--gold">{{ evidenceRel.label }} · {{ evidenceRel.confidence.toFixed(2) }}</span>
                 </div>
+                <p class="gl-ev-sentence">
+                  <template v-for="(part, pi) in evidenceParts" :key="pi">
+                    <mark v-if="part.mark">{{ part.text }}</mark>
+                    <template v-else>{{ part.text }}</template>
+                  </template>
+                </p>
+                <dl class="gl-ev-meta">
+                  <div><dt>触发词</dt><dd>{{ evidenceRel.trigger }}</dd></div>
+                  <div><dt>解释链</dt><dd>句式模板 → 类型校验 → 触发词命中 → 置信度合成</dd></div>
+                  <div><dt>位置</dt><dd>第 {{ (evidenceRel.sentence_index ?? 0) + 1 }} 句 · 可点击回跳原文</dd></div>
+                </dl>
+              </template>
 
-                <!-- 结果字段：这一句抽出了什么，字段名与 API 返回一致 -->
-                <aside class="lp-margin" aria-live="polite">
-                  <p class="lp-cap lp-margin-label">第 {{ activeSentence + 1 }} 句 · 输出字段</p>
-                  <Transition name="lp-field-swap" mode="out-in">
-                    <div :key="activeSentence" class="lp-margin-content">
-                      <p v-if="!relationsFor(activeSentence).length" class="lp-margin-empty">
-                        这句没有匹配到关系模板。
-                      </p>
-                      <div v-for="(rel, ri) in relationsFor(activeSentence)" :key="ri" class="lp-note">
-                        <p class="lp-note-triple">
-                          <b>{{ rel.head }}</b>
-                          <span class="lp-note-rel">{{ rel.label }}</span>
-                          <b>{{ rel.tail }}</b>
-                        </p>
-                        <dl class="lp-fields lp-cap">
-                          <div><dt>relation</dt><dd>{{ rel.key }}</dd></div>
-                          <div><dt>confidence</dt><dd>{{ rel.confidence.toFixed(2) }}</dd></div>
-                          <div><dt>trigger</dt><dd>「{{ rel.trigger }}」</dd></div>
-                          <div><dt>sentence_index</dt><dd>{{ rel.sentence_index }}</dd></div>
-                          <div><dt>evidence</dt><dd>{{ rel.evidence }}</dd></div>
-                        </dl>
-                      </div>
-                    </div>
-                  </Transition>
-                </aside>
-              </div>
-
-              <p v-if="runState === 'error'" class="lp-inline-error" role="alert">
-                接口未响应（{{ runError }}），当前显示的是内置示例结果。
-              </p>
-              <p v-else-if="runState === 'done'" class="lp-inline-ok" role="status">
-                HTTP {{ runMeta?.status }} · {{ runMeta?.sentences }} 句 · {{ runMeta?.relations }} 关系 · {{ runMeta?.ms }} ms
-              </p>
-            </div>
-          </div>
-      </section>
-
-      <!-- ===================== 价值段：主视觉接替深色锚点 ===================== -->
-      <section id="closing" class="lp-section lp-closesec" data-screen aria-label="产品主张">
-        <div class="lp-frame">
-          <div class="lp-close-copy reveal">
-            <h2 class="lp-h2">每一条关系，都能回到原文</h2>
-            <p class="lp-body">粘一段中文或英文消息进来，拿回可核对的实体、关系与证据句。点开任意一条，就能看见它从哪句话来。</p>
-            <a class="lp-close-link" href="#method">看它怎么工作 <span aria-hidden="true">↓</span></a>
-            <p class="lp-cap lp-close-note">全程本机处理 · 无需联网</p>
-          </div>
-
-          <!-- 校样批注主视觉：纯 CSS 几何，无 AI 生成图、无伪文字。
-               纸色虚线是原文，朱圈是批注，节点连线是抽出的关系。 -->
-          <div class="lp-proof" aria-hidden="true">
-            <span class="lp-proof-row" style="--y: 32px; --w: 212px"></span>
-            <span class="lp-proof-row" style="--y: 60px; --w: 184px"></span>
-            <span class="lp-proof-row" style="--y: 88px; --w: 220px"></span>
-            <span class="lp-proof-row" style="--y: 116px; --w: 164px"></span>
-            <span class="lp-proof-row" style="--y: 144px; --w: 196px"></span>
-            <span class="lp-proof-mark"></span>
-            <span class="lp-proof-circle"></span>
-            <span class="lp-proof-lead"></span>
-            <span class="lp-proof-line lp-proof-line-a"></span>
-            <span class="lp-proof-line lp-proof-line-b"></span>
-            <span class="lp-proof-node lp-proof-node-a"></span>
-            <span class="lp-proof-node lp-proof-node-b"></span>
-            <span class="lp-proof-node lp-proof-node-c"></span>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 能力：常驻详情切换器（点击固定，不再随鼠标消失） ===================== -->
-      <section id="capabilities" class="lp-section lp-capabilities" data-screen aria-labelledby="lp-cap-title">
-        <div class="lp-frame">
-          <div class="lp-sec-head reveal">
-            <h2 id="lp-cap-title" class="lp-h2">能力</h2>
-          </div>
-
-          <div class="lp-cap-layout" data-ui>
-            <div class="lp-cap-nav">
-              <label class="lp-cap-search">
-                <span class="lp-sr">筛选能力</span>
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.6" />
-                  <path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                </svg>
-                <input
-                  v-model="query"
-                  type="search"
-                  placeholder="筛选"
-                  autocomplete="off"
-                  aria-describedby="lp-cap-hint"
-                  @keydown.down.prevent="moveSelection(1)"
-                  @keydown.up.prevent="moveSelection(-1)"
-                />
-              </label>
-              <p id="lp-cap-hint" class="lp-sr">上下方向键切换能力，右侧详情会同步更新。</p>
-
-              <div class="lp-cap-list">
-                <span class="lp-cap-marker" :style="{ transform: `translateY(${capIndicatorY}px)` }" aria-hidden="true"></span>
-                <button
-                  v-for="(item, i) in filtered"
-                  :key="item.name"
-                  :ref="(el) => setCapRef(el, i)"
-                  class="lp-cap-item reveal"
-                  :class="{ 'is-selected': i === selected }"
-                  type="button"
-                  :aria-pressed="i === selected"
-                  @click="selected = i"
-                >
-                  <span class="lp-cap-name">{{ item.name }}</span>
-                  <span class="lp-cap-fact lp-cap">{{ item.fact }}</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="lp-cap-panel reveal" aria-live="polite">
-              <Transition name="lp-cap-swap" mode="out-in">
-                <div v-if="filtered.length" :key="selected" class="lp-cap-detail">
-                  <div class="lp-cap-heading">
-                    <h3 class="lp-cap-title">{{ filtered[selected].name }}</h3>
-                    <span class="lp-cap-fact-inline lp-cap">{{ filtered[selected].fact }}</span>
+              <template v-else-if="ch.demo === 'bilingual'">
+                <div class="gl-card-head"><span>双语输出 · 同一 schema</span><span class="gl-tag">auto</span></div>
+                <div class="gl-bi-grid">
+                  <div class="gl-bi">
+                    <p class="gl-bi-tag">中文 · 规则引擎</p>
+                    <p class="gl-bi-triple"><b>搜狗公司</b><span>成立于</span><b>2004年</b></p>
+                    <p class="gl-bi-sent">搜狗公司成立于2004年，总部位于北京。</p>
                   </div>
-                  <span class="lp-cap-rule" aria-hidden="true"></span>
-                  <p class="lp-cap-text lp-body">{{ filtered[selected].detail }}</p>
-                  <a class="lp-cap-link" href="/app">在工作台使用 <span aria-hidden="true">→</span></a>
-                </div>
-                <div v-else key="cap-empty" class="lp-cap-detail">
-                  <h3 class="lp-cap-title">没有匹配项</h3>
-                  <p class="lp-cap-text lp-body">清空筛选即可返回完整列表。</p>
-                </div>
-              </Transition>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===================== 结果看板：真实三元组 ===================== -->
-      <section class="lp-section lp-board-sec" data-screen aria-labelledby="lp-board-title">
-        <div class="lp-frame">
-          <div class="lp-sec-head reveal">
-            <h2 id="lp-board-title" class="lp-h2">真实输出样例</h2>
-          </div>
-
-          <div class="lp-board" data-ui>
-            <div
-              v-for="(rel, i) in demo.relations"
-              :key="`${rel.key}-${i}`"
-              class="lp-board-row reveal"
-              :class="{ 'is-open': openRow === i }"
-            >
-              <button
-                class="lp-board-btn"
-                type="button"
-                :aria-expanded="openRow === i"
-                :aria-controls="`lp-board-detail-${i}`"
-                @click="toggleRow(i)"
-              >
-                <span class="lp-board-head">{{ rel.head }}</span>
-                <span class="lp-board-rel" :style="{ '--rel-color': rel.color }">{{ rel.label }}</span>
-                <span class="lp-board-tail">{{ rel.tail }}</span>
-                <span class="lp-board-conf lp-cap">{{ rel.confidence.toFixed(2) }}</span>
-                <span class="lp-board-sent lp-cap">第 {{ rel.sentence_index + 1 }} 句</span>
-                <span class="lp-board-mark" aria-hidden="true"></span>
-              </button>
-              <div
-                :id="`lp-board-detail-${i}`"
-                class="lp-board-detail"
-                :class="{ 'is-open': openRow === i }"
-                :aria-hidden="openRow === i ? 'false' : 'true'"
-              >
-                <div class="lp-board-detail-inner">
-                  <div class="lp-board-detail-body">
-                    <p class="lp-cap">证据句</p>
-                    <p class="lp-body">{{ rel.evidence }}</p>
-                    <div class="lp-board-meta lp-cap">
-                      <span>触发词「{{ rel.trigger }}」</span>
-                      <span>规则类型 {{ rel.key }}</span>
-                      <span>第 {{ rel.sentence_index + 1 }} 句</span>
-                    </div>
+                  <div class="gl-bi">
+                    <p class="gl-bi-tag">English · spaCy</p>
+                    <p class="gl-bi-triple"><b>Apple</b><span>acquired</span><b>Sogou Inc.</b></p>
+                    <p class="gl-bi-sent">Apple acquired Sogou Inc. in 2021.</p>
                   </div>
                 </div>
-              </div>
+              </template>
+
+              <template v-else>
+                <div class="gl-card-head"><span>导出与校正</span><span class="gl-tag">6 种格式</span></div>
+                <div class="gl-fmt-row">
+                  <span v-for="f in formats" :key="f">{{ f }}</span>
+                </div>
+                <div class="gl-edit-row">
+                  <span class="gl-edit-tag">人工校正</span>
+                  <span>搜狗公司</span><i>成立于</i><span>2004年</span>
+                  <em>已写回历史</em>
+                </div>
+                <p class="gl-card-foot">撤销 / 重做 / 另存副本；历史记录支持全文检索与复现</p>
+              </template>
             </div>
           </div>
+        </article>
+      </section>
+
+      <!-- ===================== Bento 功能矩阵 ===================== -->
+      <section id="bento" class="gl-sec gl-bento-sec" data-screen aria-labelledby="gl-bento-title">
+        <div class="gl-wrap">
+          <header class="gl-sec-head reveal">
+            <p class="gl-kicker">功能一览</p>
+            <h2 id="gl-bento-title" class="gl-h2">不止抽关系，<br />是一套能落地的工作流。</h2>
+            <p class="gl-sec-sub">从输入、抽取到核对、校正、导出，每一步都围绕「可信」做设计。</p>
+          </header>
+
+          <div class="gl-bento">
+            <article class="gl-bcard gl-bcard--rel reveal" @pointermove="onCardMove">
+              <p class="gl-bcard-label">关系与实体</p>
+              <p class="gl-bcard-big"><strong>28</strong><span>类关系</span><i></i><strong>8</strong><span>类实体</span></p>
+              <div class="gl-rel-cloud">
+                <p class="gl-rel-group">
+                  <em>商业关系 19</em>
+                  <span v-for="r in bizRelations" :key="r">{{ r }}</span>
+                </p>
+                <p class="gl-rel-group">
+                  <em>日常关系 9</em>
+                  <span v-for="r in dailyRelations" :key="r">{{ r }}</span>
+                </p>
+              </div>
+            </article>
+
+            <article class="gl-bcard gl-bcard--ev reveal" @pointermove="onCardMove">
+              <p class="gl-bcard-label">可解释性</p>
+              <h3 class="gl-bcard-title">每条关系都能回到原文</h3>
+              <p class="gl-bcard-text">点开任意三元组，证据句高亮、触发词与模板骨架摊开，四步判定链说明它为什么被抽出来。</p>
+              <div class="gl-ev-visual" aria-hidden="true">
+                <span>腾讯控股</span><i>收购</i><span>搜狗公司</span>
+                <em>证据句 · 置信度 0.77</em>
+              </div>
+            </article>
+
+            <article class="gl-bcard gl-bcard--sm reveal" @pointermove="onCardMove">
+              <p class="gl-bcard-label">双引擎</p>
+              <h3 class="gl-bcard-title">中文英文，一套输出</h3>
+              <p class="gl-bcard-text">中文词典 + 触发词规则，英文 spaCy 依存句法；自动识别语言，两边字段逐项对齐。</p>
+              <p class="gl-lang-badges"><span>自动识别</span><span>中文</span><span>English</span></p>
+            </article>
+
+            <article class="gl-bcard gl-bcard--sm reveal" @pointermove="onCardMove">
+              <p class="gl-bcard-label">人工校正</p>
+              <h3 class="gl-bcard-title">改得了。</h3>
+              <p class="gl-bcard-text">三元组增删改、撤销重做，实体边界与类型单独校正，保存写回历史并标注人工来源。</p>
+              <p class="gl-key-hint"><kbd>Ctrl</kbd> + <kbd>Z</kbd><span>撤销</span></p>
+            </article>
+
+            <article class="gl-bcard gl-bcard--sm reveal" @pointermove="onCardMove">
+              <p class="gl-bcard-label">导出</p>
+              <h3 class="gl-bcard-title">也带得走。</h3>
+              <div class="gl-fmt-row gl-fmt-row--tight">
+                <span v-for="f in formats" :key="f">{{ f }}</span>
+              </div>
+            </article>
+
+            <article class="gl-bcard gl-bcard--half reveal" @pointermove="onCardMove">
+              <p class="gl-bcard-label">历史记录</p>
+              <h3 class="gl-bcard-title">写过的东西，搜得到</h3>
+              <p class="gl-bcard-text">SQLite 持久化 + FTS5 全文检索，分页、载入复现、单条删除；示例预览不落库，只有主动抽取才入库。</p>
+              <div class="gl-search-mock" aria-hidden="true"><i></i>搜「搜狗」<span>3 条记录</span></div>
+            </article>
+
+            <article class="gl-bcard gl-bcard--half reveal" @pointermove="onCardMove">
+              <p class="gl-bcard-label">隐私与部署</p>
+              <h3 class="gl-bcard-title">全程本机处理</h3>
+              <p class="gl-bcard-text">文本、规则与结果都在本机，没有云端模型调用，断网也能完整运行；单端口即可本地启动。</p>
+              <p class="gl-privacy"><strong>0</strong><span>次云端调用</span><i></i><span>本机 SQLite</span></p>
+            </article>
+          </div>
         </div>
       </section>
 
-      <!-- ===================== 原理：散乱 → 收束 → 有序 ===================== -->
-      <section id="method" class="lp-section lp-method" data-screen aria-labelledby="lp-method-title">
-        <div class="lp-frame">
-          <div class="lp-sec-head reveal">
-            <h2 id="lp-method-title" class="lp-h2">处理流程</h2>
-          </div>
+      <!-- ===================== 评测数字 ===================== -->
+      <section id="numbers" class="gl-sec gl-numbers-sec" data-screen aria-labelledby="gl-numbers-title">
+        <div class="gl-wrap">
+          <header class="gl-sec-head reveal">
+            <p class="gl-kicker">可验证的评测</p>
+            <h2 id="gl-numbers-title" class="gl-h2">不是自说自话，<br />数字可以复现。</h2>
+            <p class="gl-sec-sub">评测脚本放在仓库里，一条命令就能在本机重跑，指标不靠界面展示。</p>
+          </header>
 
-          <div class="lp-diagram reveal" aria-hidden="true">
-            <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid meet" role="presentation">
-              <g class="lp-dots lp-dots-scatter">
-                <rect
-                  v-for="(d, i) in dots.scatter"
-                  :key="`s${i}`"
-                  :x="d.x"
-                  :y="d.y"
-                  :width="d.w"
-                  :height="d.h"
-                  :fill="d.fill"
-                  rx="1"
-                />
-              </g>
-              <g class="lp-dots lp-dots-converge">
-                <rect
-                  v-for="(d, i) in dots.converge"
-                  :key="`c${i}`"
-                  :x="d.x"
-                  :y="d.y"
-                  :width="d.w"
-                  :height="d.h"
-                  :fill="d.fill"
-                  rx="1"
-                />
-              </g>
-              <g class="lp-dots lp-dots-ordered">
-                <rect
-                  v-for="(d, i) in dots.ordered"
-                  :key="`o${i}`"
-                  :x="d.x"
-                  :y="d.y"
-                  :width="d.w"
-                  :height="d.h"
-                  :fill="d.fill"
-                  rx="1"
-                />
-              </g>
-            </svg>
-          </div>
-
-          <div class="lp-method-cols">
-            <div v-for="step in methodSteps" :key="step.name" class="lp-method-col reveal">
-              <h3 class="lp-h3">{{ step.name }}</h3>
-              <p class="lp-body">{{ step.detail }}</p>
+          <div class="gl-stats">
+            <div v-for="(s, i) in stats" :key="s.label" class="gl-stat reveal">
+              <p class="gl-stat-value">{{ statText(i) }}</p>
+              <p class="gl-stat-label">{{ s.label }}</p>
+              <p class="gl-stat-note">{{ s.note }}</p>
             </div>
           </div>
+          <p class="gl-stat-foot reveal">
+            金标准 22 篇 / 80 条三元组 · P 0.974 / R 0.938 / F1 0.955 / Macro-F1 0.972 · 通用矩阵 145/145 · pytest 162 passed
+          </p>
         </div>
       </section>
 
-      <!-- ===================== 界面一览：四张真实截图 ===================== -->
-      <section class="lp-section lp-views" data-screen aria-labelledby="lp-views-title">
-        <div class="lp-frame">
-          <div class="lp-sec-head reveal">
-            <h2 id="lp-views-title" class="lp-h2">工作台的四个视图</h2>
-          </div>
-          <div class="lp-view-grid">
-            <figure v-for="v in views" :key="v.src" class="lp-view reveal">
-              <div class="lp-view-img" :style="{ '--ix': v.x, '--iy': v.y }">
-                <img :src="v.src" :alt="v.alt" width="1440" height="900" loading="lazy" />
-              </div>
-              <figcaption class="lp-cap">{{ v.caption }}</figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
+      <!-- ===================== 工作台四视图 ===================== -->
+      <section id="demo" class="gl-sec gl-demo-sec" data-screen aria-labelledby="gl-demo-title">
+        <div class="gl-wrap">
+          <header class="gl-sec-head reveal">
+            <p class="gl-kicker">工作台</p>
+            <h2 id="gl-demo-title" class="gl-h2">一个工作台，<br />四种看法。</h2>
+            <p class="gl-sec-sub">实体标注、三元组、关系图谱、统计洞察，同一份结果的四个侧面，互相联动。</p>
+          </header>
 
-      <!-- ===================== 边界说明：诚实的 risk reversal ===================== -->
-      <section id="scope" class="lp-section lp-scope" data-screen aria-labelledby="lp-scope-title">
-        <!-- 卡片自己带 rotate(-1deg)，显现挂在外层 frame 上，两层 transform 不打架 -->
-        <div class="lp-frame reveal">
-          <div class="lp-scope-card">
-            <h2 id="lp-scope-title" class="lp-h3">适用范围与已知限制</h2>
-            <div class="lp-scope-cols">
-              <div>
-                <p class="lp-cap lp-scope-label">适合</p>
-                <ul>
-                  <li v-for="x in scopeYes" :key="x" class="lp-body">{{ x }}</li>
-                </ul>
-              </div>
-              <div>
-                <p class="lp-cap lp-scope-label">尚不支持</p>
-                <ul>
-                  <li v-for="x in scopeNo" :key="x" class="lp-body">{{ x }}</li>
-                </ul>
-              </div>
+          <div class="gl-tabs reveal" role="tablist" aria-label="工作台视图">
+            <button
+              v-for="(v, i) in views"
+              :key="v.id"
+              class="gl-tab"
+              :class="{ 'is-active': activeView === i }"
+              type="button"
+              role="tab"
+              :aria-selected="activeView === i ? 'true' : 'false'"
+              @click="activeView = i"
+            >{{ v.label }}</button>
+          </div>
+
+          <div class="gl-window reveal">
+            <div class="gl-window-bar" aria-hidden="true">
+              <span class="gl-dots"><i></i><i></i><i></i></span>
+              <span class="gl-url">127.0.0.1:8000/app — 关系抽取工作台</span>
+              <span class="gl-window-tag">实时</span>
             </div>
+            <Transition name="gl-fade" mode="out-in">
+              <img
+                :key="activeView"
+                class="gl-window-img"
+                :src="views[activeView].src"
+                :alt="views[activeView].alt"
+                width="1440"
+                height="900"
+                loading="lazy"
+              />
+            </Transition>
           </div>
+          <p class="gl-view-caption reveal">{{ views[activeView].caption }}</p>
         </div>
       </section>
 
-      <!-- ===================== FAQ ===================== -->
-      <section id="faq" class="lp-section lp-faq" data-screen aria-labelledby="lp-faq-title">
-        <div class="lp-frame">
-          <div class="lp-sec-head reveal">
-            <h2 id="lp-faq-title" class="lp-h2">常见问题</h2>
-          </div>
-          <div class="lp-faq-stack">
+      <!-- ===================== 常见问题 ===================== -->
+      <section id="faq" class="gl-sec gl-faq-sec" data-screen aria-labelledby="gl-faq-title">
+        <div class="gl-wrap gl-faq-grid">
+          <header class="gl-sec-head reveal">
+            <p class="gl-kicker">常见问题</p>
+            <h2 id="gl-faq-title" class="gl-h2">上手之前，<br />你可能想知道。</h2>
+          </header>
+
+          <div class="gl-faq-list reveal">
             <div
               v-for="(item, i) in faqs"
-              :key="i"
-              class="lp-faq-card reveal"
+              :key="item.q"
+              class="gl-faq-item"
               :class="{ 'is-open': openFaq === i }"
             >
               <button
-                class="lp-faq-q"
+                class="gl-faq-q"
                 type="button"
-                :aria-expanded="openFaq === i"
-                :aria-controls="`lp-faq-a-${i}`"
+                :aria-expanded="openFaq === i ? 'true' : 'false'"
+                :aria-controls="`gl-faq-a-${i}`"
+                :id="`gl-faq-q-${i}`"
                 @click="toggleFaq(i)"
               >
-                <span class="lp-faq-topic lp-cap">{{ item.topic }}</span>
-                <span class="lp-faq-text">{{ item.q }}</span>
-                <span class="lp-faq-sign" aria-hidden="true">{{ openFaq === i ? '−' : '+' }}</span>
+                <span class="gl-faq-index">0{{ i + 1 }}</span>
+                <span class="gl-faq-text">{{ item.q }}</span>
+                <span class="gl-faq-mark" aria-hidden="true"></span>
               </button>
               <div
-                :id="`lp-faq-a-${i}`"
-                class="lp-faq-a"
-                :class="{ 'is-open': openFaq === i }"
+                :id="`gl-faq-a-${i}`"
+                class="gl-faq-a"
+                role="region"
+                :aria-labelledby="`gl-faq-q-${i}`"
                 :aria-hidden="openFaq === i ? 'false' : 'true'"
               >
-                <div class="lp-faq-a-inner">
-                  <p class="lp-body">{{ item.a }}</p>
-                </div>
+                <div class="gl-faq-a-inner"><p>{{ item.a }}</p></div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- ===================== 结尾 CTA：整条就是一个按钮 ===================== -->
-      <a class="lp-final" href="/app" aria-label="进入工作台，开始抽取">
-        <span class="lp-frame lp-final-inner">
-          <svg class="lp-final-arrow" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <path d="M12 52 52 12M22 12h30v30" stroke="currentColor" stroke-width="4" stroke-linecap="square" />
-          </svg>
-          <span class="lp-final-word">进入工作台</span>
+      <!-- ===================== 收尾 CTA ===================== -->
+      <section class="gl-cta" data-screen aria-labelledby="gl-cta-title">
+        <span
+          v-for="(leaf, i) in ctaLeaves"
+          :key="i"
+          class="gl-cta-leaf"
+          :style="leaf.style"
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 100 100"><path d="M50 94 50 56C20 56 5 32 20 12c16 8 26 24 30 38 4-14 14-30 30-38 15 20 0 44-30 44Z" /></svg>
         </span>
-      </a>
+        <div class="gl-wrap gl-cta-inner reveal">
+          <p class="gl-kicker">开始使用</p>
+          <h2 id="gl-cta-title" class="gl-cta-title">现在，贴一段新闻试试。</h2>
+          <p class="gl-cta-sub">无需注册 · 打开即用 · 数据只保存在本机</p>
+          <a class="gl-btn gl-btn--primary gl-btn--big" href="/app">进入工作台 <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
     </main>
 
-    <!-- ===================== 页脚：品牌名作为收尾大字 ===================== -->
-    <footer class="lp-footer">
-      <div class="lp-frame">
-        <div class="lp-footer-top">
-          <p class="lp-cap">中英实体识别 · 关系抽取 · 证据回指</p>
-          <a class="lp-cap" href="#lp-main">回到顶部 ↑</a>
+    <!-- ===================== 页脚：成电身份 ===================== -->
+    <footer class="gl-footer">
+      <div class="gl-wrap gl-footer-grid">
+        <div class="gl-footer-brand">
+          <img class="gl-footer-logo" src="/uestc-logo.png" alt="电子科技大学校徽" width="64" height="64" loading="lazy" />
+          <div>
+            <p class="gl-footer-school">电子科技大学</p>
+            <p class="gl-footer-en">University of Electronic Science and Technology of China</p>
+            <p class="gl-footer-motto">求实求真 · 大气大为<span>1956 · 成都</span></p>
+          </div>
         </div>
-        <p class="lp-footer-word">文本关系抽取系统</p>
-        <div class="lp-footer-meta lp-cap">
-          <span>全程本机处理 · 无需联网</span>
-          <span><a href="/app">进入工作台 →</a></span>
+        <div class="gl-footer-cols">
+          <div>
+            <p class="gl-fh">产品</p>
+            <a href="/app">抽取工作台</a>
+            <a href="/theory">原理说明</a>
+            <a href="#features">功能介绍</a>
+            <a href="#numbers">评测指标</a>
+          </div>
+          <div>
+            <p class="gl-fh">技术</p>
+            <span>Vue 3 · Three.js</span>
+            <span>FastAPI · SQLite</span>
+            <span>spaCy · 规则引擎</span>
+            <span>本机离线运行</span>
+          </div>
         </div>
+      </div>
+      <div class="gl-wrap gl-footer-bottom">
+        <span>© 2026 文本关系抽取系统 · UESTC</span>
+        <span>每条关系，都能回到原文那一句</span>
       </div>
     </footer>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
-import BrandMark from './BrandMark.vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useReveal } from '../composables/useReveal'
 import demoData from '../data/landing-demo.json'
 
-/* ------------------------------------------------------------------
-   真实数据：全部来自 backend/eval/gold.json、REPORT.md 与 pipeline 输出
-   ------------------------------------------------------------------ */
 const demo = demoData.sample
-const menuId = 'lp-nav-links'
+const menuId = 'gl-nav-links'
 
+/* ------------------------------------------------------------------
+   文案与真实示例数据
+   ------------------------------------------------------------------ */
 const navItems = [
-  { label: '能力', href: '#capabilities' },
-  { label: '流程', href: '#method' },
-  { label: '边界', href: '#scope' },
+  { label: '功能', href: '#features' },
+  { label: '能力', href: '#bento' },
+  { label: '评测', href: '#numbers' },
+  { label: '工作台', href: '#demo' },
   { label: '常见问题', href: '#faq' },
 ]
 
-const capabilities = [
-  { name: '实体标注', fact: '8 类实体', detail: '人物、组织机构、地理位置、时间、金额、产品技术、概念、属性。正文彩色高亮，右侧清单可按类型显隐，点实体反向定位。' },
-  { name: '关系三元组', fact: '28 类关系', detail: '输出头实体、关系、尾实体，并附置信度、触发词、证据句与所用规则。支持按类型、置信度和关键词筛选。' },
-  { name: '证据链穿透', fact: '一次点击', detail: '三元组行的「原文」按钮跳回实体标注并高亮证据句；图谱节点下钻到三元组；统计页句子行同样可定位。' },
-  { name: '关系图谱', fact: '2 种布局', detail: 'ECharts 力导向与环形布局，可拖拽、缩放、合并同义实体，点节点即可查看含该实体的全部关系。' },
-  { name: '统计洞察', fact: '4 类图表', detail: '实体类型分布、关系类型分布、句级关系数与全库累计，句子明细可直接点开定位原文。' },
-  { name: '编码识别', fact: '4 种编码', detail: '上传 UTF-8、GB18030、UTF-16、BIG5 文本时逐个解码并按字符分布打分取最优，不再静默产生乱码。' },
-  { name: '结果导出', fact: '4 种格式', detail: 'CSV 带 BOM 可直接用 Excel 打开，另有完整 JSON、Markdown 分析报告与图谱 PNG。' },
-  { name: '历史复现', fact: 'SQLite 持久化', detail: '主动抽取或点「存入历史」才写库，支持检索、载入复现、单条删除与一键清空；初始示例只作预览不入库。' },
-  { name: '人工校正', fact: '可写回', detail: '三元组表格里能改、能删、能新增；点「保存校正」写回历史记录，手工录入的行会标上「人工」。' },
+const heroChips = [
+  { label: '8 类实体', color: '#3f8cff' },
+  { label: '28 类关系', color: '#ff6a3d' },
+  { label: '中英双引擎', color: '#f3bf5c' },
+  { label: '全程本机', color: '#38d6b0' },
 ]
 
-const methodSteps = [
-  { name: '分句', detail: '按中文标点切出句子并记录起止偏移，后续所有结果都用这个偏移回指原文，不做字符串模糊匹配。' },
-  { name: '识别', detail: 'jieba 分词叠加实体词典与正则，识别 8 类实体；机构名递归剥离后缀做归一，重叠候选按置信度消解。' },
-  { name: '匹配', detail: '触发词与句式模板按类型约束配对，附带轻量指代消解与主语链继承，输出带证据句的三元组。' },
+const chapters = [
+  {
+    id: 'ch-entity', step: '01', kicker: '识别', demo: 'entities',
+    title: '先认出谁是谁',
+    desc: '人物、组织机构、地理位置、时间、金额、产品技术、概念、属性，8 类实体逐字高亮。原文里每一个名字，都不会被当成普通文本滑过去。',
+    points: ['词典 + 词法规则 + 上下文线索', '机构名自动剥离后缀做归一', '可按类型显隐，点实体反查原文'],
+  },
+  {
+    id: 'ch-relation', step: '02', kicker: '抽取', demo: 'relation',
+    title: '再连出关系',
+    desc: '28 类关系覆盖 19 类商业关系与 9 类日常关系——收购、投资、任职、合作、签约，也包括喜欢、居住、亲属与属性。每条结果都带置信度与触发词。',
+    points: ['句式模板 + 触发词双向锚定', '轻量指代消解与主语链继承', '一次输出 8 类实体 / 28 类关系'],
+  },
+  {
+    id: 'ch-evidence', step: '03', kicker: '追溯', demo: 'evidence',
+    title: '每条关系都有出处',
+    desc: '点开任意一条三元组，直接跳回证据句并高亮；命中策略、触发词、模板骨架与置信度构成全部摊开。不是黑盒打分，是可逐条核对的依据。',
+    points: ['证据句与三元组双向联动', '四步判定链解释「为什么抽出来」', '人工校正可写回历史记录'],
+  },
+  {
+    id: 'ch-bilingual', step: '04', kicker: '双语', demo: 'bilingual',
+    title: '中文英文，一套输出',
+    desc: '中文走自研词典与触发词规则，英文走 spaCy NER 与依存句法；两边输出完全相同的三元组 schema。自动识别语言，也可以手动覆盖。',
+    points: ['自动识别按 CJK 占比分流，结果可复现', '中英实体、关系、解释字段逐项对齐', '英文被动句方向不倒挂'],
+  },
+  {
+    id: 'ch-output', step: '05', kicker: '闭环', demo: 'export',
+    title: '改得了，也带得走',
+    desc: '三元组可增删改并撤销重做，实体边界与类型能单独校正；结果可导出成六种格式，历史记录支持全文检索与一键复现。',
+    points: ['CSV 带 BOM，Excel 打开不乱码', 'GraphML / Cypher 直接进 Gephi、Neo4j', '历史记录 FTS5 检索与复现'],
+  },
 ]
 
-// 同一批截图用不同取景，避免四张都停在「抽取结果」顶部
+const seenEntities = new Set()
+const entityChips = demo.entities
+  .filter((e) => {
+    const key = `${e.label}:${e.text}`
+    if (seenEntities.has(key)) return false
+    seenEntities.add(key)
+    return true
+  })
+  .slice(0, 7)
+  .map((e) => ({ text: e.text, label: e.label, color: e.color }))
+
+const pickRelation = (label, head) =>
+  demo.relations.find((r) => r.label === label && (!head || r.head === head)) || null
+
+const relationRows = [
+  pickRelation('收购'),
+  pickRelation('任职于', '王小川'),
+  pickRelation('总部位于'),
+].filter(Boolean)
+
+const evidenceRel = pickRelation('收购') || demo.relations[0]
+const heroEvidence = evidenceRel.evidence
+
+const evidenceParts = (() => {
+  const text = evidenceRel.evidence || ''
+  const trigger = evidenceRel.trigger || ''
+  const idx = trigger ? text.indexOf(trigger) : -1
+  if (idx < 0) return [{ text, mark: false }]
+  return [
+    { text: text.slice(0, idx), mark: false },
+    { text: trigger, mark: true },
+    { text: text.slice(idx + trigger.length), mark: false },
+  ].filter((p) => p.text)
+})()
+
+const formats = ['CSV', 'JSON', 'Markdown', 'GraphML', 'Neo4j Cypher', 'PNG']
+
+const bizRelations = [
+  '收购', '投资', '控股', '子公司', '任职于', '任命', '总部位于', '位于', '创立', '成立于',
+  '毕业于', '出生于', '合作', '竞争', '供应', '签署协议', '诉讼', '发布', '隶属于',
+]
+const dailyRelations = ['喜欢', '居住在', '创作', '亲属', '动作', '社交', '就读', '是', '属性']
+
+const stats = [
+  { value: 0.955, decimals: 3, suffix: '', label: '金标准 F1', note: '22 篇 / 80 条三元组 · P 0.974 / R 0.938' },
+  { value: 145, decimals: 0, suffix: '/145', label: '通用句式矩阵', note: '日常 / 口语 / 边界负例全覆盖' },
+  { value: 28, decimals: 0, suffix: ' 类', label: '关系类型', note: '19 类商业关系 + 9 类日常关系' },
+  { value: 8, decimals: 0, suffix: ' 类', label: '实体类型', note: '人物 / 机构 / 地点 / 时间 / 金额…' },
+  { value: 0, decimals: 0, suffix: '', label: '云端调用', note: '全程本机处理，断网也能运行' },
+]
+
 const views = [
-  { src: '/media/view-entities.png', x: '-20%', y: '-8%', caption: '实体标注：正文高亮 8 类实体，右侧清单按类型显隐', alt: '实体标注视图截图，左侧为文本输入面板，中间为带实体高亮的新闻正文，右侧为实体清单' },
-  { src: '/media/view-triples.png', x: '-34%', y: '-22%', caption: '关系三元组：每行都能展开看证据句', alt: '三元组表格视图截图，含关系类型筛选、置信度三档与原文定位按钮' },
-  { src: '/media/view-graph.png', x: '-16%', y: '-30%', caption: '关系图谱：点节点下钻到对应三元组', alt: '力导向关系图谱截图，节点与连线展示实体间关系' },
-  { src: '/media/view-stats.png', x: '-24%', y: '-14%', caption: '统计洞察：分布、句级关系数与全库累计', alt: '统计洞察视图截图，含指标条、分布卡片与句子明细' },
-]
-
-const scopeYes = [
-  '中文财经与科技新闻中的显式关系',
-  '需要逐条核对出处、解释规则来源的场景',
-  '完全离线的本地部署与演示',
-  '需要把结果导出成 CSV / JSON / Markdown 继续处理',
-]
-const scopeNo = [
-  '词典未收录的小众机构名与生僻人名',
-  '跨句推理、隐式语义与反讽等需要语境推断的表达',
-  '28 类关系之外的语义（会被丢弃而非误报）',
-  '超过 13 字的机构名与单句内实体过密的远距离关系',
+  {
+    id: 'entities', label: '实体标注', src: '/media/view-entities.png',
+    caption: '正文高亮 8 类实体，右侧清单按类型显隐，点实体反向定位原文。',
+    alt: '实体标注视图截图：正文彩色高亮，右侧为实体清单',
+  },
+  {
+    id: 'triples', label: '关系三元组', src: '/media/view-triples.png',
+    caption: '按关系类型与置信度筛选，展开即见证据句与判定解释。',
+    alt: '三元组表格视图截图：含关系类型筛选、置信度与原文定位',
+  },
+  {
+    id: 'graph', label: '关系图谱', src: '/media/view-graph.png',
+    caption: '力导向与环形两种布局，点节点即可下钻到对应三元组。',
+    alt: '关系图谱视图截图：节点与连线展示实体间关系',
+  },
+  {
+    id: 'stats', label: '统计洞察', src: '/media/view-stats.png',
+    caption: '实体 / 关系分布、句级关系数与全库累计。',
+    alt: '统计洞察视图截图：分布卡片与句级关系数',
+  },
 ]
 
 const faqs = [
-  { topic: '离线', q: '需要联网吗？', a: '不需要。分句、实体识别与关系抽取全部在本机完成，没有外部 API 调用。' },
-  { topic: '数据', q: '粘贴的文字存在哪里？', a: '只写本机的 backend/data/app.db。示例仅作预览，只有主动抽取或存入历史才会落库。' },
-  { topic: '输入', q: '支持哪些文件和编码？', a: '.txt、.md、.text，单个文件不超过 2 MB，自动识别 UTF-8、GB18030、UTF-16 与 BIG5。' },
-  { topic: '边界', q: '抽错了能手动改吗？', a: '可以。三元组表格里能改、能删、能新增，点「保存校正」写回历史记录；实体的边界与类型也能单独校正。' },
-  { topic: '部署', q: '可以挂到公网吗？', a: '不建议。这是单机单用户设计，没有账号体系与权限隔离。' },
-  { topic: '入口', q: '首页和工作台怎么切换？', a: '首页在 /，工作台在 /app，原理说明在 /theory；工作台左上角品牌可返回首页。' },
+  { q: '需要联网吗？', a: '不需要。分句、实体识别与关系抽取全部在本机完成，没有云端模型调用；断网也能正常运行。' },
+  { q: '抽错了能手动改吗？', a: '可以。三元组表格里能改、能删、能新增，支持撤销重做；实体的边界与类型也能单独校正，保存后写回历史记录。' },
+  { q: '支持哪些输入？', a: '粘贴最多 20000 字的中英文文本，或上传 .txt / .md / .text / .pdf / .docx（≤ 2 MB），自动识别 UTF-8、GB18030、UTF-16 与 BIG5。' },
+  { q: '适合什么场景？', a: '中文财经与科技新闻里的显式关系、需要逐条核对出处的场景、完全离线的本地部署与演示，以及把结果导出继续处理。' },
+  { q: '数据存在哪里？', a: '只写本机的 backend/data/app.db。示例仅作预览，只有主动抽取或存入历史才会落库。' },
+]
+
+const ctaLeaves = [
+  { style: 'left: 7%; top: 16%; width: 78px; --r: -24deg; --d: 0s; --o: 0.72' },
+  { style: 'left: 17%; top: 64%; width: 46px; --r: 32deg; --d: 1.4s; --o: 0.5' },
+  { style: 'right: 9%; top: 18%; width: 92px; --r: 38deg; --d: 0.8s; --o: 0.68' },
+  { style: 'right: 20%; top: 70%; width: 42px; --r: -16deg; --d: 2s; --o: 0.46' },
+  { style: 'left: 40%; top: 9%; width: 34px; --r: 12deg; --d: 2.6s; --o: 0.4' },
+  { style: 'right: 33%; top: 82%; width: 30px; --r: -38deg; --d: 1.1s; --o: 0.42' },
 ]
 
 /* ------------------------------------------------------------------
-   接口契约面板
+   交互状态
    ------------------------------------------------------------------ */
-const sentences = ref(demo.sentences)
-const entities = ref(demo.entities)
-const relations = ref(demo.relations)
-const sourceText = ref(demo.text)
-const activeSentence = ref(0)
-const sentRefs = ref([])
-const sentMarkerY = ref(0)
-function setSentRef(el, i) { if (el) sentRefs.value[i] = el }
-const runState = ref('idle') // idle | running | done | error
-const runError = ref('')
-const runMeta = ref(null)
-
-function relationsFor(idx) {
-  return relations.value.filter((r) => r.sentence_index === idx)
-}
-
-function fragmentsFor(sent) {
-  const list = entities.value
-    .filter((e) => e.start >= sent.start && e.end <= sent.end)
-    .sort((a, b) => a.start - b.start)
-  const out = []
-  let cursor = sent.start
-  for (const e of list) {
-    if (e.start < cursor) continue
-    if (e.start > cursor) out.push({ type: 'text', text: sourceText.value.slice(cursor, e.start) })
-    out.push({ type: 'ent', text: sourceText.value.slice(e.start, e.end), label: e.label || e.type_label || '实体' })
-    cursor = e.end
-  }
-  if (cursor < sent.end) out.push({ type: 'text', text: sourceText.value.slice(cursor, sent.end) })
-  if (!out.length) out.push({ type: 'text', text: sent.text })
-  return out
-}
-
-async function runLiveExtract() {
-  if (runState.value === 'running') return
-  runState.value = 'running'
-  runError.value = ''
-  try {
-    const t0 = performance.now()
-    const res = await fetch('/api/extract', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: demo.text, title: demo.title, save: false }),
-    })
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const data = await res.json()
-    const r = data.result || data
-    if (!r.sentences || !r.entities || !r.relations) throw new Error('返回结构不完整')
-    sentences.value = r.sentences
-    entities.value = r.entities
-    relations.value = r.relations.map((x) => ({
-      ...x,
-      label: x.relation_label || x.label || x.relation,
-      color: x.color || '#a8322a',
-    }))
-    sourceText.value = r.text || demo.text
-    activeSentence.value = 0
-    runMeta.value = {
-      status: res.status,
-      sentences: sentences.value.length,
-      relations: relations.value.length,
-      ms: Math.round(performance.now() - t0),
-    }
-    runState.value = 'done'
-  } catch (err) {
-    runError.value = err.message || '未知错误'
-    runState.value = 'error'
-  }
-}
-
-/* ------------------------------------------------------------------
-   能力切换器：点击或键盘固定选中，hover 只做视觉，不再抢选中态。
-   右侧详情常驻，选中变化只换内容，避免出现「按一下就消失」的空卡片。
-   ------------------------------------------------------------------ */
-const query = ref('')
-const selected = ref(0)
-const capRefs = ref([])
-const capIndicatorY = ref(0)
-function setCapRef(el, i) { if (el) capRefs.value[i] = el }
-const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q) return capabilities
-  return capabilities.filter((c) => `${c.name}${c.fact}${c.detail}`.toLowerCase().includes(q))
-})
-watch(filtered, (list) => { if (selected.value >= list.length) selected.value = 0 })
-function moveSelection(delta) {
-  const n = filtered.value.length
-  if (!n) return
-  selected.value = (selected.value + delta + n) % n
-}
-
-/* 两条红色指示条都用 transform 跟随真实行位置，不写死行高，换行也不脱节 */
-function syncIndicators() {
-  nextTick(() => {
-    const capEl = capRefs.value[selected.value]
-    if (capEl) capIndicatorY.value = capEl.offsetTop + (capEl.offsetHeight - 32) / 2
-    const sentEl = sentRefs.value[activeSentence.value] || sentRefs.value[0]
-    if (sentEl) sentMarkerY.value = sentEl.offsetTop + (sentEl.offsetHeight - 28) / 2
-  })
-}
-watch([selected, filtered, activeSentence], syncIndicators)
-
-/* ------------------------------------------------------------------
-   其他交互状态
-   ------------------------------------------------------------------ */
-const openRow = ref(2)
-const openFaq = ref(0)
 const menuOpen = ref(false)
+const scrolled = ref(false)
+const activeSection = ref('')
+const activeView = ref(0)
+const openFaq = ref(0)
+
+function closeMenu() { menuOpen.value = false }
+function toggleFaq(i) { openFaq.value = openFaq.value === i ? -1 : i }
+
+function onCardMove(event) {
+  const el = event.currentTarget
+  const rect = el.getBoundingClientRect()
+  el.style.setProperty('--mx', `${event.clientX - rect.left}px`)
+  el.style.setProperty('--my', `${event.clientY - rect.top}px`)
+}
+
 watch(menuOpen, (open) => {
   document.body.style.overflow = open ? 'hidden' : ''
 })
-const scrolled = ref(false)
-const activeSection = ref('')
-const progress = ref(0)
 
-function closeMenu() { menuOpen.value = false }
+/* ------------------------------------------------------------------
+   数字滚动：进入视口后从 0 数到真实指标
+   ------------------------------------------------------------------ */
+const statValues = ref(stats.map(() => 0))
+let statsObserver = null
+let statRaf = 0
 
-function toggleRow(i) {
-  openRow.value = openRow.value === i ? -1 : i
+function statText(i) {
+  const s = stats[i]
+  const v = statValues.value[i]
+  const num = s.decimals ? v.toFixed(s.decimals) : String(Math.round(v))
+  return `${num}${s.suffix}`
 }
-function toggleFaq(i) {
-  openFaq.value = openFaq.value === i ? -1 : i
+
+function animateStats(final = false) {
+  cancelAnimationFrame(statRaf)
+  if (final) {
+    statValues.value = stats.map((s) => s.value)
+    return
+  }
+  const start = performance.now()
+  const duration = 1400
+  const tick = (now) => {
+    const p = Math.min(1, (now - start) / duration)
+    const eased = 1 - Math.pow(1 - p, 3)
+    statValues.value = stats.map((s) => s.value * eased)
+    if (p < 1) statRaf = requestAnimationFrame(tick)
+  }
+  statRaf = requestAnimationFrame(tick)
 }
 
 /* ------------------------------------------------------------------
-   滚动显现交给共用 composable：默认全部可见，只在挂载成功且未开启
-   reduced-motion 时按区块进入视口逐次上浮，每个区块只播一次。
+   滚动显现
    ------------------------------------------------------------------ */
 useReveal('.lp')
 
-let navObserver = null
-let onScroll = null
+/* ------------------------------------------------------------------
+   3D 主视觉：动态加载 three.js，失败时自动降级为静态海报
+   ------------------------------------------------------------------ */
+const canvasEl = ref(null)
+const heroEl = ref(null)
+const storyEl = ref(null)
+const sceneReady = ref(false)
+const webglFailed = ref(false)
 
-onMounted(() => {
+let sceneCtrl = null
+let currentStage = -1
+let scrollRaf = 0
+let disposed = false
+let navObserver = null
+
+function updateSceneState() {
+  if (!sceneCtrl || !storyEl.value) return
+  const vh = window.innerHeight
+  const story = storyEl.value
+  const rect = story.getBoundingClientRect()
+  const total = Math.max(1, story.offsetHeight - vh)
+  const progress = Math.min(1, Math.max(0, -rect.top / total))
+  sceneCtrl.setProgress(progress)
+
+  let stage = 0
+  const hero = heroEl.value
+  if (hero && hero.getBoundingClientRect().bottom > vh * 0.5) {
+    stage = 0
+  } else {
+    const mid = vh * 0.5
+    const els = story.querySelectorAll('[data-chapter]')
+    stage = 1
+    els.forEach((el, i) => {
+      const r = el.getBoundingClientRect()
+      if (r.top <= mid && r.bottom >= mid) stage = i + 1
+    })
+  }
+  if (stage !== currentStage) {
+    currentStage = stage
+    sceneCtrl.setStage(stage)
+  }
+}
+
+function onScroll() {
+  scrolled.value = window.scrollY > 16
+  if (scrollRaf) return
+  scrollRaf = requestAnimationFrame(() => {
+    scrollRaf = 0
+    updateSceneState()
+  })
+}
+
+function onResize() {
+  if (scrollRaf) return
+  scrollRaf = requestAnimationFrame(() => {
+    scrollRaf = 0
+    updateSceneState()
+  })
+}
+
+async function initScene() {
+  if (disposed) return
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  try {
+    const mod = await import('../landing/orbitScene')
+    if (disposed) return
+    sceneCtrl = mod.createOrbitScene({
+      canvas: canvasEl.value,
+      reducedMotion: reduced,
+    })
+    if (disposed) {
+      sceneCtrl.dispose()
+      sceneCtrl = null
+      return
+    }
+    sceneReady.value = true
+    updateSceneState()
+  } catch (err) {
+    console.warn('[landing] 3D 场景不可用，已降级为静态海报：', err)
+    webglFailed.value = true
+    sceneCtrl = null
+  }
+}
+
+onMounted(async () => {
   document.body.classList.add('lp-active')
 
-  onScroll = () => {
-    scrolled.value = window.scrollY > 12
-    const max = document.documentElement.scrollHeight - window.innerHeight
-    progress.value = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
-  }
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', onResize, { passive: true })
   onScroll()
 
-  syncIndicators()
-
-  // 只用来高亮导航当前区块，不控制任何内容的可见性
   navObserver = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (e.isIntersecting) activeSection.value = `#${e.target.id}`
+    for (const entry of entries) {
+      if (entry.isIntersecting) activeSection.value = `#${entry.target.id}`
     }
-  }, { rootMargin: '-25% 0px -65% 0px' })
+  }, { rootMargin: '-20% 0px -55% 0px' })
   document.querySelectorAll('.lp section[id]').forEach((el) => navObserver.observe(el))
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const numbersEl = document.querySelector('#numbers')
+  if (reduced || !numbersEl) {
+    animateStats(true)
+  } else {
+    statsObserver = new IntersectionObserver((entries, observer) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        observer.disconnect()
+        statsObserver = null
+        animateStats()
+      }
+    }, { threshold: 0.25 })
+    statsObserver.observe(numbersEl)
+  }
+
+  await nextTick()
+  initScene()
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   document.body.classList.remove('lp-active')
   document.body.style.overflow = ''
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('resize', onResize)
+  cancelAnimationFrame(scrollRaf)
+  cancelAnimationFrame(statRaf)
+  statsObserver?.disconnect()
   navObserver?.disconnect()
-})
-
-/* ------------------------------------------------------------------
-   原理图点阵：确定性坐标，三段密度表达散乱 → 收束 → 有序
-   ------------------------------------------------------------------ */
-const dots = computed(() => {
-  const scatter = []
-  const converge = []
-  const ordered = []
-  for (let i = 0; i < 54; i++) {
-    scatter.push({ x: 10 + ((i * 37) % 360), y: 14 + ((i * 61) % 224), w: 9, h: 9, fill: '#d8d2c4' })
-  }
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 18; c++) {
-      converge.push({ x: 420 + c * 20, y: 100 + r * 15, w: 10, h: 10, fill: '#8d887b' })
-    }
-  }
-  for (let r = 0; r < 6; r++) {
-    for (let c = 0; c < 6; c++) {
-      ordered.push({ x: 820 + c * 58, y: 28 + r * 38, w: 11, h: 11, fill: '#a8322a' })
-    }
-  }
-  return { scatter, converge, ordered }
+  sceneCtrl?.dispose()
+  sceneCtrl = null
 })
 </script>
 
 <style scoped>
 /* ============================================================
-   首页视觉世界：中文报纸校样（只保留纸色、红笔与边注栏，不进入文案）
-   五档字号 14/16/20/32/56 由 :root 的 --brand-scale-1..5 统一提供
-   间距只用 2·4·8·12·16·24·32·48·64·96；圆角沿用全站唯一决定 4px
-   一个强调色：校改红 #a8322a，面积 ≤10%；色值由 :root 的 --brand-* 统一提供
+   首页 · 双轨 GINKGO ORBIT
+   成电深蓝夜空 + 轨道橘红 + 银杏金；首页不写完整原理，只讲功能。
    ============================================================ */
 .lp {
-  /* 色值不再在首页另立一套：全部取自 styles.css :root 的 --brand-*，
-     首页与工作台因此共用同一张纸、同一支朱笔。 */
-  --paper: var(--brand-paper);
-  --paper-2: var(--brand-paper-2);
-  --paper-3: var(--brand-paper-3);
-  --surface: var(--brand-surface);
-  --ink: var(--brand-ink);
-  --ink-2: var(--brand-ink-2);
-  --muted: var(--brand-muted);
-  --red: var(--brand-red);
-  --red-soft: var(--brand-red-soft);
-  --dark: var(--brand-dark);
-  --r: 4px;
-  /* 动效不再在首页另立一套：曲线与全部时长档继承 :root 的 --ease / --dur-*，
-     与工作台共用同一套节奏（单一真相源见 styles.css）。 */
-  --frame: min(1280px, calc(100% - 96px));
-  /* 吸顶导航的实际高度：首屏按它扣高，保证打开时第二屏不露出 */
-  --nav-h: 64px;
-
-  min-height: 100svh;
-  background: var(--paper);
-  color: var(--ink);
-  /* 正文继承 body 的 --font-sans（系统无衬线）；标题单独走 --font-serif（系统衬线） */
-  font-size: 16px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  /* 中文标点禁则与中西文间距交给浏览器，不再靠负字距挤压方块字 */
-  line-break: strict;
-  text-spacing-trim: space-first;
+  --gl-bg: #041228;
+  --gl-bg-2: #051b3a;
+  --gl-ink: #eef4ff;
+  --gl-ink-2: #c6d6f1;
+  --gl-muted: #93a8c9;
+  --gl-blue: #4a86ff;
+  --gl-orange: #ff6a3d;
+  --gl-gold: #f3bf5c;
+  --gl-line: rgba(148, 180, 255, 0.16);
+  --gl-line-strong: rgba(148, 180, 255, 0.3);
+  --gl-card: rgba(7, 24, 52, 0.66);
+  position: relative;
+  min-height: 100vh;
+  background: var(--gl-bg);
+  color: var(--gl-ink);
+  overflow-x: clip;
 }
 
-.lp * { box-sizing: border-box; }
-.lp :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; border-radius: 2px; }
-.lp ::selection { background: var(--red); color: #fff; }
-/* 不设全局 a 颜色：`.lp a` 的特异性会压过按钮自己的 color，导致黑底黑字 */
-.lp a { text-decoration: none; }
-.lp button { font-family: inherit; font-size: inherit; }
-/* reset 用裸标签选择器：带 .lp 前缀会压过下面所有 class 的 margin 设置 */
-p, h1, h2, h3, ul, dl, dt, dd, figure { margin: 0; }
-ul { padding: 0; list-style: none; }
-.lp code { font-size: 1em; padding: 1px 4px; background: var(--paper-2); border-radius: 2px; }
-.lp b { font-weight: 600; }
-/* 命名文本样式用单类，别加 .lp 前缀：否则区块内的局部改色永远盖不过它 */
-/* 五档字号：56 展示 / 32 区块 / 20 小标题 / 16 正文 / 14 元信息。
-   中文方块字不用负字距；大字号用较轻字重，靠尺度和留白建立层级。 */
-.lp-cap { font-size: var(--brand-scale-1); line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.lp-body { font-size: var(--brand-scale-2); line-height: 26px; color: var(--ink-2); max-width: 34em; }
-.lp-h2 { font-size: var(--brand-scale-4); line-height: 1.25; font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; text-wrap: balance; }
-.lp-h3 { font-size: var(--brand-scale-3); line-height: 28px; font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; }
-.lp-sr {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; /* taste-skill-ignore: 读屏隐藏文本 */
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+:global(body.lp-active),
+:global(html:has(.lp)) {
+  background: #041228;
 }
-.lp-frame { width: var(--frame); margin-inline: auto; }
-.lp-skip {
-  position: absolute; left: 16px; top: -64px; z-index: 100;
-  padding: 8px 12px; background: var(--ink); color: #fff; font-size: 14px;
+
+.lp ::selection { background: rgba(255, 106, 61, 0.45); color: #fff; }
+
+.gl-skip {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--gl-gold);
+  color: #10131a;
+  font-size: 13px;
+  border-radius: 0 0 8px 0;
 }
-.lp-skip:focus { top: 12px; }
+.gl-skip:focus { left: 0; }
+
+/* ---------- 固定背景层 ---------- */
+.gl-space,
+.gl-canvas,
+.gl-fallback {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gl-space {
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 60% 55% at 72% 38%, rgba(30, 82, 190, 0.36), transparent 62%),
+    radial-gradient(ellipse 45% 40% at 12% 78%, rgba(255, 106, 61, 0.13), transparent 65%),
+    linear-gradient(180deg, #05162f 0%, #041228 55%, #041228 100%);
+}
+.gl-space::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(140, 175, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(140, 175, 255, 0.05) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(ellipse 70% 60% at 55% 40%, #000 15%, transparent 78%);
+}
+.gl-canvas { z-index: 1; display: block; opacity: 0; transition: opacity 1.1s ease; }
+.gl-canvas.is-ready { opacity: 1; }
+.gl-fallback { z-index: 1; opacity: 0.9; }
+.gl-fallback svg { width: 100%; height: 100%; display: block; }
+.is-fallback .gl-space::after { mask-image: none; opacity: 0.7; }
 
 /* ---------- 导航 ---------- */
-.lp-nav-wrap { position: sticky; top: 0; z-index: 50; background: var(--paper); }
-/* 被动的阅读进度反馈：只改 transform，无过渡，滚动时不产生额外动画 */
-.lp-progress {
-  position: absolute; left: 0; bottom: 0; width: 100%; height: 2px;
-  background: var(--red); transform: scaleX(var(--p, 0)); transform-origin: left;
+.gl-nav-wrap {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  padding: 12px clamp(14px, 3vw, 40px);
+  transition: background 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
+  border-bottom: 1px solid transparent;
 }
-.lp-nav {
-  width: var(--frame); margin-inline: auto; height: 64px;
-  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+.gl-nav-wrap.is-scrolled,
+.gl-nav-wrap.is-open {
+  background: rgba(4, 18, 40, 0.78);
+  border-bottom-color: var(--gl-line);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
 }
-.lp-wordmark { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: 0; }
-.lp-wordmark svg { width: 28px; height: 28px; flex: none; }
-.lp-nav-links { display: flex; align-items: center; gap: 32px; }
-.lp-nav-links a { font-size: 14px; line-height: 20px; color: var(--ink-2); transition: color var(--dur-color) var(--ease); }
-.lp-nav-links a:hover { color: var(--red); }
-.lp-nav-links a[aria-current='location'] { color: var(--red); font-weight: 600; }
-.lp-nav-mobile-cta { display: none; }
-.lp-nav-cta {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 12px; background: var(--ink); color: var(--paper);
-  font-size: 14px; font-weight: 600; border-radius: var(--r);
-  transition: background var(--dur-color) var(--ease), transform var(--dur-press) var(--ease);
+.gl-nav {
+  max-width: 1320px;
+  margin: 0 auto;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: linear-gradient(180deg, rgba(4, 16, 38, 0.88) 0%, rgba(4, 16, 38, 0.52) 58%, rgba(4, 16, 38, 0) 100%);
 }
-.lp-nav-cta:hover { background: var(--red); }
-.lp-nav-cta:active { transform: scale(0.98); }
-.lp-menu-toggle { display: none; }
+.gl-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  text-decoration: none;
+  color: var(--gl-ink);
+  flex: none;
+}
+.gl-brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 14px rgba(74, 134, 255, 0.45));
+}
+.gl-brand-text { display: flex; flex-direction: column; line-height: 1.25; }
+.gl-brand-text strong { font-size: 14.5px; font-weight: 600; letter-spacing: 0.02em; }
+.gl-brand-text small { font-size: 11px; color: #a3b8d8; letter-spacing: 0.08em; }
 
-/* ---------- 首屏：一屏只放一屏内容 ----------
-   打开时视口里只有标题这一屏，第二屏的示例要往下翻才出现。
-   高度扣掉吸顶导航的 64px，内容垂直居中。 */
-.lp-hero {
+.gl-links {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin-left: auto;
+}
+.gl-links a {
   position: relative;
-  display: flex; flex-direction: column; justify-content: center;
-  min-height: calc(100svh - var(--nav-h));
-  padding: 48px 0;
+  font-size: 13.5px;
+  color: var(--gl-ink-2);
+  text-decoration: none;
+  padding: 6px 0;
+  transition: color 0.25s ease;
 }
-.lp-headline {
-  max-width: 20em; font-size: var(--brand-scale-5); line-height: 1.2; font-family: var(--font-serif);
-  font-weight: 500; letter-spacing: 0; text-wrap: balance;
+.gl-links a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, var(--gl-orange), var(--gl-gold));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.lp-headline-wide, .lp-headline-narrow { display: block; }
-.lp-headline-narrow { display: none; }
-/* 朱笔下划线是静态的签名细节，不做延迟绘制 */
-.lp-headline-rule {
-  display: block; width: min(100%, 340px); height: 3px; margin-top: 24px;
-  background: var(--red); transform-origin: left center;
+.gl-links a:hover,
+.gl-links a.is-active { color: #fff; }
+.gl-links a:hover::after,
+.gl-links a.is-active::after { transform: scaleX(1); }
+
+.gl-nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #0b1524;
+  text-decoration: none;
+  background: linear-gradient(120deg, #ff8a4d, #f3bf5c);
+  box-shadow: 0 8px 26px rgba(255, 130, 70, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
+  white-space: nowrap;
 }
-html.reveal-anim .lp-headline-rule {
-  animation: lpRuleDraw 720ms var(--ease) 260ms both;
+.gl-nav-cta:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 12px 34px rgba(255, 130, 70, 0.4); }
+
+.gl-menu-btn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  margin-left: 4px;
+  border: 1px solid var(--gl-line);
+  border-radius: 10px;
+  background: rgba(8, 24, 52, 0.6);
+  cursor: pointer;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
-@keyframes lpRuleDraw {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+.gl-menu-btn span { width: 16px; height: 1.5px; background: var(--gl-ink); border-radius: 2px; transition: transform 0.25s ease; }
+.gl-menu-btn[aria-expanded='true'] span:first-child { transform: translateY(3.2px) rotate(45deg); }
+.gl-menu-btn[aria-expanded='true'] span:last-child { transform: translateY(-3.2px) rotate(-45deg); }
+
+/* ---------- 通用布局 ---------- */
+.gl-main { position: relative; z-index: 2; }
+.gl-wrap {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 5vw, 72px);
+}
+.gl-kicker {
+  margin: 0 0 14px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gl-gold);
+}
+.gl-h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: clamp(2.1rem, 4.2vw, 3.6rem);
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+  color: #f5f9ff;
+}
+.gl-sec-sub {
+  margin: 18px 0 0;
+  max-width: 560px;
+  font-size: 15.5px;
+  line-height: 1.9;
+  color: var(--gl-ink-2);
 }
 
-.lp-hero-row {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 48px;
-  margin-top: 32px;
-}
-/* 20px：首屏这行承担「这是什么」的说明，字号要达到可读的正文上限 */
-.lp-sub { max-width: 34em; font-size: 20px; line-height: 30px; color: var(--ink-2); text-wrap: pretty; }
-.lp-cta {
-  flex: none; display: inline-flex; align-items: center; gap: 16px;
-  padding: 16px 24px; background: var(--red); color: #fff;
-  font-size: 16px; font-weight: 600; border-radius: var(--r);
-  transition: background var(--dur-color) var(--ease), transform var(--dur-press) var(--ease);
-}
-.lp-cta svg { width: 20px; height: 20px; }
-.lp-cta:hover { background: var(--ink); }
-.lp-cta:active { transform: scale(0.98); }
-.lp-hero-actions { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
-.lp-cta-secondary {
-  font-size: 14px; font-weight: 600; color: var(--ink-2);
-  text-decoration: none; text-underline-offset: 4px;
-  transition: color var(--dur-color) var(--ease);
-}
-.lp-cta-secondary:hover { color: var(--red); text-decoration: underline; }
-/* ---------- 第二屏：接口契约面板（真实界面片段） ---------- */
-.lp-demo {
-  display: flex; flex-direction: column; justify-content: center;
+/* ---------- 首屏 ---------- */
+.gl-hero {
+  position: relative;
   min-height: 100svh;
-  padding: 96px 0;
-  scroll-margin-top: var(--nav-h);
+  display: flex;
+  align-items: center;
+  padding: 132px 0 104px;
 }
-.lp-sheet { position: relative; background: var(--brand-surface); border-radius: var(--r); overflow: hidden; }
-/* 请求接口时一道朱红扫描带自上而下掠过面板，给等待一个可见的反馈 */
-.lp-sheet::after {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 42%;
-  pointer-events: none; opacity: 0;
-  background: linear-gradient(180deg, transparent 0%, rgba(168, 50, 42, 0.07) 45%, rgba(168, 50, 42, 0.12) 50%, rgba(168, 50, 42, 0.07) 55%, transparent 100%);
-  transform: translateY(-120%);
+.gl-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(115% 120% at 0% 46%, rgba(4, 18, 40, 0.94) 0%, rgba(4, 18, 40, 0.82) 30%, rgba(4, 18, 40, 0.34) 56%, rgba(4, 18, 40, 0) 76%),
+    linear-gradient(180deg, rgba(4, 18, 40, 0.55) 0%, rgba(4, 18, 40, 0) 24%, rgba(4, 18, 40, 0) 80%, rgba(4, 18, 40, 0.35) 100%);
 }
-.lp-sheet.is-running::after {
-  opacity: 1;
-  animation: lpSheetScan 1.1s var(--ease-loop) infinite;
+.gl-hero-inner { position: relative; z-index: 2; }
+.gl-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 191, 92, 0.3);
+  background: rgba(243, 191, 92, 0.08);
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  color: #f6d58d;
 }
-@keyframes lpSheetScan {
-  from { transform: translateY(-120%); }
-  to { transform: translateY(300%); }
-}
-.lp-sheet-head {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
-  padding: 24px 32px; background: var(--paper-2);
-}
-.lp-sheet-title { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: 0; }
-.lp-sheet-actions { display: flex; align-items: center; gap: 24px; }
-.lp-sheet-count { white-space: nowrap; }
-.lp-run {
-  flex: none; padding: 8px 12px; background: var(--ink); color: var(--paper);
-  font-size: 14px; font-weight: 600; border: 0; border-radius: var(--r); cursor: pointer;
-  transition: background var(--dur-color) var(--ease), transform var(--dur-press) var(--ease);
-}
-.lp-run:hover:not(:disabled) { background: var(--red); }
-.lp-run:active:not(:disabled) { transform: scale(0.98); }
-.lp-run:disabled { opacity: 0.45; cursor: progress; }
-.lp-sheet-body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
-.lp-original { position: relative; padding: 24px 32px 32px; }
-/* 一根红线在句子之间滑动，比每行各画一条更能表达「当前读到哪句」 */
-.lp-sent-marker {
-  position: absolute; left: 32px; top: 0; width: 3px; height: 28px;
-  background: var(--red); transform: translateY(0);
-  transition: transform var(--dur-swap) var(--ease); pointer-events: none;
-}
-.lp-sent {
-  position: relative;
-  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto;
-  align-items: start; gap: 12px; width: 100%;
-  padding: 12px 8px; margin: 0; border: 0; background: transparent;
-  text-align: left; font-size: 16px; line-height: 24px; color: var(--ink);
-  cursor: pointer; border-radius: var(--r);
-  transition: background var(--dur-color) var(--ease);
-}
-.lp-sent:hover { background: var(--paper-2); }
-.lp-sent.is-active { background: var(--red-soft); }
-.lp-sent-no { padding-top: 4px; color: var(--red); font-weight: 600; }
-.lp-sent-text { text-wrap: pretty; }
-.lp-ent {
-  padding: 0 1px; background: transparent; color: inherit;
-  border-bottom: 2px solid var(--red); border-radius: 0;
-}
-.lp-sent.is-active .lp-ent { background: #fdf1ee; }
-.lp-sent-count { padding-top: 4px; white-space: nowrap; color: var(--red); font-weight: 600; }
-.lp-margin { padding: 24px 24px 32px; background: var(--paper); }
-.lp-margin-label { color: var(--red); font-weight: 600; margin-bottom: 16px; }
-.lp-margin-empty { font-size: 14px; line-height: 20px; color: var(--ink-2); }
-.lp-note { padding: 12px 0; }
-.lp-note + .lp-note { margin-top: 4px; padding-top: 16px; }
-.lp-note-triple { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 16px; line-height: 24px; }
-.lp-note-rel { color: var(--red); font-size: 14px; font-weight: 600; }
-.lp-fields { margin-top: 8px; display: grid; gap: 4px; }
-.lp-fields > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; }
-.lp-fields dt { color: var(--muted); }
-.lp-fields dd { color: var(--ink); overflow-wrap: anywhere; }
-.lp-inline-error, .lp-inline-ok {
-  padding: 12px 32px; font-size: 14px; line-height: 20px;
-}
-.lp-inline-error { background: var(--red-soft); color: #7a221c; }
-.lp-inline-ok { background: var(--paper-2); color: var(--ink-2); }
+.gl-eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--gl-gold); box-shadow: 0 0 10px rgba(243, 191, 92, 0.9); font-style: normal; }
+.gl-eyebrow i:nth-of-type(2) { width: 3px; height: 3px; background: var(--gl-muted); box-shadow: none; }
 
-/* 切换句子时字段内容交叉淡入（交互反馈，不是装饰） */
-.lp-field-swap-enter-active { transition: opacity var(--dur-swap) var(--ease), transform var(--dur-swap) var(--ease); }
-.lp-field-swap-leave-active { transition: opacity var(--dur-press) var(--ease), transform var(--dur-press) var(--ease); }
-.lp-field-swap-enter-from { opacity: 0; transform: translateY(10px); }
-.lp-field-swap-leave-to { opacity: 0; transform: translateY(-6px); }
+.gl-h1 {
+  margin: 26px 0 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: clamp(3rem, 7.2vw, 6.4rem);
+  line-height: 1.06;
+  letter-spacing: -0.015em;
+  color: #f6faff;
+  text-shadow: 0 0 70px rgba(74, 134, 255, 0.35);
+}
+.gl-grad {
+  display: inline-block;
+  background: linear-gradient(100deg, #ff8a4d 0%, #f3bf5c 55%, #ffe3ae 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 30px rgba(255, 150, 70, 0.3));
+}
+.gl-hero-lede {
+  margin: 28px 0 0;
+  max-width: 560px;
+  font-size: clamp(15px, 1.35vw, 17px);
+  line-height: 1.9;
+  color: var(--gl-ink-2);
+}
+.gl-hero-cta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 36px; }
 
-/* ---------- 价值段：纯 CSS 校样批注主视觉 ----------
-   纸色虚线 = 原文，朱圈 = 批注，节点连线 = 关系；没有 AI 生成图与伪文字。 */
-.lp-closesec {
-  position: relative;
-  isolation: isolate;
-  background: var(--dark);
-  color: var(--paper);
+.gl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-decoration: none;
+  letter-spacing: 0.01em;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.28s ease, background 0.28s ease, border-color 0.28s ease;
 }
-.lp-closesec .lp-frame {
-  position: relative; z-index: 1;
-  display: flex; align-items: center; justify-content: space-between; gap: 48px;
+.gl-btn--primary {
+  color: #14110c;
+  background: linear-gradient(120deg, #ff7a45, #f3bf5c);
+  box-shadow: 0 14px 40px rgba(255, 125, 65, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  font-weight: 600;
 }
-.lp-close-copy { max-width: 520px; flex: none; }
-.lp-proof {
-  position: relative; flex: 0 1 560px; height: 240px;
+.gl-btn--primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 52px rgba(255, 125, 65, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.38);
 }
-.lp-proof-row {
-  position: absolute; left: 0; top: var(--y); width: var(--w); height: 2px;
-  background: repeating-linear-gradient(90deg, rgba(246, 243, 234, 0.22) 0 12px, transparent 12px 20px);
+.gl-btn--ghost {
+  color: var(--gl-ink);
+  border: 1px solid var(--gl-line-strong);
+  background: rgba(10, 30, 62, 0.45);
+  backdrop-filter: blur(10px);
 }
-.lp-proof-mark {
-  position: absolute; left: 24px; top: 88px; width: 108px; height: 2px; background: var(--brand-red);
+.gl-btn--ghost:hover { border-color: rgba(243, 191, 92, 0.55); background: rgba(16, 42, 84, 0.6); transform: translateY(-2px); }
+.gl-btn--big { height: 54px; padding: 0 32px; font-size: 15.5px; }
+
+.gl-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 44px 0 0;
+  padding: 0;
+  list-style: none;
 }
-.lp-proof-circle {
-  position: absolute; left: 20px; top: 78px; width: 120px; height: 24px;
-  border: 2px solid var(--brand-red); border-radius: 50%;
+.gl-hero-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gl-line);
+  background: rgba(8, 26, 56, 0.5);
+  backdrop-filter: blur(8px);
+  font-size: 12.5px;
+  color: var(--gl-ink-2);
 }
-.lp-proof-lead {
-  position: absolute; left: 140px; top: 90px; width: 68px; height: 2px; background: var(--brand-red);
-  transform: rotate(-24deg); transform-origin: left center;
+.gl-hero-chips i { width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+
+/* 浮动示例卡 */
+.gl-float {
+  position: absolute;
+  right: clamp(24px, 6vw, 96px);
+  bottom: clamp(110px, 17vh, 180px);
+  z-index: 3;
+  width: 300px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(243, 191, 92, 0.24);
+  background: rgba(6, 22, 48, 0.66);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: glFloat 7s ease-in-out infinite;
 }
-.lp-proof-line { position: absolute; height: 2px; transform-origin: left center; }
-.lp-proof-line-a { left: 204px; top: 64px; width: 116px; background: rgba(246, 243, 234, 0.62); transform: rotate(22deg); }
-.lp-proof-line-b { left: 320px; top: 107px; width: 92px; background: rgba(246, 243, 234, 0.32); transform: rotate(-26deg); }
-.lp-proof-node { position: absolute; border-radius: 50%; }
-.lp-proof-node-a { left: 200px; top: 56px; width: 14px; height: 14px; background: var(--brand-red); }
-.lp-proof-node-b { left: 316px; top: 99px; width: 18px; height: 18px; background: var(--brand-paper); }
-.lp-proof-node-c { left: 408px; top: 63px; width: 10px; height: 10px; background: rgba(246, 243, 234, 0.7); }
-.lp-closesec .lp-h2 { color: var(--paper); max-width: 18em; }
-.lp-closesec .lp-body { color: rgba(246, 243, 234, 0.86); max-width: 34em; margin-top: 16px; }
-.lp-close-link {
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: 44px; margin-top: 32px;
-  color: var(--paper); font-size: var(--brand-scale-2); font-weight: 500;
-  text-underline-offset: 6px;
-  transition: color var(--dur-color) var(--ease);
+@keyframes glFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
 }
-.lp-close-link:hover { color: #e4aca7; }
-.lp-close-link:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
-.lp-close-note { margin-top: 24px; color: rgba(246, 243, 234, 0.62); }
-/* ---------- 通用区块：每块自成一屏 ----------
-   内容不足一屏时上下留白、垂直居中；内容超过一屏则自然增高，不裁切。 */
-.lp-section {
-  display: flex; flex-direction: column; justify-content: center;
+.gl-float-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--gl-muted);
+}
+.gl-live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #5ee6a0;
+  box-shadow: 0 0 10px rgba(94, 230, 160, 0.9);
+  animation: glPulse 2s ease-in-out infinite;
+}
+@keyframes glPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.gl-float-triple {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  font-size: 13.5px;
+}
+.gl-float-triple b { font-weight: 600; color: #f2f7ff; }
+.gl-rel-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #1b1006;
+  background: linear-gradient(120deg, #ff9a5c, #f3bf5c);
+  white-space: nowrap;
+}
+.gl-float-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 10.5px;
+  color: var(--gl-muted);
+}
+.gl-float-bar {
+  width: 74px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.gl-float-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ff8a4d, #f3bf5c); }
+.gl-float-ev {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(148, 180, 255, 0.18);
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: var(--gl-ink-2);
+}
+
+.gl-scroll-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.26em;
+  color: var(--gl-muted);
+  text-transform: uppercase;
+  z-index: 2;
+}
+.gl-scroll-cue i {
+  width: 1px;
+  height: 34px;
+  background: linear-gradient(180deg, rgba(243, 191, 92, 0.85), transparent);
+  transform-origin: top center;
+  animation: glCue 2.2s ease-in-out infinite;
+}
+@keyframes glCue {
+  0% { transform: scaleY(0.2); opacity: 0.2; }
+  50% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(0.2); opacity: 0.2; }
+}
+
+/* ---------- 滚动分镜 ---------- */
+.gl-story { position: relative; }
+.gl-chapter {
   min-height: 100svh;
-  padding: 96px 0;
-  scroll-margin-top: var(--nav-h);
-}
-.lp-sec-head { margin-bottom: 48px; }
-
-/* ---------- 能力：左右分栏，右侧详情常驻 ---------- */
-.lp-capabilities { background: var(--paper-2); }
-.lp-cap-layout {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr);
-  gap: 48px; align-items: start;
-}
-.lp-cap-search {
-  display: flex; align-items: center; gap: 12px;
-  padding: 8px 16px; background: var(--brand-surface); border-radius: var(--r);
-}
-.lp-cap-search svg { width: 20px; height: 20px; color: var(--muted); flex: none; }
-.lp-cap-search input {
-  flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent;
-  font-family: inherit; font-size: 20px; line-height: 28px; color: var(--ink);
-}
-.lp-cap-search input::placeholder { color: var(--muted); }
-.lp-cap-list { position: relative; margin-top: 24px; }
-.lp-cap-marker {
-  position: absolute; left: 0; top: 0; width: 3px; height: 32px;
-  background: var(--red); transform: translateY(0);
-  transition: transform var(--dur-swap) var(--ease); pointer-events: none;
-}
-.lp-cap-item {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 24px;
-  width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--ink);
-  text-align: left; cursor: pointer; border-radius: var(--r);
-  transition: background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
-}
-.lp-cap-item.is-selected { color: var(--red); }
-.lp-cap-name { font-size: 32px; line-height: 1.25; font-weight: 500; letter-spacing: 0; }
-.lp-cap-fact { color: var(--muted); white-space: nowrap; }
-.lp-cap-item.is-selected .lp-cap-fact { color: var(--red); }
-@media (hover: hover) and (pointer: fine) {
-  .lp-cap-item:not(.is-selected):hover { background: rgba(168, 50, 42, 0.06); }
-}
-
-.lp-cap-panel {
-  position: sticky; top: 96px;
-  display: flex; flex-direction: column; justify-content: center;
-  min-height: 320px; padding: 32px; background: var(--brand-surface); border-radius: var(--r);
-}
-.lp-cap-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.lp-cap-fact-inline { color: var(--red); font-weight: 600; white-space: nowrap; }
-.lp-cap-title { font-size: 32px; line-height: 1.25; font-weight: 500; letter-spacing: 0; }
-.lp-cap-rule {
-  display: block; width: 64px; height: 3px; margin: 24px 0;
-  background: var(--red);
-}
-.lp-cap-text { max-width: 30em; }
-.lp-cap-link {
-  display: inline-flex; align-items: center; gap: 8px; margin-top: 32px;
-  color: var(--red); font-size: 16px; font-weight: 600;
-}
-.lp-cap-link span { display: inline-block; transition: transform var(--dur-hover) var(--ease); }
-@media (hover: hover) and (pointer: fine) {
-  .lp-cap-link:hover span { transform: translateX(4px); }
-}
-/* 详情切换：旧内容上移淡出、新内容上移淡入，总时长 340ms */
-.lp-cap-swap-enter-active { transition: opacity var(--dur-swap) var(--ease), transform var(--dur-swap) var(--ease); }
-.lp-cap-swap-leave-active { transition: opacity var(--dur-press) var(--ease), transform var(--dur-press) var(--ease); }
-.lp-cap-swap-enter-from { opacity: 0; transform: translateY(12px); }
-.lp-cap-swap-leave-to { opacity: 0; transform: translateY(-8px); }
-
-/* ---------- 结果看板 ---------- */
-.lp-board { display: flex; flex-direction: column; gap: 4px; }
-.lp-board-row {
-  background: var(--paper-2); border-radius: var(--r); overflow: hidden;
-  transition: background var(--dur-color) var(--ease), box-shadow var(--dur-color) var(--ease);
-}
-.lp-board-row.is-open {
-  background: var(--dark); color: var(--paper);
-  box-shadow: 0 14px 32px rgba(30, 28, 24, 0.16);
-}
-.lp-board-btn {
+  display: flex;
+  align-items: center;
+  padding: 110px 0 90px;
   position: relative;
-  display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(100px, 0.8fr) minmax(120px, 1.2fr) 64px 80px;
-  align-items: center; gap: 16px; width: 100%; min-height: 72px;
-  padding: 12px 56px 12px 24px; border: 0; background: transparent; color: inherit;
-  text-align: left; cursor: pointer; font-size: 16px;
-  transition: background var(--dur-color) var(--ease);
+  scroll-margin-top: 76px;
 }
-.lp-board-btn:hover { background: rgba(168, 50, 42, 0.06); }
-.lp-board-row.is-open .lp-board-btn:hover { background: rgba(255, 255, 255, 0.06); }
-.lp-board-head, .lp-board-tail { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 关系配色只做 4px 色条，文字恒用墨色：
-   亮绿 #10b981 配白字只有 2.5:1，实色底 + 白字在 19 个色相里无法保证可读 */
-.lp-board-rel {
-  display: inline-flex; align-items: center; gap: 8px;
-  width: fit-content; padding: 4px 8px 4px 6px;
-  background: var(--paper-2); color: var(--ink);
-  font-size: 14px; font-weight: 600; border-radius: var(--r);
-  transition: background var(--dur-color) var(--ease);
+.gl-chapter::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(108% 116% at 0% 50%, rgba(4, 18, 40, 0.93) 0%, rgba(4, 18, 40, 0.8) 34%, rgba(4, 18, 40, 0.3) 60%, rgba(4, 18, 40, 0) 80%),
+    linear-gradient(180deg, rgba(4, 18, 40, 0) 0%, rgba(4, 18, 40, 0.22) 100%);
 }
-.lp-board-rel::before {
-  content: ''; flex: none; width: 4px; height: 14px;
-  background: var(--rel-color); border-radius: 2px;
-  transition: height var(--dur-swap) var(--ease);
+.gl-chapter-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
 }
-.lp-board-row.is-open .lp-board-rel { background: rgba(246, 243, 234, 0.1); color: var(--paper); }
-.lp-board-row.is-open .lp-board-rel::before { height: 18px; }
-.lp-board-conf, .lp-board-sent { color: var(--muted); }
-.lp-board-row.is-open .lp-board-conf, .lp-board-row.is-open .lp-board-sent { color: rgba(246, 243, 234, 0.7); }
+.gl-chapter-copy,
+.gl-demo-card { width: min(100%, 560px); }
 
-/* 展开按钮：两根细线组成「+」，展开后竖线收成「−」，只动 transform */
-.lp-board-mark {
-  position: absolute; right: 24px; top: 50%; width: 14px; height: 14px;
-  color: var(--muted); transform: translateY(-50%); pointer-events: none;
+.gl-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  letter-spacing: 0.22em;
+  color: var(--gl-gold);
+  text-transform: uppercase;
 }
-.lp-board-row.is-open .lp-board-mark { color: rgba(246, 243, 234, 0.8); }
-.lp-board-mark::before, .lp-board-mark::after {
-  content: ''; position: absolute; left: 50%; top: 50%;
-  background: currentColor; border-radius: 1px;
-  transform: translate(-50%, -50%);
-  transition: transform var(--dur-swap) var(--ease), opacity var(--dur-swap) var(--ease);
-}
-.lp-board-mark::before { width: 14px; height: 1.6px; }
-.lp-board-mark::after { width: 1.6px; height: 14px; }
-.lp-board-row.is-open .lp-board-mark::after { transform: translate(-50%, -50%) scaleY(0); opacity: 0; }
+.gl-step span { color: var(--gl-ink-2); }
+.gl-step i { width: 28px; height: 1px; background: rgba(243, 191, 92, 0.55); font-style: normal; }
 
-/* 详情高度动画：grid-template-rows 0fr → 1fr，只动布局不跳变；
-   内层内容淡入上移，左侧朱线自上而下画出，折叠时反向收回。 */
-.lp-board-detail {
-  display: grid; grid-template-rows: 0fr;
-  transition: grid-template-rows 340ms var(--ease);
+.gl-chapter .gl-h2 { margin-top: 16px; }
+.gl-chapter-lede {
+  margin: 20px 0 0;
+  font-size: 15.5px;
+  line-height: 1.95;
+  color: var(--gl-ink-2);
 }
-.lp-board-detail.is-open { grid-template-rows: 1fr; }
-.lp-board-detail-inner { min-height: 0; overflow: hidden; }
-.lp-board-detail-body {
-  position: relative; padding: 2px 24px 24px 32px;
-  opacity: 0; transform: translateY(-10px);
-  transition: opacity 180ms var(--ease), transform 260ms var(--ease);
+.gl-points {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
 }
-.lp-board-detail-body::before {
-  content: ''; position: absolute; left: 20px; top: 2px; bottom: 24px; width: 2px;
-  background: var(--red); border-radius: 1px;
-  transform: scaleY(0); transform-origin: top center;
-  transition: transform 320ms var(--ease) 40ms;
+.gl-points li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--gl-muted);
 }
-.lp-board-detail.is-open .lp-board-detail-body {
-  opacity: 1; transform: none;
-  transition-delay: 70ms;
+.gl-points li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gl-gold);
+  box-shadow: 0 0 10px rgba(243, 191, 92, 0.8);
 }
-.lp-board-detail.is-open .lp-board-detail-body::before {
-  transform: scaleY(1);
-}
-.lp-board-detail-body .lp-body { color: var(--paper); max-width: 34em; margin: 8px 0 12px; }
-.lp-board-detail-body .lp-cap { color: rgba(246, 243, 234, 0.7); }
-.lp-board-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; }
-.lp-board-meta span { display: inline-flex; align-items: center; gap: 6px; }
-.lp-board-meta span::before {
-  content: ''; width: 4px; height: 4px; border-radius: 50%; background: var(--red);
-}
-.lp-board-detail:not(.is-open) .lp-board-detail-body { transition-delay: 0ms; }
-.lp-board-detail:not(.is-open) .lp-board-detail-body::before { transition-delay: 0ms; }
 
-/* ---------- 原理 ---------- */
-.lp-method { background: var(--paper-2); }
-.lp-diagram { padding: 32px; background: var(--brand-surface); border-radius: var(--r); }
-.lp-diagram svg { display: block; width: 100%; height: auto; }
-/* 三组点逐段入场：散乱 → 收束 → 有序，无限循环只服务这一个示意 */
-html.reveal-anim .lp-diagram .lp-dots { opacity: 0; }
-html.reveal-anim .lp-diagram[data-reveal="in"] .lp-dots-scatter {
-  animation: lpDotsIn 640ms var(--ease) 120ms both;
+/* 分镜演示卡 */
+.gl-demo-card {
+  padding: 20px 22px;
+  border-radius: 18px;
+  border: 1px solid var(--gl-line);
+  background: rgba(7, 24, 52, 0.66);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
-html.reveal-anim .lp-diagram[data-reveal="in"] .lp-dots-converge {
-  animation: lpDotsIn 640ms var(--ease) 300ms both;
+.gl-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--gl-muted);
 }
-html.reveal-anim .lp-diagram[data-reveal="in"] .lp-dots-ordered {
-  animation: lpDotsIn 640ms var(--ease) 480ms both;
+.gl-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: #bcd2ff;
+  border: 1px solid rgba(148, 180, 255, 0.28);
+  background: rgba(74, 134, 255, 0.12);
 }
-@keyframes lpDotsIn {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
+.gl-tag--gold { color: #f6d58d; border-color: rgba(243, 191, 92, 0.35); background: rgba(243, 191, 92, 0.1); }
+.gl-card-foot {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(148, 180, 255, 0.16);
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: var(--gl-muted);
 }
-.lp-method-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; margin-top: 32px; }
-.lp-method-col .lp-body { margin-top: 8px; text-wrap: pretty; }
 
-/* ---------- 四个视图 ---------- */
-.lp-views { background: var(--paper-2); }
-.lp-view-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
-.lp-view { background: var(--brand-surface); border-radius: var(--r); overflow: hidden; }
-/* 界面片段要放大裁切：整张 1440×900 缩到 460px 宽，字会小到读不出来 */
-.lp-view-img { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
-.lp-view-img img { position: absolute; width: 175%; height: auto; left: var(--ix, -20%); top: var(--iy, -8%); display: block; }
-.lp-view figcaption { padding: 12px 16px; }
-
-/* ---------- 边界说明卡 ---------- */
-.lp-scope-card {
-  width: min(760px, 100%); margin-inline: auto; padding: 48px;
-  background: var(--brand-surface); border-radius: var(--r); transform: rotate(-1deg);
+/* 实体 chips */
+.gl-ec-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.gl-ec {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+  font-size: 12.5px;
+  color: #f0f5ff;
 }
-.lp-scope-card > .lp-h3 { margin-bottom: 32px; }
-.lp-scope-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
-.lp-scope-label { color: var(--red); font-weight: 600; margin-bottom: 12px; }
-.lp-scope-cols li { padding: 6px 0 6px 16px; position: relative; }
-.lp-scope-cols li::before { content: ''; position: absolute; left: 0; top: 16px; width: 5px; height: 5px; background: var(--red); border-radius: 50%; }
-.lp-scope-foot { margin-top: 32px; }
+.gl-ec i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 8px var(--c);
+  flex: none;
+}
+.gl-ec em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--c);
+  opacity: 0.95;
+  padding-left: 4px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* 三元组列表 */
+.gl-triples { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+.gl-triples li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 180, 255, 0.1);
+  font-size: 13px;
+}
+.gl-triples b { font-weight: 500; color: #eef4ff; }
+.gl-conf {
+  margin-left: auto;
+  font-style: normal;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  color: var(--gl-gold);
+}
+
+/* 证据句 */
+.gl-ev-sentence {
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 2px solid var(--gl-orange);
+  font-size: 13.5px;
+  line-height: 1.9;
+  color: var(--gl-ink-2);
+}
+.gl-ev-sentence mark {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 106, 61, 0.24);
+  color: #ffd9c2;
+  box-shadow: 0 0 0 1px rgba(255, 106, 61, 0.35) inset;
+}
+.gl-ev-meta { margin: 14px 0 0; display: grid; gap: 8px; }
+.gl-ev-meta > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; font-size: 12px; }
+.gl-ev-meta dt { color: var(--gl-muted); }
+.gl-ev-meta dd { margin: 0; color: var(--gl-ink-2); line-height: 1.65; }
+
+/* 双语卡 */
+.gl-bi-grid { display: grid; gap: 10px; margin-top: 16px; }
+.gl-bi {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 180, 255, 0.1);
+}
+.gl-bi-tag { margin: 0; font-size: 10.5px; letter-spacing: 0.1em; color: var(--gl-muted); }
+.gl-bi-triple {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.gl-bi-triple b { font-weight: 500; color: #eef4ff; }
+.gl-bi-triple span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #ffd9c2;
+  background: rgba(255, 106, 61, 0.18);
+}
+.gl-bi-sent { margin: 8px 0 0; font-size: 11.5px; color: var(--gl-muted); line-height: 1.65; }
+
+/* 导出 */
+.gl-fmt-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.gl-fmt-row span {
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 180, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+  color: var(--gl-ink-2);
+}
+.gl-fmt-row--tight { margin-top: 12px; gap: 6px; }
+.gl-fmt-row--tight span { padding: 3px 8px; font-size: 11px; }
+
+.gl-edit-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 180, 255, 0.1);
+  font-size: 12.5px;
+  color: var(--gl-ink-2);
+}
+.gl-edit-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: #14110c;
+  background: linear-gradient(120deg, #ff9a5c, #f3bf5c);
+}
+.gl-edit-row i { font-style: normal; color: var(--gl-gold); }
+.gl-edit-row em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--gl-muted); }
+
+/* ---------- 通用深色区块 ---------- */
+.gl-sec {
+  position: relative;
+  z-index: 2;
+  padding: clamp(88px, 11vw, 150px) 0;
+  background:
+    radial-gradient(ellipse 55% 45% at 85% 8%, rgba(45, 100, 210, 0.16), transparent 65%),
+    linear-gradient(180deg, #041228 0%, #051a36 55%, #041228 100%);
+  scroll-margin-top: 76px;
+}
+.gl-bento-sec { border-top: 1px solid rgba(148, 180, 255, 0.08); }
+.gl-sec-head { max-width: 760px; margin-bottom: clamp(38px, 5vw, 64px); }
+
+/* Bento */
+.gl-bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px;
+}
+.gl-bcard {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 26px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--gl-line);
+  background: linear-gradient(160deg, rgba(12, 36, 74, 0.74), rgba(5, 20, 44, 0.78));
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.35s ease, box-shadow 0.35s ease;
+}
+.gl-bcard::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(440px circle at var(--mx, 50%) var(--my, 0%), rgba(90, 140, 255, 0.16), transparent 58%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+.gl-bcard:hover {
+  transform: translateY(-4px);
+  border-color: rgba(243, 191, 92, 0.32);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+.gl-bcard:hover::before { opacity: 1; }
+.gl-bcard--rel { grid-column: span 7; }
+.gl-bcard--ev { grid-column: span 5; }
+.gl-bcard--sm { grid-column: span 3; }
+.gl-bcard--half { grid-column: span 6; }
+.gl-bcard-label {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gl-gold);
+}
+.gl-bcard-title {
+  margin: 12px 0 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 21px;
+  line-height: 1.35;
+  color: #f4f8ff;
+}
+.gl-bcard-text {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.85;
+  color: var(--gl-ink-2);
+}
+.gl-bcard-big {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.gl-bcard-big strong {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 56px;
+  line-height: 1;
+  background: linear-gradient(180deg, #fff 15%, #ffd9a8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.gl-bcard-big span { font-size: 13px; color: var(--gl-muted); margin-right: 8px; }
+.gl-bcard-big i { width: 1px; height: 30px; background: var(--gl-line-strong); margin: 0 10px 0 4px; align-self: center; }
+
+.gl-rel-cloud { margin-top: 20px; display: grid; gap: 12px; }
+.gl-rel-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.gl-rel-group em {
+  flex: none;
+  width: 100%;
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--gl-muted);
+  margin-bottom: 2px;
+}
+.gl-rel-group span {
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  color: var(--gl-ink-2);
+  border: 1px solid rgba(148, 180, 255, 0.14);
+  background: rgba(255, 255, 255, 0.035);
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.gl-bcard--rel:hover .gl-rel-group span { border-color: rgba(243, 191, 92, 0.28); }
+
+.gl-ev-visual {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 180, 255, 0.12);
+  font-size: 12.5px;
+}
+.gl-ev-visual span { font-weight: 500; color: #eef4ff; }
+.gl-ev-visual i {
+  font-style: normal;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #1b1006;
+  background: linear-gradient(120deg, #ff9a5c, #f3bf5c);
+}
+.gl-ev-visual em {
+  width: 100%;
+  font-style: normal;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  color: var(--gl-muted);
+}
+
+.gl-lang-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; }
+.gl-lang-badges span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--gl-ink-2);
+  border: 1px solid rgba(148, 180, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+}
+.gl-lang-badges span:first-child { color: #14110c; background: linear-gradient(120deg, #ff9a5c, #f3bf5c); border-color: transparent; }
+
+.gl-key-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 0;
+  font-size: 11px;
+  color: var(--gl-muted);
+}
+.gl-key-hint kbd {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(148, 180, 255, 0.22);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--gl-ink-2);
+}
+
+.gl-search-mock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 180, 255, 0.16);
+  background: rgba(3, 14, 34, 0.55);
+  font-size: 12px;
+  color: var(--gl-ink-2);
+}
+.gl-search-mock i {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--gl-muted);
+  border-radius: 50%;
+  position: relative;
+  flex: none;
+}
+.gl-search-mock i::after {
+  content: '';
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  width: 5px;
+  height: 1.5px;
+  background: var(--gl-muted);
+  transform: rotate(45deg);
+}
+.gl-search-mock span { margin-left: auto; font-size: 10.5px; color: var(--gl-muted); }
+
+.gl-privacy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 18px 0 0;
+  font-size: 12px;
+  color: var(--gl-muted);
+}
+.gl-privacy strong {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 34px;
+  line-height: 1;
+  color: var(--gl-gold);
+}
+.gl-privacy i { width: 1px; height: 14px; background: var(--gl-line-strong); align-self: center; }
+
+/* ---------- 评测数字 ---------- */
+.gl-numbers-sec {
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 20%, rgba(243, 191, 92, 0.09), transparent 60%),
+    linear-gradient(180deg, #041228 0%, #051a36 100%);
+  border-top: 1px solid rgba(148, 180, 255, 0.08);
+}
+.gl-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+.gl-stat {
+  padding: 24px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--gl-line);
+  background: linear-gradient(170deg, rgba(12, 36, 74, 0.62), rgba(5, 20, 44, 0.72));
+}
+.gl-stat-value {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 20%, #b9d0ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.gl-stat-label { margin: 10px 0 0; font-size: 13px; color: var(--gl-ink); }
+.gl-stat-note { margin: 6px 0 0; font-size: 11.5px; line-height: 1.65; color: var(--gl-muted); }
+.gl-stat-foot {
+  margin: 26px 0 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  line-height: 1.8;
+  letter-spacing: 0.02em;
+  color: var(--gl-muted);
+}
+
+/* ---------- 工作台预览 ---------- */
+.gl-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid var(--gl-line);
+  background: rgba(6, 22, 48, 0.6);
+  margin-bottom: 26px;
+}
+.gl-tab {
+  height: 36px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--gl-muted);
+  cursor: pointer;
+  transition: color 0.25s ease, background 0.25s ease;
+}
+.gl-tab:hover { color: var(--gl-ink); }
+.gl-tab.is-active {
+  color: #14110c;
+  background: linear-gradient(120deg, #ff9a5c, #f3bf5c);
+  font-weight: 600;
+}
+.gl-window {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--gl-line-strong);
+  background: #06182f;
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+.gl-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(148, 180, 255, 0.12);
+  background: rgba(8, 26, 56, 0.9);
+}
+.gl-dots { display: inline-flex; gap: 6px; }
+.gl-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(148, 180, 255, 0.28); }
+.gl-dots i:first-child { background: #ff6a5c; }
+.gl-dots i:nth-child(2) { background: #f3bf5c; }
+.gl-dots i:last-child { background: #4fd08c; }
+.gl-url {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 12px;
+  border-radius: 7px;
+  background: rgba(3, 14, 34, 0.65);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--gl-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gl-window-tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: #8ff0bd;
+  background: rgba(79, 208, 140, 0.12);
+  border: 1px solid rgba(79, 208, 140, 0.25);
+}
+.gl-window-img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; background: #f4f1e8; }
+.gl-view-caption { margin: 16px 0 0; font-size: 13px; color: var(--gl-muted); }
+
+.gl-fade-enter-active, .gl-fade-leave-active { transition: opacity 0.25s ease; }
+.gl-fade-enter-from, .gl-fade-leave-to { opacity: 0; }
 
 /* ---------- FAQ ---------- */
-/* 标准手风琴：不用负 margin 叠卡。上一版堆叠会把相邻问题的文字压在一起 */
-.lp-faq { background: var(--paper-2); }
-.lp-faq-stack { display: flex; flex-direction: column; gap: 8px; }
-.lp-faq-card {
-  background: var(--brand-surface); border-radius: var(--r); padding: 16px 24px 20px;
-  transition: background var(--dur-color) var(--ease);
+.gl-faq-sec { background: linear-gradient(180deg, #051a36 0%, #041228 100%); }
+.gl-faq-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(28px, 5vw, 80px);
+  align-items: start;
 }
-.lp-faq-card:nth-child(3n + 2) { background: var(--paper); }
-.lp-faq-card:nth-child(3n + 3) { background: #f1ebdd; }
-.lp-faq-card.is-open { background: var(--brand-surface); }
-/* 分类词与问题同一行，不做标题上方的小标签 */
-.lp-faq-q {
-  display: flex; align-items: center; gap: 16px;
-  width: 100%; padding: 4px 0; border: 0; background: transparent; color: var(--ink);
-  text-align: left; font-size: 20px; line-height: 28px; font-weight: 600; cursor: pointer;
+.gl-faq-grid .gl-sec-head { margin-bottom: 0; position: sticky; top: 110px; }
+.gl-faq-list { border-top: 1px solid var(--gl-line); }
+.gl-faq-item { border-bottom: 1px solid var(--gl-line); }
+.gl-faq-q {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 22px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--gl-ink);
+  font-family: inherit;
+  font-size: 15.5px;
+  text-align: left;
+  cursor: pointer;
 }
-.lp-faq-topic { flex: none; color: var(--red); font-weight: 600; }
-.lp-faq-text { flex: 1; min-width: 0; }
-.lp-faq-sign {
-  flex: none; color: var(--red); font-size: 20px;
-  transition: transform var(--dur-swap) var(--ease);
+.gl-faq-index {
+  flex: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--gl-gold);
+  letter-spacing: 0.08em;
 }
-.lp-faq-card.is-open .lp-faq-sign { transform: rotate(180deg); }
-.lp-faq-a {
-  display: grid; grid-template-rows: 0fr;
-  transition: grid-template-rows 300ms var(--ease);
+.gl-faq-text { flex: 1; }
+.gl-faq-mark {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
-.lp-faq-card.is-open .lp-faq-a { grid-template-rows: 1fr; }
-.lp-faq-a-inner { min-height: 0; overflow: hidden; }
-.lp-faq-a .lp-body {
-  max-width: 34em; padding: 8px 0 4px;
-  opacity: 0; transform: translateY(-6px);
-  transition: opacity 160ms var(--ease), transform 220ms var(--ease);
+.gl-faq-mark::before,
+.gl-faq-mark::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 16px;
+  height: 1.5px;
+  background: var(--gl-ink-2);
+  transition: transform 0.3s ease;
 }
-.lp-faq-card.is-open .lp-faq-a .lp-body {
-  opacity: 1; transform: none;
-  transition-delay: 60ms;
+.gl-faq-mark::after { transform: rotate(90deg); }
+.gl-faq-item.is-open .gl-faq-mark::after { transform: rotate(0deg); }
+.gl-faq-item.is-open .gl-faq-mark::before,
+.gl-faq-item.is-open .gl-faq-mark::after { background: var(--gl-gold); }
+.gl-faq-a {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.gl-faq-item.is-open .gl-faq-a { grid-template-rows: 1fr; }
+.gl-faq-a-inner { overflow: hidden; }
+.gl-faq-a-inner p {
+  margin: 0;
+  padding: 0 30px 22px 40px;
+  font-size: 13.5px;
+  line-height: 1.9;
+  color: var(--gl-ink-2);
 }
 
-/* ---------- 结尾 CTA ---------- */
-.lp-final { display: block; background: var(--red); color: #fff; transition: background var(--dur-color) var(--ease); }
-.lp-final:hover, .lp-final:focus-visible { background: var(--ink); }
-.lp-final-inner { display: block; position: relative; min-height: 220px; padding: 48px 0 32px; }
-.lp-final-arrow { position: absolute; right: 0; top: 32px; width: 64px; height: 64px; }
-.lp-final-word {
-  display: block; position: absolute; left: 0; bottom: 24px;
-  font-size: 32px; line-height: 1.25; font-weight: 500; letter-spacing: 0;
+/* ---------- CTA ---------- */
+.gl-cta {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  padding: clamp(100px, 13vw, 170px) 0;
+  text-align: center;
+  scroll-margin-top: 76px;
+  background:
+    radial-gradient(ellipse 55% 60% at 50% 50%, rgba(255, 140, 70, 0.16), transparent 68%),
+    radial-gradient(ellipse 50% 55% at 50% 50%, rgba(60, 120, 255, 0.12), transparent 70%),
+    #041228;
+  border-top: 1px solid rgba(148, 180, 255, 0.08);
+}
+.gl-cta-inner { display: flex; flex-direction: column; align-items: center; }
+.gl-cta-title {
+  margin: 8px 0 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: clamp(2.4rem, 5.6vw, 4.8rem);
+  line-height: 1.12;
+  color: #f6faff;
+}
+.gl-cta-sub { margin: 18px 0 34px; font-size: 14px; color: var(--gl-muted); letter-spacing: 0.04em; }
+.gl-cta-leaf {
+  position: absolute;
+  color: var(--gl-gold);
+  opacity: var(--o, 0.4);
+  pointer-events: none;
+  animation: glLeaf 9s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+  transform: rotate(var(--r, 0deg));
+}
+.gl-cta-leaf svg { display: block; width: 100%; height: auto; fill: currentColor; filter: drop-shadow(0 0 22px rgba(243, 191, 92, 0.5)); }
+@keyframes glLeaf {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-18px) rotate(calc(var(--r, 0deg) + 18deg)); }
 }
 
 /* ---------- 页脚 ---------- */
-.lp-footer { background: var(--dark); color: var(--paper); padding: 48px 0 32px; }
-.lp-footer-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.lp-footer .lp-cap { color: rgba(246, 243, 234, 0.62); }
-.lp-footer-top a:hover { color: var(--paper); }
-.lp-footer-word { font-size: 32px; line-height: 1.25; font-weight: 500; letter-spacing: 0; margin: 48px 0 32px; }
-.lp-footer-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; }
-.lp-footer-meta a { color: var(--paper); }
-.lp-footer-meta a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.gl-footer {
+  position: relative;
+  z-index: 2;
+  background: #030d1f;
+  border-top: 1px solid var(--gl-line);
+  padding: 54px 0 28px;
+}
+.gl-footer-grid {
+  display: flex;
+  justify-content: space-between;
+  gap: 40px;
+  flex-wrap: wrap;
+}
+.gl-footer-brand { display: flex; align-items: center; gap: 16px; }
+.gl-footer-logo { width: 64px; height: 64px; border-radius: 50%; flex: none; filter: drop-shadow(0 0 18px rgba(74, 134, 255, 0.35)); }
+.gl-footer-school { margin: 0; font-family: var(--font-serif); font-size: 20px; letter-spacing: 0.08em; color: #f2f7ff; }
+.gl-footer-en { margin: 4px 0 0; font-size: 10.5px; letter-spacing: 0.04em; color: var(--gl-muted); }
+.gl-footer-motto { margin: 8px 0 0; font-size: 12px; color: var(--gl-ink-2); letter-spacing: 0.08em; }
+.gl-footer-motto span { margin-left: 12px; color: var(--gl-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 10.5px; }
+.gl-footer-cols { display: flex; gap: clamp(36px, 6vw, 88px); }
+.gl-footer-cols > div { display: flex; flex-direction: column; gap: 8px; }
+.gl-fh { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.18em; color: var(--gl-gold); text-transform: uppercase; }
+.gl-footer-cols a,
+.gl-footer-cols span { font-size: 12.5px; color: var(--gl-muted); text-decoration: none; transition: color 0.2s ease; }
+.gl-footer-cols a:hover { color: var(--gl-ink); }
+.gl-footer-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 42px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(148, 180, 255, 0.1);
+  font-size: 11px;
+  color: var(--gl-muted);
+}
 
-/* ---------- 无障碍：动效偏好 ---------- */
+/* ---------- 响应式 ---------- */
+@media (max-width: 1120px) {
+  .gl-float { display: none; }
+  .gl-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gl-bcard--rel { grid-column: span 12; }
+  .gl-bcard--ev { grid-column: span 12; }
+  .gl-bcard--sm { grid-column: span 6; }
+  .gl-bcard--half { grid-column: span 6; }
+}
+
+@media (max-width: 900px) {
+  .gl-links {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: clamp(14px, 3vw, 40px);
+    right: clamp(14px, 3vw, 40px);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: 10px;
+    border-radius: 16px;
+    border: 1px solid var(--gl-line);
+    background: rgba(5, 20, 44, 0.96);
+    backdrop-filter: blur(20px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    display: none;
+  }
+  .gl-links.is-open { display: flex; }
+  .gl-links a { padding: 12px 14px; font-size: 14.5px; border-radius: 10px; }
+  .gl-links a::after { display: none; }
+  .gl-links a:hover, .gl-links a.is-active { background: rgba(255, 255, 255, 0.06); }
+  .gl-nav-cta { margin-left: auto; }
+  .gl-menu-btn { display: inline-flex; }
+
+  .gl-hero { padding-top: 116px; }
+  .gl-chapter {
+    padding: 90px 0 70px;
+    background: linear-gradient(180deg, rgba(4, 18, 40, 0) 0%, rgba(4, 18, 40, 0.82) 16%, rgba(4, 18, 40, 0.94) 100%);
+  }
+  .gl-chapter-inner { gap: 22px; }
+  .gl-faq-grid { grid-template-columns: minmax(0, 1fr); }
+  .gl-faq-grid .gl-sec-head { position: static; }
+}
+
+@media (max-width: 640px) {
+  .gl-brand-text small { display: none; }
+  .gl-brand-text strong { font-size: 13px; }
+  .gl-brand-logo { width: 32px; height: 32px; }
+  .gl-nav { gap: 10px; height: 50px; }
+  .gl-nav-cta { height: 32px; padding: 0 12px; font-size: 12px; }
+  .gl-hero { padding: 104px 0 84px; }
+  .gl-h1 { font-size: clamp(2.55rem, 12vw, 3.6rem); }
+  .gl-eyebrow { font-size: 10px; letter-spacing: 0.1em; padding: 6px 12px; }
+  .gl-hero-cta .gl-btn { flex: 1 1 auto; height: 46px; padding: 0 18px; font-size: 13.5px; }
+  .gl-hero-chips { margin-top: 34px; }
+  .gl-scroll-cue { display: none; }
+  .gl-chapter { padding: 76px 0 58px; }
+  .gl-demo-card { padding: 16px; border-radius: 14px; }
+  .gl-ev-meta > div { grid-template-columns: 56px minmax(0, 1fr); }
+  .gl-bcard { padding: 20px; }
+  .gl-bcard--sm, .gl-bcard--half { grid-column: span 12; }
+  .gl-bcard-big strong { font-size: 42px; }
+  .gl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gl-stat:last-child { grid-column: span 2; }
+  .gl-tabs { display: flex; border-radius: 16px; }
+  .gl-tab { flex: 1 1 auto; padding: 0 10px; font-size: 12px; height: 34px; }
+  .gl-window-bar { gap: 8px; padding: 10px; }
+  .gl-window-tag { display: none; }
+  .gl-faq-q { padding: 18px 2px; font-size: 14.5px; }
+  .gl-faq-a-inner p { padding: 0 10px 18px 34px; }
+  .gl-cta { padding: 84px 0; }
+  .gl-footer-grid { flex-direction: column; gap: 30px; }
+  .gl-footer-cols { gap: 36px; }
+  .gl-float { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .lp *, .lp *::before, .lp *::after { animation: none !important; transition: none !important; }
-}
-
-/* ---------- 窄屏 ---------- */
-@media (max-width: 1100px) {
-  .lp { --frame: min(100% - 48px, 1280px); }
-  .lp-headline { font-size: 40px; }
-  .lp-sheet-body { grid-template-columns: minmax(0, 1fr); }
-  .lp-margin { background: var(--paper); }
-  .lp-method-cols { gap: 24px; }
-  .lp-cap-layout { gap: 32px; }
-  .lp-board-btn { grid-template-columns: minmax(90px, 1.2fr) minmax(80px, 0.8fr) minmax(90px, 1.2fr) 48px; }
-  .lp-board-sent { display: none; }
-  .lp-sheet-head { flex-direction: column; align-items: flex-start; }
-  .lp-sheet-actions { flex-direction: column; align-items: flex-start; gap: 12px; }
-}
-
-@media (max-width: 760px) {
-  .lp { --frame: calc(100% - 32px); --nav-h: 56px; }
-  .lp-nav { height: 56px; }
-  .lp-wordmark span { font-size: 14px; }
-  .lp-nav-cta { display: none; }
-  .lp-menu-toggle {
-    display: flex; flex-direction: column; justify-content: center; gap: 6px;
-    width: 40px; height: 40px; padding: 8px; border: 0; background: transparent; cursor: pointer;
-  }
-  .lp-menu-toggle span {
-    display: block; width: 100%; height: 2px; background: var(--ink);
-    transition: transform var(--dur-hover) var(--ease);
-  }
-  .lp-menu-toggle[aria-expanded='true'] span:first-child { transform: translateY(4px) rotate(45deg); }
-  .lp-menu-toggle[aria-expanded='true'] span:last-child { transform: translateY(-4px) rotate(-45deg); }
-  .lp-nav-links {
-    position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
-    align-items: flex-start; justify-content: center; gap: 24px; padding: 32px;
-    background: var(--dark); color: var(--paper);
-    visibility: hidden; opacity: 0; transform: translateY(-16px);
-    transition: opacity var(--dur-color) var(--ease), transform var(--dur-press) var(--ease), visibility 0s linear var(--dur-move);
-  }
-  .lp-nav-links.is-open { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
-  .lp-nav-links a {
-    font-size: 24px; line-height: 32px; color: var(--paper);
-    opacity: 0; transform: translateY(24px);
-    transition: opacity var(--dur-move) var(--ease), transform var(--dur-move) var(--ease), color var(--dur-color) var(--ease);
-  }
-  .lp-nav-links.is-open a {
-    opacity: 1; transform: none;
-  }
-  .lp-nav-links.is-open a[aria-current='location'] { color: #ff9d94; }
-  .lp-nav-mobile-cta { display: inline-flex !important; margin-top: 24px; color: #ff9d94 !important; }
-  .lp-headline-wide { display: none; }
-  .lp-headline-narrow { display: block; }
-  .lp-headline { font-size: 32px; }
-  .lp-h2 { font-size: var(--brand-scale-4); }
-  .lp-hero { padding: 32px 0 64px; }
-  .lp-hero-row { flex-direction: column; align-items: flex-start; gap: 24px; }
-  .lp-headline-rule { margin-top: 16px; }
-  .lp-sheet-head { flex-direction: column; align-items: flex-start; padding: 24px; }
-  .lp-sheet-actions { flex-direction: column; align-items: flex-start; gap: 12px; }
-  .lp-original { padding: 16px; }
-  .lp-margin { padding: 24px 16px; }
-  .lp-sent { grid-template-columns: 20px minmax(0, 1fr); gap: 8px; font-size: 16px; }
-  .lp-sent-count { display: none; }
-  .lp-sent-marker { left: 16px; }
-  .lp-section { padding: 64px 0; }
-  /* 窄屏主视觉移到文案下方，纯 CSS 几何不遮挡文字 */
-  .lp-closesec .lp-frame { flex-direction: column; align-items: flex-start; gap: 32px; }
-  .lp-proof { flex: none; width: 100%; height: 200px; transform: scale(0.82); transform-origin: left top; }
-  .lp-close-copy { max-width: none; }
-  .lp-fields > div { grid-template-columns: 108px minmax(0, 1fr); }
-  .lp-cap-layout { grid-template-columns: 1fr; gap: 24px; }
-  .lp-cap-panel { position: static; min-height: 240px; padding: 24px; }
-  .lp-cap-item { padding: 12px 8px; }
-  .lp-cap-name { font-size: 24px; }
-  .lp-board-btn { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr); gap: 8px; padding: 12px 40px 12px 12px; font-size: 14px; }
-  .lp-board-mark { right: 14px; }
-  .lp-board-conf { display: none; }
-  .lp-method-cols { grid-template-columns: 1fr; gap: 24px; }
-  .lp-diagram { padding: 16px; }
-  .lp-view-grid { grid-template-columns: 1fr; }
-  .lp-scope-card { padding: 32px 24px; transform: rotate(-1deg); }
-  .lp-scope-cols { grid-template-columns: 1fr; gap: 24px; }
-  .lp-faq-card { padding: 16px; }
-  .lp-faq-topic { display: none; }
-  .lp-faq-q { gap: 8px; }
-  .lp-faq-sign { font-size: 20px; }
-  .lp-final-inner { min-height: 280px; }
-  .lp-final-word { bottom: 16px; }
-  .lp-final-arrow { width: 40px; height: 40px; }
-  .lp-footer-word { margin: 64px 0 48px; }
-  .lp-footer-meta { flex-direction: column; }
+  .gl-float,
+  .gl-cta-leaf,
+  .gl-scroll-cue i,
+  .gl-live-dot { animation: none; }
+  .gl-btn, .gl-bcard, .gl-nav-cta { transition: none; }
 }
 </style>

@@ -262,6 +262,16 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 - **修复**：新增 `utils/entry.js` 的 `needsElementReload(pathname, epReady)`；`element-setup.js` 注册完成后置 `window.__RE_EP_READY = true`。App.vue 在站内链接拦截与 `popstate` 中判断：组件库未就绪而目标是 `/app` 时走整页跳转（`location.assign` / `location.reload`），就绪后仍保留 SPA 过渡；`/application` 等形近路径不误触发。
 - 回归：新增 `tests/entry.spec.js` 3 条（前端 18 → 21 tests）；Playwright 复测「首页 → 进入工作台」输入框存在且可输入、示例抽取 18 实体 / 9 关系、浏览器回退再前进仍可用、直接刷新 `/app` 正常、首页 ↔ 原理页 SPA 切换正常，0 JS 报错；规则与后端未改动，金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed 不变。
 
+### 3.21.0 首页重写：双轨 · GINKGO ORBIT（前端，Three.js 场景）
+
+- **范围**：只重写产品首页（`LandingPage.vue`）并新增 `src/landing/orbitScene.js`；后端、规则与评测口径未动。同步把工作台（`TextWorkbench.vue`）、`App.vue` 空状态、`index.html` 与首页里过时的「19 类关系 / 6 类实体」改为「28 类关系 / 8 类实体」；`/theory` 与历史文档中「19 类金标准关系」指 gold.json 覆盖的 19 类商业关系，口径不同保持不动。
+- **Three.js 场景**（`three@0.188.0`，仅首页动态 `import('../landing/orbitScene')`）：深蓝夜空（`#041228` + 指数雾）中两条交错电子轨道带电子沿椭圆巡游、外圈淡蓝细轨、96 片程序化银杏叶（`InstancedMesh`，扇形叶面 + 中央缺口，四色金）飘落；9 个实体节点 + 8 条贝塞尔弧线复刻真实示例「腾讯收购搜狗」，弧线按 `edgeReveal` 用 `setDrawRange` 逐条绘制，光子沿线巡游。`EffectComposer + RenderPass + UnrealBloomPass + OutputPass`，Bloom 强度随镜头在 0.34–0.5 间变化，`toneMappingExposure = 0.92`；节点自发光与光晕尺寸收紧，避免泛光过曝压住左侧文案。
+- **镜头编排**：`STAGES` 定义 6 个状态（首屏 + 五个功能章节）的机位纵深、关系显隐、节点亮度、泛光、绕 Y 旋转、聚焦与轨道亮度；`setStage(i)` 切目标、`setProgress(p)` 叠加章节进度微移，帧内按指数平滑插值；宽屏（≥1080）把图谱右移到 `layoutX 2.25`，窄屏按宽高比拉远镜头。聚焦阶段主关系（收购）加亮 1.3 倍、其余弧线压暗，节点与光子同步提亮。
+- **页面结构**：吸顶导航（校徽 + 站名 + 电子科技大学 · UESTC，锚点高亮、玻璃化、滚动锁定菜单）→ 首屏（眉标「电子科技大学 · UESTC · 1956 · 成都」、标题「从一段文字里，看见关系。」、释义、双 CTA、特性 chips、浮动示例卡）→ 五个滚动分镜（识别 / 抽取 / 追溯 / 双语 / 闭环，各配演示卡）→ Bento 功能矩阵（关系云含 19 商业 + 9 日常、可解释性、双引擎、人工校正、导出、历史、隐私）→ 评测数字（0.955 / 145/145 / 28 / 8 / 0，进入视口后 1400ms 计数，`prefers-reduced-motion` 直接终值）→ 工作台四视图截屏切换 → FAQ 手风琴 → CTA（银杏叶浮动）→ 成电页脚（校徽、中英文校名、校训、1956 · 成都）。文案只讲功能，不铺原理。
+- **视觉与可读性**：首屏与五个分镜各加左侧径向暗色遮罩（`::before`），导航默认带顶部渐变，正文次要色提亮为 `--gl-ink-2 #c6d6f1 / --gl-muted #93a8c9`；`.gl-chapter / .gl-sec / .gl-cta` 设 `scroll-margin-top` 避让吸顶栏。
+- **降级与性能**：WebGL 初始化失败时显示 SVG 静态轨道海报（`is-fallback`），场景创建后按需释放 geometry / material / texture；`prefers-reduced-motion` 只渲染静态帧并停止 rAF，标签页隐藏暂停；`vite.config.js` 用 `manualChunks` 把 `three` 拆为独立块（592.9 kB / gzip 147.2 kB），`orbitScene` 仅 10.8 kB，构建无体积警告；首页入口不下载 Element Plus。
+- 回归：`npm run lint` clean、`npm test` **21 passed**、`npm run build` 成功无警告；Playwright（SwiftShader WebGL）1440 / 820 / 390 三档 0 横向溢出、0 JS 报错，WebGL ready 无降级，五章节与 Bento / 数字 / 四视图 / FAQ / CTA / 页脚正常渲染，数字滚动终值正确，锚点点击后区块顶部落在导航下沿之外；金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed 不变。
+
 ### 模型接入与语义约束
 
 - 模型位置 `backend/models/ie/{ner,rel,label_maps.json,metrics.json}`（环境变量 `IE_MODEL_DIR`

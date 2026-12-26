@@ -27,7 +27,7 @@ from .nlp.tokenizer import warmup
 from .routers import config, extract, meta, quality
 
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
-VERSION = "3.20.1"
+VERSION = "3.21.0"
 
 
 @asynccontextmanager
