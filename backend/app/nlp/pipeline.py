@@ -172,8 +172,13 @@ def analyze(
     """
     lang, detection = resolve_language(language, text)
     if lang == "en":
-        from .english import analyze_en
+        from .english import analyze_en, llm_fallback_apply
         result = analyze_en(text)
+        # 英文链路的 AI 兜底：spaCy 依存句法 + 属性兜底都没有产出任何关系时，
+        # 再调一次 LLM，与中文链路同一开关 / 同一套 schema。LLM 也说没有关系
+        # （或类型约束不过）时，关系列表保持为空。
+        if not result["relations"] and llm_fallback.enabled(use_llm):
+            result = llm_fallback_apply(text, result)
         result["language_detection"] = detection
         return result
 

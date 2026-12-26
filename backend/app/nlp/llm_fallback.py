@@ -37,7 +37,7 @@ import urllib.request
 from collections import OrderedDict
 from pathlib import Path
 
-from .entity import Entity
+from .entity import Entity, canonical_name
 from .lexicon import ENTITY_TYPES, RELATION_MAP, RELATION_RULES
 from .relation import Triple
 
@@ -380,3 +380,83 @@ def extract(
         return _build(text, sentences, existing_entities, raw)
     except Exception:  # noqa: BLE001 - 防御畸形模型输出
         return [], []
+
+
+class _PlainSentence:
+    """英文 sentences（dict）到 _build 所需属性对象的适配器。"""
+
+    __slots__ = ("index", "start", "end", "text")
+
+    def __init__(self, item: dict):
+        self.index = int(item["index"])
+        self.start = int(item["start"])
+        self.end = int(item["end"])
+        self.text = str(item["text"])
+
+
+def extract_en(
+    text: str,
+    sentences: list[dict],
+    entities: list[dict],
+) -> tuple[list[dict], list[dict]]:
+    """英文链路 LLM 兜底：与中文 extract 对称，但产出英文侧使用的 dict 形状。
+
+    复用同一套 prompt / 缓存 / schema 校验：实体仍要求是原文逐字子串并逐字
+    定位跨度，关系 key 仍受 19 类商业关系与类型约束限制。返回：
+    - 新增实体 dict（来源 llm，置信 0.55–0.74）
+    - 关系 dict：带 head/tail 的字符跨度，由 english.llm_fallback_apply 落回实体。
+    """
+    if not (text or "").strip():
+        return [], []
+    sent_objs = [_PlainSentence(s) for s in sentences]
+    if _all_questions(sent_objs):
+        return [], []
+    try:
+        raw = _predict(text)
+    except Exception:  # noqa: BLE001 - 外部依赖失败不应中断抽取
+        return [], []
+    ent_objs = [
+        Entity(
+            start=int(e["start"]), end=int(e["end"]), text=str(e["text"]),
+            type=str(e["type"]),
+            score=round(float(e.get("confidence", 0.95)) * 100, 2),
+            source=str(e.get("source") or "spacy_ner"),
+            sentence_index=int(e.get("sentence_index", 0)),
+        )
+        for e in entities
+    ]
+    try:
+        new_ents, new_triples = _build(text, sent_objs, ent_objs, raw)
+    except Exception:  # noqa: BLE001 - 防御畸形模型输出
+        return [], []
+
+    ent_dicts: list[dict] = []
+    for ent in new_ents:
+        ent_dicts.append({
+            "id": "",
+            "text": ent.text,
+            "canonical": canonical_name(ent.text, ent.type),
+            "type": ent.type,
+            "type_label": ENTITY_TYPES[ent.type]["label"],
+            "color": ENTITY_TYPES[ent.type]["color"],
+            "start": ent.start,
+            "end": ent.end,
+            "sentence_index": ent.sentence_index,
+            "source": LLM_SOURCE,
+            "confidence": round(min(0.99, ent.score / 100), 2),
+        })
+    rel_dicts: list[dict] = []
+    for triple in new_triples:
+        rel_dicts.append({
+            "key": triple.key,
+            "label": triple.relation_label or "",
+            "head_start": triple.head.start,
+            "head_end": triple.head.end,
+            "tail_start": triple.tail.start,
+            "tail_end": triple.tail.end,
+            "confidence": triple.confidence,
+            "trigger": triple.trigger or "",
+            "evidence": triple.evidence,
+            "sentence_index": triple.sentence_index,
+        })
+    return ent_dicts, rel_dicts

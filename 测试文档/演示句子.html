@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>演示句子 · 一键粘贴</title>
+<style>
+  :root {
+    --paper: #f6f3ea;
+    --card: #fffdf8;
+    --ink: #041228;
+    --ink-2: #3c4a63;
+    --ink-3: #7b869a;
+    --line: #e3ded1;
+    --accent: #ff6a3d;
+    --accent-soft: #fff0e9;
+    --ok: #12805c;
+    --serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', 'Times New Roman', serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 40px 24px 80px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+  h1 { font-size: 28px; font-weight: 600; letter-spacing: .02em; margin: 0; }
+  .sub { color: var(--ink-3); font-size: 14px; margin: 4px 0 0; }
+  .copy-all {
+    appearance: none; border: 1px solid var(--ink); background: var(--ink); color: #fff;
+    font: inherit; font-size: 14px; padding: 9px 18px; border-radius: 999px; cursor: pointer;
+    transition: transform .12s ease, background .2s ease;
+  }
+  .copy-all:hover { background: #13243d; }
+  .copy-all:active { transform: translateY(1px) scale(.97); }
+  h2 {
+    font-size: 15px; font-weight: 600; color: var(--ink-2); margin: 34px 0 12px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .item {
+    display: flex; align-items: flex-start; gap: 14px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 10px;
+  }
+  .item:hover { border-color: #cfc7b3; }
+  .body { flex: 1; min-width: 0; }
+  .sentence { font-size: 16px; word-break: break-word; margin: 0; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--ink-3); }
+  .tag {
+    display: inline-block; padding: 1px 9px; border-radius: 999px;
+    background: var(--accent-soft); color: #b93a12; font-size: 12px;
+  }
+  .tag.none { background: #eef0f3; color: #5b667a; }
+  .tag.en { background: #e8f0fb; color: #1c4f9c; }
+  .copy {
+    appearance: none; flex: none; border: 1px solid #d5cdb9; background: transparent; color: var(--ink-2);
+    font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer;
+    transition: transform .1s ease, background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .copy:hover { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .copy:active { transform: translateY(1px) scale(.95); }
+  .copy.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+  footer { margin-top: 44px; color: var(--ink-3); font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (max-width: 560px) {
+    .wrap { padding: 24px 14px 60px; }
+    h1 { font-size: 23px; }
+    .item { padding: 12px; gap: 10px; }
+    .copy { padding: 4px 10px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>演示句子 · 一键粘贴</h1>
+      <p class="sub">28 种关系各 1 句，长短结合；另附 5 句无完整关系的干扰句、3 句英文，以及英文主系表 / 中英混排 9 句，共 45 句。</p>
+    </div>
+    <button class="copy-all" id="copyAll">复制全部 45 句</button>
+  </header>
+
+  <div id="list"></div>
+
+  <footer>点击每句右侧「复制」，切到工作台直接粘贴即可；「复制全部」会按顺序每行一句写入剪贴板。所有句子均已在本机 3.23.5 后端实测通过。</footer>
+</div>
+<script>
+  const DATA = [
+    { group: '一、业务与机构关系', items: [
+      { t: '2018年4月，阿里巴巴以95亿美元全资收购了外卖平台饿了么，这是当年中国互联网领域最大的一笔并购交易。', tag: '收购 · acquire · 长', exp: '2 实体、1 关系：阿里巴巴 → 饿了么' },
+      { t: '在人工智能领域，微软投资了OpenAI，谷歌也投资了Anthropic。', tag: '投资 · invest · 长 · 双关系', exp: '4 实体、2 关系' },
+      { t: '阿里巴巴实际控制蚂蚁集团。', tag: '控股 · control · 短', exp: '1 关系：阿里巴巴 → 蚂蚁集团' },
+      { t: '字节跳动旗下有抖音。', tag: '子公司 · subsidiary · 短', exp: '1 关系：字节跳动 → 抖音' },
+      { t: '张一鸣曾任职于字节跳动。', tag: '任职于 · employ · 短', exp: '1 关系：张一鸣 → 字节跳动' },
+      { t: '阿里巴巴任命蒋凡为淘宝天猫总裁。', tag: '任命 · appoint · 短', exp: '1 关系：阿里巴巴 → 蒋凡' },
+      { t: '华为总部位于深圳。', tag: '总部位于 · headquarter · 短', exp: '1 关系：华为 → 深圳' },
+      { t: '故宫博物院位于北京。', tag: '位于 · locate · 短', exp: '1 关系：故宫博物院 → 北京' },
+      { t: '1987年，43岁的任正非在深圳创立了华为技术有限公司。', tag: '创立 · found · 长', exp: '3 实体、1 关系：任正非 → 华为技术有限公司' },
+      { t: '北京大学成立于1898年。', tag: '成立于 · founded_at · 短', exp: '1 关系：北京大学 → 1898年' },
+      { t: '1934年，钱学森毕业于上海交通大学机械工程系，随后赴美国麻省理工学院深造。', tag: '毕业于 · graduate · 长', exp: '3 实体、1 关系：钱学森 → 上海交通大学' },
+      { t: '袁隆平出生于北京。', tag: '出生于 · born · 短', exp: '1 关系：袁隆平 → 北京' },
+      { t: '宁德时代与特斯拉达成合作。', tag: '合作 · cooperate · 短', exp: '1 关系：宁德时代 → 特斯拉' },
+      { t: '2023年，华为与小米在高端智能手机市场竞争激烈，双方都发布了折叠屏新机。', tag: '竞争 · compete · 长', exp: '1 关系：华为 → 小米' },
+      { t: '宁德时代向特斯拉供应动力电池。', tag: '供应 · supply · 短', exp: '1 关系：宁德时代 → 特斯拉' },
+      { t: '中国石油与中国石化签署了为期十年的战略合作协议，共同推进油气勘探开发。', tag: '签署协议 · sign · 长 · 双关系', exp: '2 关系：签署协议 + 合作' },
+      { t: '苹果公司起诉了三星电子。', tag: '诉讼 · sue · 短', exp: '1 关系：苹果公司 → 三星电子' },
+      { t: '华为发布了鸿蒙操作系统。', tag: '发布 · launch · 短', exp: '1 关系：华为 → 鸿蒙' },
+      { t: '中国科学技术大学隶属于中国科学院。', tag: '隶属于 · belong · 短', exp: '1 关系：中国科学技术大学 → 中国科学院' },
+    ]},
+    { group: '二、人物相关关系', items: [
+      { t: '猪猪侠是我最喜欢的英雄。', tag: '喜欢 · fond · 短', exp: '1 关系：我 → 猪猪侠（倒装句已修正）' },
+      { t: '马斯克居住在洛杉矶，同时担任特斯拉和SpaceX的首席执行官。', tag: '居住/任职 · long · 双关系', exp: '2 关系：居住在 + 任职于' },
+      { t: '刘慈欣创作了《三体》。', tag: '创作 · author · 短', exp: '1 关系：刘慈欣 → 三体' },
+      { t: '马云的父亲是马来法。', tag: '亲属 · kin · 短', exp: '1 关系：马云 → 马来法' },
+      { t: '腾讯公布了年度财报。', tag: '动作 · action · 短', exp: '1 关系：腾讯 → 年度财报（开放谓词兜底）' },
+      { t: '李白和杜甫是好朋友。', tag: '社交 · social · 短', exp: '1 关系：李白 → 杜甫' },
+      { t: '张伟在清华大学就读。', tag: '就读 · study · 短', exp: '1 关系：张伟 → 清华大学' },
+      { t: '马斯克是一位企业家。', tag: '是 · is_a · 短', exp: '1 关系：马斯克 → 企业家' },
+      { t: '西湖的风景很美。', tag: '属性 · has_attr · 短', exp: '1 关系：风景 → 美' },
+    ]},
+    { group: '三、没有完整关系的句子（干扰句）', items: [
+      { t: '今天天气不错，适合出门散步。', tag: 'none', exp: '0 实体、0 关系' },
+      { t: '我昨天去了趟超市。', tag: 'none', exp: '0 实体、0 关系' },
+      { t: '这是一段没有任何关系的文字。', tag: 'none', exp: '0 实体、0 关系' },
+      { t: '北京和上海是中国最大的两座城市。', tag: 'none', exp: '4 实体、0 关系' },
+      { t: '我从北京坐高铁到了上海。', tag: 'none', exp: '2 实体、0 关系' },
+    ]},
+    { group: '四、英文句子（语言覆盖）', items: [
+      { t: 'In 2014, Apple acquired Beats Electronics for 3 billion dollars, marking its largest acquisition at the time.', tag: 'en · 长', exp: '4 实体、1 关系：Apple → Beats Electronics' },
+      { t: 'Elon Musk founded SpaceX in 2002 and later took over as CEO of Tesla.', tag: 'en · 长', exp: '1 关系：Elon Musk → SpaceX' },
+      { t: 'Only a handful of sentences in this paragraph would be useful.', tag: 'en · 属性句兜底 · 长', exp: '1 关系：Only a handful of sentences → useful（has_attr 0.60，3.23.5 新增）' },
+    ]},
+    { group: '五、英文主系表与中英混排（3.23.5）', items: [
+      { t: 'This book is very interesting.', tag: 'en · 属性 · 短', exp: '1 关系：This book → interesting（has_attr 0.60）' },
+      { t: 'This new phone is fast and cheap.', tag: 'en · 属性 · 并列', exp: '2 关系：fast / cheap 各一条 has_attr' },
+      { t: '腾讯投资了 Riot Games。', tag: '混排 · 投资 · 短', exp: '1 关系：腾讯 → Riot（Riot / Games 按机构判 ORG）' },
+      { t: '苹果公司收购了 Shazam。', tag: '混排 · 收购 · 短', exp: '1 关系：苹果公司 → Shazam' },
+      { t: 'Microsoft 与 OpenAI 签署了合作协议。', tag: '混排 · 签署 · 长', exp: '2 关系：签署协议 + 合作' },
+      { t: '宁德时代与 Tesla 签署了供货协议。', tag: '混排 · 签署 · 短', exp: '1 关系：宁德时代 → Tesla' },
+      { t: '小米发布了 Redmi Note 13。', tag: '混排 · 发布 · 短', exp: '1 关系：小米 → Redmi（Redmi 仍判产品，不误升机构）' },
+      { t: 'Satya Nadella works at Microsoft.', tag: 'en · AI 兜底', exp: '规则 0 关系 → LLM 兜底：任职于（0.74）' },
+      { t: 'Alibaba acquired 饿了么 for $9.5 billion.', tag: '混排 · 英文引擎 · AI 兜底', exp: 'LLM 兜底：Alibaba → 饿了么（收购 0.74），另 1 条 action' },
+    ]},
+  ];
+
+  const list = document.getElementById('list');
+  const flat = [];
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+    ta.remove();
+  }
+  function flash(btn, label) {
+    const old = btn.textContent;
+    btn.textContent = label;
+    btn.classList.add('done');
+    clearTimeout(btn._timer);
+    btn._timer = setTimeout(() => { btn.textContent = old; btn.classList.remove('done'); }, 1400);
+  }
+
+  DATA.forEach((sec) => {
+    const h2 = document.createElement('h2');
+    h2.textContent = sec.group;
+    list.appendChild(h2);
+
+    sec.items.forEach((it) => {
+      flat.push(it.t);
+      const row = document.createElement('div');
+      row.className = 'item';
+
+      const body = document.createElement('div');
+      body.className = 'body';
+
+      const p = document.createElement('p');
+      p.className = 'sentence';
+      p.textContent = it.t;
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const tag = document.createElement('span');
+      tag.className = 'tag' + (it.tag.includes('none') ? ' none' : '') + (it.tag.includes('en') ? ' en' : '');
+      tag.textContent = it.tag;
+      const exp = document.createElement('span');
+      exp.textContent = '预期：' + it.exp;
+      meta.appendChild(tag);
+      meta.appendChild(exp);
+
+      body.appendChild(p);
+      body.appendChild(meta);
+
+      const btn = document.createElement('button');
+      btn.className = 'copy';
+      btn.type = 'button';
+      btn.textContent = '复制';
+      btn.addEventListener('click', () => {
+        copyText(it.t).then(() => flash(btn, '已复制'));
+      });
+
+      row.appendChild(body);
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  });
+
+  document.getElementById('copyAll').addEventListener('click', function () {
+    copyText(flat.join('\n')).then(() => flash(this, '已复制全部'));
+  });
+</script>
+</body>
+</html>

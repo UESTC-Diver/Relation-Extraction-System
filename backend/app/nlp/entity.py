@@ -25,6 +25,7 @@ from .lexicon import (
     PERSON_GAZETTEER,
     PERSON_SURNAMES,
     PRODUCT_GAZETTEER,
+    RELATION_RULES,
     ROLE_WORDS,
 )
 from .tokenizer import Sentence, Token, tokenize
@@ -176,6 +177,23 @@ PRODUCT_MODEL_RE = re.compile(
     r"(?:手机|平板|电脑|芯片|汽车|耳机|手表|电视|相机|眼镜|路由器|笔记本)"
 )
 EN_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[\-\.][A-Za-z0-9]+)*")
+
+# 机构对机构的触发词（收购 / 投资 / 签署 / 竞争 / 控股 …）：英文专名紧挨着它们时，
+# 身份是公司而不是产品（「腾讯投资了 Riot Games」里的 Riot / Games 判 ORG，
+# 否则 invest 的 ORG → ORG 类型约束会卡住整句）。发布 / 供应这类以产品为宾语
+# 的触发词不在此列，避免把「小米发布 Redmi Note」里的 Redmi 误判成机构。
+_ORG_ORG_TRIGGERS = tuple(sorted({
+    trigger
+    for rule in RELATION_RULES
+    if "ORG" in rule.head_types and "ORG" in rule.tail_types
+    for trigger in rule.triggers
+}, key=len, reverse=True))
+_ORG_TRIGGER_WINDOW = 12
+
+
+def _near_org_trigger(text: str, start: int, end: int) -> bool:
+    window = text[max(0, start - _ORG_TRIGGER_WINDOW):min(len(text), end + _ORG_TRIGGER_WINDOW)]
+    return any(trigger in window for trigger in _ORG_ORG_TRIGGERS)
 
 _ALL_WORDS = sorted(
     set(ORG_GAZETTEER) | set(LOC_GAZETTEER) | set(PERSON_GAZETTEER) | set(PRODUCT_GAZETTEER),
@@ -471,6 +489,8 @@ class EntityRecognizer:
             if not (any(c.isupper() for c in piece) or any(c.isdigit() for c in piece)):
                 continue
             etype = "ORG" if piece.endswith(("Inc", "Corp", "Group", "Ltd")) else "PRODUCT"
+            if etype == "PRODUCT" and _near_org_trigger(text, m.start(), m.end()):
+                etype = "ORG"
             out.append(Entity(m.start(), m.end(), piece, etype,
                               _TYPE_SCORE["suffix"] - 10, "regex"))
         return out

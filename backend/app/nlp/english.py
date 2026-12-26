@@ -102,6 +102,11 @@ _ROLE_WORDS_EN = {"ceo", "cto", "cfo", "coo", "president", "chairman",
                   "founder", "co-founder", "director", "manager", "head"}
 # 不需要交换头尾的关系（主语就是头，即便被动式）
 _NO_SWAP_KEYS = {"headquarter", "locate", "founded_at", "employ", "found"}
+# 系动词：主系表属性句兜底的锚点（would be / seems / looks 等）
+_COPULA_EN = {"be", "seem", "look", "feel", "become", "get", "sound", "taste",
+              "smell", "remain", "stay"}
+# 主语名词短语向左可合并的修饰成分（Only a handful / This new phone）
+_NP_LEFT_DEPS = {"det", "amod", "compound", "nummod", "poss", "advmod"}
 
 _nlp: Any = None
 _load_error: str = ""
@@ -273,10 +278,10 @@ def _entities_from_doc(doc: Any) -> list[dict]:
 
 def _relation_dict(
     head: dict, tail: dict, key: str, evidence: str, trigger: str,
-    sentence_index: int, rule_base: str,
+    sentence_index: int, rule_base: str, confidence: float = 0.93,
+    label: str = "",
 ) -> dict:
     rule = RELATION_MAP[key]
-    confidence = 0.93
     return {
         "head": head["text"],
         "head_canonical": canonical_name(head["text"], head["type"]),
@@ -287,7 +292,7 @@ def _relation_dict(
         "tail_type": tail["type"],
         "tail_id": tail["id"],
         "relation": key,
-        "relation_label": rule.label,
+        "relation_label": label or rule.label,
         "relation_color": rule.color,
         "confidence": round(max(0.15, confidence), 2),
         "evidence": evidence.strip(),
@@ -295,21 +300,191 @@ def _relation_dict(
         "trigger": trigger,
         "rule_base": rule_base,
         "score_parts": {
-            "base": 0.93, "distance_penalty": 0, "adjust": 0,
+            "base": round(confidence, 2), "distance_penalty": 0, "adjust": 0,
         },
         "matched_template": "dependency_anchor",
         "language": "en",
     }
 
 
+def _np_span(token: Any, sent: Any) -> tuple[int, int]:
+    """取主语名词短语的字符跨度。
+
+    向左合并限定词 / 形容词 / 复合名词 / 副词（Only a handful）；
+    向右只并入紧邻的 of 短语中心词（a handful of sentences），不吞 in / on
+    这类后置状语，否则主语会越取越长（Only a handful of sentences in this paragraph）。
+    """
+    left = token
+    idx = token.i
+    while idx > sent.start:
+        prev = token.doc[idx - 1]
+        if prev.is_punct or prev.dep_ not in _NP_LEFT_DEPS or prev.head.i != token.i:
+            break
+        left = prev
+        idx -= 1
+    right = token
+    for child in token.children:
+        if child.dep_ == "prep" and child.text.lower() == "of":
+            obj = next((g for g in child.children if g.dep_ in ("pobj", "obj")), None)
+            if obj is not None and obj.i > token.i:
+                right = obj
+    return left.idx, right.idx + len(right.text)
+
+
+def _attr_relations(
+    doc: Any, sentences: list[dict], entities: list[dict], covered: set[int],
+) -> tuple[list[dict], list[dict]]:
+    """英文主系表句兜底：X is / would be / seems + 形容词 → has_attr（置信 0.60）。
+
+    与中文 attr.py 同口径：只在该句没有任何已登记关系时运行；主语用名词短语
+    跨度（没有现成实体就补一个 CONCEPT），形容词补成 ATTR 实体。否定句
+    （is not + 形容词）与无主语残句不抽，避免把「This book is not interesting.」
+    抽成正向属性。
+    """
+    new_entities: list[dict] = []
+    relations: list[dict] = []
+    next_id = len(entities) + 1
+    rule = RELATION_MAP["has_attr"]
+
+    def ensure_entity(span: tuple[int, int], etype: str) -> dict | None:
+        nonlocal next_id
+        start, end = span
+        pool = [*entities, *new_entities]
+        exact = next((e for e in pool if e["start"] == start and e["end"] == end), None)
+        if exact is not None:
+            return exact
+        # 主语短语里已经包含现成实体（Beijing is beautiful → 复用 Beijing）
+        inside = [e for e in pool if start <= e["start"] and e["end"] <= end]
+        if inside:
+            return max(inside, key=lambda e: e["end"] - e["start"])
+        text = doc.text[start:end]
+        if not text.strip():
+            return None
+        ent = {
+            "id": f"e{next_id}", "text": text,
+            "canonical": canonical_name(text, etype),
+            "type": etype, "type_label": ENTITY_TYPES[etype]["label"],
+            "color": ENTITY_TYPES[etype]["color"],
+            "start": start, "end": end, "sentence_index": -1,
+            "source": "attr", "confidence": 0.6,
+        }
+        next_id += 1
+        new_entities.append(ent)
+        return ent
+
+    for sent_idx, s in enumerate(sentences):
+        if sent_idx in covered:
+            continue
+        sent = next((x for x in doc.sents if x.start_char == s["start"]), None)
+        if sent is None:
+            continue
+        for token in sent:
+            if token.pos_ not in ("AUX", "VERB") or token.lemma_.lower() not in _COPULA_EN:
+                continue
+            if any(c.dep_ == "neg" for c in token.children):
+                continue
+            subj = next((c for c in token.children if c.dep_ in ("nsubj", "nsubjpass")), None)
+            if subj is None or subj.pos_ == "PRON":
+                continue  # 无主语 / 代词主语（It is ...）不硬凑
+            if any(c.dep_ == "neg" for c in subj.children):
+                continue
+            acomp = next(
+                (c for c in token.children if c.dep_ == "acomp" and c.pos_ == "ADJ"), None,
+            )
+            if acomp is None:
+                continue
+            adjs = [acomp]
+            adjs.extend(c for c in acomp.children if c.dep_ == "conj" and c.pos_ == "ADJ")
+            head = ensure_entity(_np_span(subj, sent), "CONCEPT")
+            if head is None:
+                continue
+            for adj in adjs:
+                if any(c.dep_ == "neg" for c in adj.children):
+                    continue
+                tail = ensure_entity((adj.idx, adj.idx + len(adj.text)), "ATTR")
+                if tail is None or tail["id"] == head["id"] or tail["type"] != "ATTR":
+                    continue
+                if not rule.accepts(head["type"], tail["type"]):
+                    continue
+                rel = _relation_dict(
+                    head, tail, "has_attr", s["text"], adj.text, sent_idx, "attr",
+                    confidence=0.6,
+                )
+                rel["matched_template"] = "copula_adj"
+                relations.append(rel)
+    return new_entities, relations
+
+
 def _en_explanation(rel: dict) -> dict:
-    """英文关系的可读解释：说明走的是 spaCy 依存句法锚定，不是中文分句规则。"""
+    """英文关系的可读解释：按来源分三支 —— 依存句法锚定 / 属性句兜底 / LLM 兜底。"""
     rule = RELATION_MAP.get(rel["relation"])
     type_constraint = (
         f"{' / '.join(ENTITY_TYPES[t]['label'] for t in rule.head_types)} → "
         f"{' / '.join(ENTITY_TYPES[t]['label'] for t in rule.tail_types)}"
         if rule else f"{rel.get('head_type')} → {rel.get('tail_type')}"
     )
+    strategy_key = str(rel.get("rule_base") or "dependency")
+    if strategy_key == "attr":
+        return {
+            "strategy": "属性句兜底",
+            "strategy_key": "attr",
+            "strategy_how": "英文主系表句（主语 + be / would be / seems 等系动词 + 形容词）"
+                            "没有命中任何已登记关系时，补出主语概念与形容词属性实体，生成 has_attr 属性关系",
+            "matched": rel.get("trigger") or "—",
+            "template": rel.get("matched_template") or "copula_adj",
+            "type_constraint": type_constraint,
+            "rule_description": rule.description if rule else "",
+            "confidence_parts": {
+                "base": 0.60,
+                "distance_penalty": None,
+                "adjust": None,
+                "final": 0.60,
+                "clamp": [0.52, 0.98],
+                "formula": "属性句兜底基准分 0.60（与中文 attr 兜底同一口径，不按距离衰减）",
+                "exact": True,
+            },
+            "evidence": rel.get("evidence", ""),
+            "sentence_index": rel.get("sentence_index"),
+            "sentence_no": (rel.get("sentence_index") or 0) + 1,
+            "source": "rule",
+            "steps": [
+                "spaCy 按英文标点分句并做词性标注",
+                f"该句没有任何已登记的商业关系命中（{rel.get('trigger') or 'be'} 不是触发词）",
+                f"系动词「{rel.get('trigger') or 'be'}」带形容词表语，补出主语概念「{rel.get('head', '')}」与属性「{rel.get('tail', '')}」",
+                f"类型约束 {type_constraint} 通过，按 has_attr 输出低置信属性关系",
+            ],
+        }
+    if strategy_key == "llm":
+        return {
+            "strategy": "LLM 兜底",
+            "strategy_key": "llm",
+            "strategy_how": "英文规则（spaCy 依存句法 + 属性兜底）没有产出任何关系且开启 AI 兜底时，"
+                            "调用 DeepSeek 按同一套 8 实体 / 28 关系 schema 抽取；实体必须是原文逐字子串，"
+                            "置信度压到 0.55–0.74 低置信区间，结果未经规则校验、需人工核对",
+            "matched": rel.get("trigger") or "—",
+            "template": rel.get("matched_template") or "llm_schema",
+            "type_constraint": type_constraint,
+            "rule_description": rule.description if rule else "",
+            "confidence_parts": {
+                "base": round(float(rel.get("confidence") or 0.64), 2),
+                "distance_penalty": None,
+                "adjust": None,
+                "final": round(float(rel.get("confidence") or 0.64), 2),
+                "clamp": [0.55, 0.74],
+                "formula": "LLM 兜底只保留 0.55–0.74 的低置信区间，需人工核对",
+                "exact": True,
+            },
+            "evidence": rel.get("evidence", ""),
+            "sentence_index": rel.get("sentence_index"),
+            "sentence_no": (rel.get("sentence_index") or 0) + 1,
+            "source": "model",
+            "steps": [
+                "spaCy 分句 / NER / 依存句法没有产出任何关系",
+                "规则的英文属性句兜底也没有命中",
+                "调用 DeepSeek 按同一套关系 key 与类型约束抽取，实体逐字定位到原文跨度",
+                f"类型约束 {type_constraint} 校验通过，置信度落在 0.55–0.74",
+            ],
+        }
     return {
         "strategy": "依存句法锚定",
         "strategy_key": "dependency",
@@ -449,6 +624,14 @@ def analyze_en(text: str) -> dict:
                         elif not is_passive:
                             add_relation(t, h, key, token.text, sent_idx, "dependency")
 
+    # 主系表属性句兜底：该句没有任何已登记关系时补 has_attr（对应中文 attr.py）。
+    # covered 按整句算：一句里只要抽出了商业关系，就不再拿形容词硬凑属性关系。
+    covered = {r["sentence_index"] for r in relations}
+    attr_entities, attr_relations = _attr_relations(doc, sentences, entities, covered)
+    if attr_entities:
+        entities = sorted([*entities, *attr_entities], key=lambda e: e["start"])
+    relations.extend(attr_relations)
+
     for i, r in enumerate(relations, start=1):
         r["id"] = f"r{i}"
         r["explanation"] = _en_explanation(r)
@@ -479,6 +662,90 @@ def analyze_en(text: str) -> dict:
             "elapsed_ms": round(elapsed, 1),
         },
     }
+
+
+def _next_entity_id(entities: list[dict]) -> int:
+    best = 0
+    for e in entities:
+        eid = str(e.get("id") or "")
+        if eid.startswith("e") and eid[1:].isdigit():
+            best = max(best, int(eid[1:]))
+    return best + 1
+
+
+def llm_fallback_apply(text: str, result: dict) -> dict:
+    """英文规则 0 关系时调用 LLM 兜底，把补出的实体 / 关系并进 result（原地返回）。
+
+    与中文链路 pipeline.analyze 的 llm 分支同语义：只在 relations 为空时调用；
+    实体按字符跨度去重，关系按 (头, key, 尾) 去重，并重算计数与统计。
+    没有补出任何关系时保留 LLM 补出的实体（中文链路同样保留），
+    但关系列表保持为空，不会凭空造关系。
+    """
+    from . import llm_fallback
+
+    raw_ents, raw_rels = llm_fallback.extract_en(
+        text, result["sentences"], result["entities"],
+    )
+    if not raw_ents and not raw_rels:
+        return result
+    entities = list(result["entities"])
+    next_id = _next_entity_id(entities)
+    for raw in raw_ents:
+        if any(x["start"] == raw["start"] and x["end"] == raw["end"] for x in entities):
+            continue
+        if any(x["start"] < raw["end"] and raw["start"] < x["end"] for x in entities):
+            continue  # 与已有实体交叉：不造交叉跨度
+        ent = dict(raw)
+        ent["id"] = f"e{next_id}"
+        next_id += 1
+        entities.append(ent)
+    entities.sort(key=lambda e: e["start"])
+
+    relations: list[dict] = []
+    seen: set[tuple[str, str, str]] = set()
+    for item in raw_rels:
+        head = next(
+            (e for e in entities
+             if e["start"] == item["head_start"] and e["end"] == item["head_end"]), None,
+        )
+        tail = next(
+            (e for e in entities
+             if e["start"] == item["tail_start"] and e["end"] == item["tail_end"]), None,
+        )
+        if head is None or tail is None or head["id"] == tail["id"]:
+            continue
+        rule = RELATION_MAP.get(item["key"])
+        if rule is None or not rule.accepts(head["type"], tail["type"]):
+            continue
+        sig = (head["text"], item["key"], tail["text"])
+        if sig in seen:
+            continue
+        seen.add(sig)
+        rel = _relation_dict(
+            head, tail, item["key"], item["evidence"], item.get("trigger") or "",
+            item["sentence_index"], "llm", confidence=item["confidence"],
+            label=item.get("label") or "",
+        )
+        rel["matched_template"] = "llm_schema"
+        relations.append(rel)
+    for i, r in enumerate(relations, start=1):
+        r["id"] = f"r{i}"
+        r["explanation"] = _en_explanation(r)
+
+    result["entities"] = entities
+    result["relations"] = relations
+    entity_type_counts = {k: 0 for k in ENTITY_TYPE_ORDER}
+    for e in entities:
+        entity_type_counts[e["type"]] = entity_type_counts.get(e["type"], 0) + 1
+    relation_type_counts: dict[str, int] = {}
+    for r in relations:
+        relation_type_counts[r["relation"]] = relation_type_counts.get(r["relation"], 0) + 1
+    result["entity_type_counts"] = entity_type_counts
+    result["relation_type_counts"] = relation_type_counts
+    result["stats"]["entity_count"] = len(entities)
+    result["stats"]["unique_entity_count"] = len({e["text"] for e in entities})
+    result["stats"]["relation_count"] = len(relations)
+    return result
 
 
 def _empty_result(text: str, elapsed: float) -> dict:

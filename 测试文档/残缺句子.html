@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>残缺句子 · 断点示例</title>
+<style>
+  :root {
+    --paper: #f6f3ea; --card: #fffdf8; --ink: #041228; --ink-2: #3c4a63; --ink-3: #7b869a;
+    --line: #e3ded1; --accent: #ff6a3d; --accent-soft: #fff0e9; --ok: #12805c; --ok-soft: #e8f5ef;
+    --warn: #8a5a00; --warn-soft: #fdf0d5; --serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', 'Times New Roman', serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: var(--serif); line-height: 1.7; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 40px 24px 80px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  h1 { font-size: 28px; font-weight: 600; letter-spacing: .02em; margin: 0; }
+  .sub { color: var(--ink-3); font-size: 14px; margin: 6px 0 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .copy-all { appearance: none; border: 1px solid var(--ink); background: var(--ink); color: #fff; font: inherit; font-size: 14px; padding: 9px 18px; border-radius: 999px; cursor: pointer; transition: transform .12s ease, background .2s ease; }
+  .copy-all:hover { background: #13243d; }
+  .copy-all:active { transform: translateY(1px) scale(.97); }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; user-select: none; }
+  .toggle input { accent-color: var(--accent); width: 15px; height: 15px; }
+  .note { background: #fff7ea; border: 1px solid #eed9b5; border-radius: 12px; padding: 14px 16px; margin: 18px 0 4px; font-size: 13.5px; color: #5c4200; }
+  .note b { color: var(--ink); }
+  .note p { margin: 0 0 6px; }
+  .note p:last-child { margin-bottom: 0; }
+  h2 { font-size: 16px; font-weight: 600; margin: 34px 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+  h2 .step { font-size: 12px; font-weight: 500; color: #b93a12; background: var(--accent-soft); border-radius: 999px; padding: 1px 10px; }
+  .gdesc { font-size: 13px; color: var(--ink-3); margin: 0 0 12px; }
+  .item { display: flex; align-items: flex-start; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .item:hover { border-color: #cfc7b3; }
+  .body { flex: 1; min-width: 0; }
+  .sentence { font-size: 16.5px; word-break: break-word; margin: 0; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--ink-3); }
+  .tag { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; }
+  .tag.stable { background: var(--ok-soft); color: var(--ok); }
+  .tag.llm-ent { background: var(--warn-soft); color: var(--warn); }
+  .tag.llm-rel { background: var(--accent-soft); color: #b93a12; }
+  .lines { margin-top: 6px; font-size: 12.5px; color: var(--ink-2); display: grid; gap: 2px; }
+  .lines span.key { color: var(--ink-3); }
+  .copy { appearance: none; flex: none; border: 1px solid #d5cdb9; background: transparent; color: var(--ink-2); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: transform .1s ease, background .15s ease, color .15s ease, border-color .15s ease; }
+  .copy:hover { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .copy:active { transform: translateY(1px) scale(.95); }
+  .copy.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+  footer { margin-top: 44px; color: var(--ink-3); font-size: 12px; }
+  .hidden { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (max-width: 560px) { .wrap { padding: 24px 14px 60px; } h1 { font-size: 23px; } .item { padding: 12px; gap: 10px; } .copy { padding: 4px 10px; font-size: 12px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>残缺句子 · 断点示例</h1>
+      <p class="sub">38 句，按流水线断在哪一步分 8 类；每句都标注纯规则结果与工作台默认结果。</p>
+    </div>
+    <div class="tools">
+      <label class="toggle"><input type="checkbox" id="onlyStable" />只看稳定空结果</label>
+      <button class="copy-all" id="copyAll">复制全部 38 句</button>
+    </div>
+  </header>
+
+  <div class="note">
+    <p><b>怎么读：</b>「追踪面板」= 纯规则链路（分句 → 分词 → 实体 → 触发词 / 句式 → 去重）；「工作台默认」= 前端默认参数 <code>use_llm=true</code>，规则 0 关系时还会再调一次 LLM 兜底；3.23.5 起英文句同样如此 —— spaCy 依存句法与英文属性兜底都没关系时，也会再问一次 LLM，LLM 说没有才保持 0 关系。</p>
+    <p><b>演示提示：</b>要稳定演示「抽不出来」，优先选绿色 <b>稳定空结果</b> 的句子（第 1、3、4、5、6、8 类的大部分）；橙色的 <b>LLM 兜底</b> 句子在追踪面板里断点依旧成立，但结果区会被补出低置信实体或关系（<code>rule_base=llm</code>、置信 0.55–0.74），适合用来演示「兜底长什么样」。</p>
+  </div>
+
+  <div id="list"></div>
+
+  <footer>点右侧「复制」后到工作台直接粘贴；「复制全部」按顺序每行一句写入剪贴板。数据来自本机 3.23.5 后端实测。</footer>
+</div>
+<script>
+
+  const DATA = [{"id": "g1", "title": "一、分词 / 词性：切不出实词", "step": "第 1 步断 · 分词 / 词性", "desc": "分词只切出标点、数字、表情、符号串，没有名词 / 动词等实词", "items": [{"t": "！？", "rule": "0 个实体 · 0 条关系", "live": "0 个实体 · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 1 步断 · 分词 / 词性"}, {"t": "。。。。", "rule": "0 个实体 · 0 条关系", "live": "0 个实体 · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 1 步断 · 分词 / 词性"}, {"t": "1234567890", "rule": "0 个实体 · 0 条关系", "live": "0 个实体 · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 1 步断 · 分词 / 词性"}, {"t": "😀😀😀", "rule": "0 个实体 · 0 条关系", "live": "0 个实体 · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 1 步断 · 分词 / 词性"}, {"t": "￥%……&*", "rule": "0 个实体 · 0 条关系", "live": "0 个实体 · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 1 步断 · 分词 / 词性"}]}, {"id": "g2", "title": "二、实体识别：有词但没有实体", "step": "第 2 步断 · 实体识别", "desc": "分得出词，但词典 / 后缀 / 上下文 / 正则 / 词性五路都没认出实体", "items": [{"t": "今天天气不错，适合出门散步。", "rule": "0 个实体 · 0 条关系", "live": "3 个实体（今天(TIME·LLM)、天气(CONCEPT·LLM)、出门散步(CONCEPT·LLM)） · 0 条关系", "badge": "llm-ent", "badgeText": "LLM 兜底补出实体", "step": "第 2 步断 · 实体识别"}, {"t": "我昨天去了趟超市。", "rule": "0 个实体 · 0 条关系", "live": "3 个实体（我(PERSON·LLM)、昨天(TIME·LLM)、超市(LOC·LLM)） · 1 条关系（我—去了→超市·LLM）", "badge": "llm-rel", "badgeText": "LLM 兜底补出关系", "step": "第 2 步断 · 实体识别"}, {"t": "春天来了。", "rule": "0 个实体 · 0 条关系", "live": "1 个实体（春天(TIME·LLM)） · 0 条关系", "badge": "llm-ent", "badgeText": "LLM 兜底补出实体", "step": "第 2 步断 · 实体识别"}, {"t": "他很快就走了。", "rule": "0 个实体 · 0 条关系", "live": "2 个实体（他(PERSON·LLM)、很快(TIME·LLM)） · 1 条关系（他—走→很快·LLM）", "badge": "llm-rel", "badgeText": "LLM 兜底补出关系", "step": "第 2 步断 · 实体识别"}, {"t": "新能源汽车产业链。", "rule": "0 个实体 · 0 条关系", "live": "2 个实体（新能源汽车(PRODUCT·LLM)、产业链(CONCEPT·LLM)） · 0 条关系", "badge": "llm-ent", "badgeText": "LLM 兜底补出实体", "step": "第 2 步断 · 实体识别"}, {"t": "半导体与人工智能。", "rule": "0 个实体 · 0 条关系", "live": "2 个实体（半导体(PRODUCT·LLM)、人工智能(PRODUCT·LLM)） · 0 条关系", "badge": "llm-ent", "badgeText": "LLM 兜底补出实体", "step": "第 2 步断 · 实体识别"}]}, {"id": "g3", "title": "三、只有主体，没有谓语", "step": "第 3 步断 · 触发词扫描", "desc": "有实体，但句中没有动词或触发词，配不出关系另一端", "items": [{"t": "阿里巴巴。", "rule": "1 个实体（阿里巴巴） · 0 条关系", "live": "1 个实体（阿里巴巴(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "任正非。", "rule": "1 个实体（任正非） · 0 条关系", "live": "1 个实体（任正非(PERSON)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "张一鸣和字节跳动。", "rule": "2 个实体（张一鸣、字节跳动） · 0 条关系", "live": "2 个实体（张一鸣(PERSON)、字节跳动(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "北京和上海。", "rule": "2 个实体（北京、上海） · 0 条关系", "live": "2 个实体（北京(LOC)、上海(LOC)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "华为与小米。", "rule": "2 个实体（华为、小米） · 0 条关系", "live": "2 个实体（华为(ORG)、小米(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "深夜的深圳。", "rule": "1 个实体（深圳） · 0 条关系", "live": "2 个实体（深夜(TIME·LLM)、深圳(LOC)） · 0 条关系", "badge": "llm-ent", "badgeText": "LLM 兜底补出实体", "step": "第 3 步断 · 触发词扫描"}, {"t": "2026年度工作总结。", "rule": "1 个实体（2026年） · 0 条关系", "live": "2 个实体（2026年(TIME)、工作总结(CONCEPT·LLM)） · 0 条关系", "badge": "llm-ent", "badgeText": "LLM 兜底补出实体", "step": "第 3 步断 · 触发词扫描"}]}, {"id": "g4", "title": "四、有主语和动词，缺宾语", "step": "第 3 步断 · 触发词扫描", "desc": "动词命中触发词，但后面没有可配对的客体", "items": [{"t": "阿里巴巴收购了。", "rule": "1 个实体（阿里巴巴） · 0 条关系", "live": "1 个实体（阿里巴巴(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "任正非创立了。", "rule": "1 个实体（任正非） · 0 条关系", "live": "1 个实体（任正非(PERSON)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "华为发布了。", "rule": "1 个实体（华为） · 0 条关系", "live": "1 个实体（华为(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "苹果公司起诉了。", "rule": "1 个实体（苹果公司） · 0 条关系", "live": "1 个实体（苹果公司(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "张一鸣曾任职于。", "rule": "1 个实体（张一鸣） · 0 条关系", "live": "1 个实体（张一鸣(PERSON)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}]}, {"id": "g5", "title": "五、有动词和宾语，缺主语", "step": "第 3 步断 · 触发词扫描", "desc": "客体在，前面没有主体", "items": [{"t": "收购了饿了么。", "rule": "1 个实体（饿了么） · 0 条关系", "live": "1 个实体（饿了么(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "位于北京。", "rule": "1 个实体（北京） · 0 条关系", "live": "1 个实体（北京(LOC)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "毕业于上海交通大学。", "rule": "1 个实体（上海交通大学） · 0 条关系", "live": "1 个实体（上海交通大学(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "成立于1898年。", "rule": "1 个实体（1898年） · 0 条关系", "live": "1 个实体（1898年(TIME)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "向特斯拉供应动力电池。", "rule": "1 个实体（特斯拉） · 0 条关系", "live": "2 个实体（特斯拉(ORG)、动力电池(PRODUCT·LLM)） · 1 条关系（动力电池—供应→特斯拉·LLM）", "badge": "llm-rel", "badgeText": "LLM 兜底补出关系", "step": "第 3 步断 · 触发词扫描"}]}, {"id": "g6", "title": "六、只剩修饰语或介词短语", "step": "第 3 步断 · 触发词扫描", "desc": "不成句的短语，既无主语也无谓语", "items": [{"t": "阿里巴巴的收购。", "rule": "1 个实体（阿里巴巴） · 0 条关系", "live": "1 个实体（阿里巴巴(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "被阿里巴巴收购。", "rule": "1 个实体（阿里巴巴） · 0 条关系", "live": "1 个实体（阿里巴巴(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}, {"t": "关于宁德时代和特斯拉。", "rule": "2 个实体（宁德时代、特斯拉） · 0 条关系", "live": "2 个实体（宁德时代(ORG)、特斯拉(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "第 3 步断 · 触发词扫描"}]}, {"id": "g7", "title": "七、句子完整，但说的不是关系", "step": "第 3 至 5 步全落空", "desc": "主谓宾完整，规则、系词、属性、开放谓词都判不出关系", "items": [{"t": "北京和上海是中国最大的两座城市。", "rule": "4 个实体（北京、上海、中国、城市） · 0 条关系", "live": "4 个实体（北京(LOC)、上海(LOC)、中国(LOC)、城市(LOC)） · 4 条关系（北京—是→城市·LLM；上海—是→城市·LLM；北京—位于→中国·LLM；上海—位于→中国·LLM）", "badge": "llm-rel", "badgeText": "LLM 兜底补出关系", "step": "第 3 至 5 步全落空"}, {"t": "我从北京坐高铁到了上海。", "rule": "2 个实体（北京、上海） · 0 条关系", "live": "4 个实体（我(PERSON·LLM)、北京(LOC)、高铁(PRODUCT·LLM)、上海(LOC)） · 3 条关系（我—坐→北京·LLM；我—坐→高铁·LLM；我—到了→上海·LLM）", "badge": "llm-rel", "badgeText": "LLM 兜底补出关系", "step": "第 3 至 5 步全落空"}, {"t": "他昨天在北京开了一整天会。", "rule": "1 个实体（北京） · 0 条关系", "live": "3 个实体（他(PERSON·LLM)、昨天(TIME·LLM)、北京(LOC)） · 1 条关系（他—在北京→北京·LLM）", "badge": "llm-rel", "badgeText": "LLM 兜底补出关系", "step": "第 3 至 5 步全落空"}]}, {"id": "g8", "title": "八、英文残缺句", "step": "英文链路 · 规则 0 关系后同样走 LLM 兜底", "desc": "spaCy 认得出实体，但找不到完整的主谓宾", "items": [{"t": "Apple acquired.", "rule": "1 个实体（Apple） · 0 条关系", "live": "1 个实体（Apple(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "英文链路 · 规则 0 关系后同样走 LLM 兜底"}, {"t": "Microsoft is headquartered in.", "rule": "1 个实体（Microsoft） · 0 条关系", "live": "1 个实体（Microsoft(ORG)） · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "英文链路 · 规则 0 关系后同样走 LLM 兜底"}, {"t": "Running fast.", "rule": "1 个实体（Running） · 0 条关系", "live": "0 个实体 · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "英文链路 · 规则 0 关系后同样走 LLM 兜底"}, {"t": "qwertyuiop", "rule": "0 个实体 · 0 条关系", "live": "0 个实体 · 0 条关系", "badge": "stable", "badgeText": "稳定空结果", "step": "英文链路 · 规则 0 关系后同样走 LLM 兜底"}]}];
+
+  const list = document.getElementById('list');
+  const flat = [];
+  const onlyStable = document.getElementById('onlyStable');
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+    ta.remove();
+  }
+  function flash(btn, label) {
+    const old = btn.textContent;
+    btn.textContent = label;
+    btn.classList.add('done');
+    clearTimeout(btn._timer);
+    btn._timer = setTimeout(() => { btn.textContent = old; btn.classList.remove('done'); }, 1400);
+  }
+
+  const rows = [];
+  DATA.forEach((sec) => {
+    const h2 = document.createElement('h2');
+    h2.textContent = sec.title;
+    const step = document.createElement('span');
+    step.className = 'step';
+    step.textContent = sec.step;
+    h2.appendChild(step);
+    list.appendChild(h2);
+
+    const gd = document.createElement('p');
+    gd.className = 'gdesc';
+    gd.textContent = sec.desc;
+    list.appendChild(gd);
+
+    sec.items.forEach((it) => {
+      flat.push(it.t);
+      const row = document.createElement('div');
+      row.className = 'item';
+      row.dataset.badge = it.badge;
+
+      const body = document.createElement('div');
+      body.className = 'body';
+
+      const p = document.createElement('p');
+      p.className = 'sentence';
+      p.textContent = it.t;
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const tag = document.createElement('span');
+      tag.className = 'tag ' + it.badge;
+      tag.textContent = it.badgeText;
+      const st = document.createElement('span');
+      st.textContent = '断点：' + it.step;
+      meta.appendChild(tag);
+      meta.appendChild(st);
+
+      const lines = document.createElement('div');
+      lines.className = 'lines';
+      const l1 = document.createElement('div');
+      l1.innerHTML = '<span class="key">追踪面板（纯规则）：</span>' + it.rule.replace(/[&<>]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+      const l2 = document.createElement('div');
+      l2.innerHTML = '<span class="key">工作台默认（含 LLM 兜底）：</span>' + it.live.replace(/[&<>]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+      lines.appendChild(l1);
+      lines.appendChild(l2);
+
+      body.appendChild(p);
+      body.appendChild(meta);
+      body.appendChild(lines);
+
+      const btn = document.createElement('button');
+      btn.className = 'copy';
+      btn.type = 'button';
+      btn.textContent = '复制';
+      btn.addEventListener('click', () => { copyText(it.t).then(() => flash(btn, '已复制')); });
+
+      row.appendChild(body);
+      row.appendChild(btn);
+      list.appendChild(row);
+      rows.push({ row, h2, gd, badge: it.badge });
+    });
+  });
+
+  onlyStable.addEventListener('change', () => {
+    rows.forEach(({ row, badge }) => {
+      row.classList.toggle('hidden', onlyStable.checked && badge !== 'stable');
+    });
+  });
+
+  document.getElementById('copyAll').addEventListener('click', function () {
+    copyText(flat.join('\n')).then(() => flash(this, '已复制全部'));
+  });
+</script>
+</body>
+</html>
