@@ -5,9 +5,17 @@
    每条抽取结果仍然钉回原文那一句 —— 界面是星图，原文是星座的连线。
    纪律：字号 5 档 / 间距一阶 / 一个圆角决定 / 层次靠光与色阶，不靠描边。
 
-   字体分工：标题衬线（校样铅字），正文与数据无衬线（密集表格可读）。
-   两者都是系统字体，离线可用，不引网络字体。
+   字体分工：全站统一思源宋体（Noto Serif SC），字形随站点打包为 woff2 子集，
+   离线可用，不引网络字体；标题加粗一档，横细竖粗里见书卷气。
    ============================================================ */
+
+@font-face {
+  font-family: 'Noto Serif SC UI';
+  src: url('/fonts/noto-serif-sc-ui.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   /* ============================================================
@@ -111,11 +119,13 @@
   --stagger-step: 60ms;   /* 首屏 hero 两行的错开刻度 */
   --dur-hover: var(--dur-color);
 
-  /* ---------- 字体：标题衬线（铅字校样），正文无衬线（密集数据可读） ---------- */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
-  --font-serif: 'Songti SC', 'STSong', 'Source Han Serif SC', 'Noto Serif CJK SC',
-    'SimSun', 'Times New Roman', serif;
+  /* ---------- 字体：3.23.1 起全站换为思源宋体（书卷气） ----------
+     正文/界面/标题统一 Noto Serif SC（随站点打包常用字子集，离线可用），
+     横细竖粗、起收有顿；缺字回落系统宋体；等宽仍留给编号与代码。 */
+  --font-sans: 'Noto Serif SC UI', 'Noto Serif SC', 'Source Han Serif SC',
+    'Songti SC', 'STSong', 'SimSun', 'Times New Roman', serif;
+  --font-serif: 'Noto Serif SC UI', 'Noto Serif SC', 'Source Han Serif SC',
+    'Songti SC', 'STSong', 'SimSun', 'Times New Roman', serif;
   --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
 
   /* ---------- 阴影：只留给浮层；深空里影子更沉，另加一圈冷光 ---------- */
@@ -171,7 +181,7 @@ body:not(.lp-active) #app { position: relative; z-index: 1; }
   outline: none;
 }
 
-/* 标题衬线：校样上的铅字标题；正文维持无衬线，保证密集表格可读 */
+/* 标题与正文同用思源宋体；标题靠字重与字距立气势 */
 .u-serif,
 h1.u-serif, h2.u-serif, h3.u-serif {
   font-family: var(--font-serif);

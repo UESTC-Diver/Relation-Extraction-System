@@ -262,6 +262,13 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 - **修复**：新增 `utils/entry.js` 的 `needsElementReload(pathname, epReady)`；`element-setup.js` 注册完成后置 `window.__RE_EP_READY = true`。App.vue 在站内链接拦截与 `popstate` 中判断：组件库未就绪而目标是 `/app` 时走整页跳转（`location.assign` / `location.reload`），就绪后仍保留 SPA 过渡；`/application` 等形近路径不误触发。
 - 回归：新增 `tests/entry.spec.js` 3 条（前端 18 → 21 tests）；Playwright 复测「首页 → 进入工作台」输入框存在且可输入、示例抽取 18 实体 / 9 关系、浏览器回退再前进仍可用、直接刷新 `/app` 正常、首页 ↔ 原理页 SPA 切换正常，0 JS 报错；规则与后端未改动，金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed 不变。
 
+### 3.23.1 全站字体换为思源宋体（前端，无后端改动）
+
+- **范围**：`styles.css` 字体令牌与 `@font-face`、`index.html` 主题色、`LandingPage.vue` 标题字重、`public/fonts/noto-serif-sc-ui.woff2`。后端只改 `VERSION`。
+- **做法**：`--font-sans` 与 `--font-serif` 统一为 `Noto Serif SC UI` → 系统 `Noto Serif SC / Source Han Serif SC / Songti SC / STSong / SimSun` → `serif`，正文、表单、表格、图表标签、标题全部由无衬线换为宋体；等宽栈不动。用 `fontTools.subset` 从 OFL 的 `NotoSerifSC-VF.ttf` 按前后端文案常用字（4016 字，含 GB2312 一级）裁出变量字重子集 woff2（1.45 MB），`font-weight: 200 900`、`font-display: swap`，随 `dist/fonts/` 发布，不引网络字体，缺字回落系统宋体。
+- **细节**：首页 `.gl-h1 / .gl-h2` 字重 500→600；`index.html` 的 `theme-color` 由旧纸色 `#f6f3ea` 改 `#041228`、`color-scheme` 改 `dark`（此前残留的浅色声明顺手修正）。
+- 回归：lint clean、21 tests、build 无警告；Playwright 1440 首页 / 工作台 / 原理页 0 溢出 0 报错、两套字体 `document.fonts` 均 loaded；后端 ruff clean、pytest 162 passed，评测口径未动。
+
 ### 3.23.0 可读性提升、诗意标题与手写箭头（前端，无后端改动）
 
 - **范围**：`LandingPage.vue`（标题与箭头）、新增 `components/ArrowNib.vue`、`TheoryPage.vue`（CTA / 返回箭头）、`App.vue`（空状态排版、返回箭头、页脚）、`styles.css` 全局文字色板与玻璃面板、`TextWorkbench.vue / EntityAnnotator.vue / TripleTable.vue / StatsOverview.vue / RelationGraph.vue` 的字号与配色、`public/media/view-*.png` 四张工作台视图重拍。后端只改 `VERSION`。

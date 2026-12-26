@@ -1006,7 +1006,7 @@ onBeforeUnmount(() => {
 .gl-h2 {
   margin: 0;
   font-family: var(--font-serif);
-  font-weight: 500;
+  font-weight: 600;
   font-size: clamp(2.1rem, 4.2vw, 3.6rem);
   line-height: 1.2;
   letter-spacing: 0.005em;
@@ -1059,7 +1059,7 @@ onBeforeUnmount(() => {
 .gl-h1 {
   margin: 26px 0 0;
   font-family: var(--font-serif);
-  font-weight: 500;
+  font-weight: 600;
   font-size: clamp(3rem, 7.2vw, 6.4rem);
   line-height: 1.06;
   letter-spacing: -0.015em;

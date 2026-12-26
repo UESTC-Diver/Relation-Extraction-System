@@ -61,6 +61,7 @@
 | **介绍页交互修复与动效升级**（3.20.0） | 修首页「点一下元素就消失、再也收不回来」的根因：`useReveal` 原先给 `.reveal` 加 `class="is-in"`，而 Vue 在 `:class`（`is-open / is-selected / is-done`）变化时会整体覆盖 `className`，把 `is-in` 擦掉 → 元素回到 `opacity: 0` 且仍占位拦截点击（看板行、能力列表项、FAQ、接口示例卡都会中招）；改用 `data-reveal="in"` 属性选择器后点击 / 切换 / 收起全部即时生效，「复原不了」不再出现。看板详情与 FAQ 改为 `grid-template-rows 0fr→1fr` 手风琴动画，配朱线自上而下绘制、内容上移淡入、＋→− 图标旋转；接口示例面板重跑时红色扫描带、首屏红线描绘、处理流程点阵分三段（散乱 → 收束 → 有序）依次入场；`prefers-reduced-motion` 全部关闭；`/theory` 原理页保持静态。顺带 `attr.py` 主语尾部剥「大多 / 本身…」——`日子大多平淡，可细碎的专注本身就很有力量。` → `日子 —属性→ 平淡`、`专注 —属性→ 有力量`（旧版头实体为 `日子大多 / 专注本身`）；金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed、前端 18 tests 不变 |
 | **工作台入口组件库注册修复**（3.20.1） | 修「首页点『进入工作台』后没有输入框、上传 / 开始抽取没有样式、怎么都输入不了」：站内链接拦截把 `/` → `/app` 改成 `pushState` SPA 切页，但 `main.js` 只在首次加载 `/app` 时注册 Element Plus，组件库未注册让 `el-input` 退化成空标签（`el-button` 失样式、`el-collapse` 标题槽不渲染）。新增 `utils/entry.js` 的 `needsElementReload`：组件库未就绪（`window.__RE_EP_READY`）时进入 `/app` 走整页加载，`popstate` 回流同理；就绪后仍保留站内过渡；`/application` 等形近路径不误触发。新增 `tests/entry.spec.js` 3 条（前端 21 tests）；Playwright 复测首页进工作台可输入、示例抽取 18 实体 / 9 关系、回退前进与直接刷新正常、首页 ↔ 原理页仍 SPA；后端与评测口径未变 |
 | **首页重写：双轨 · GINKGO ORBIT**（3.21.0） | 首页从「纸色校样」改为深蓝夜空的 3D 产品落地页，只讲功能、不写原理：Three.js（0.188）实时场景把两条电子轨道 + 96 片银杏叶 + 真实示例（腾讯收购搜狗）的实体关系图谱放在同一画面，滚动驱动 6 个镜头（首屏 + 五个功能章节：识别实体 / 抽取关系 / 证据追溯 / 中英双语 / 校正导出），聚焦阶段主关系弧线加亮、其余变暗；右侧 5 个分镜演示卡随章节切换（实体高亮 / 三元组置信度 / 证据句与判定链 / 双语 schema / 六种导出格式）。融入电子科技大学元素：导航与页脚校徽、`求实求真 · 大气大为 · 1956 · 成都` 与英文校名。下方依次是 7 张 Bento 功能卡（含 28 类关系云）、进入视口后滚动的评测数字（0.955 / 145/145 / 28 / 8 / 0）、工作台四视图截屏切换、FAQ 手风琴、银杏叶 CTA 与成电页脚；导航玻璃化、锚点偏移避让吸顶栏。性能与降级：`three` 单独成块、`orbitScene.js` 仅首页动态 import，WebGL 失败自动降级 SVG 静态海报，`prefers-reduced-motion` 只渲染静态帧；构建无体积警告。同步把工作台 / 页头过时的「19 类关系」改为「28 类关系」；后端与评测口径未变（F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed、前端 21 tests） |
+| **全站字体换成思源宋体**（3.23.1） | 正文、标题、表单、表格统一换成思源宋体（Noto Serif SC，随站点打包常用字 woff2 子集，离线可用、缺字回落系统宋体），横细竖粗一改此前的无衬线观感；首页主标题 / 区块标题字重 500→600 立气势；`index.html` 的 `theme-color` / `color-scheme` 同步改深色（`#041228` / `dark`）。前端 lint clean、21 tests、build 无警告，Playwright 1440 两档 0 溢出 0 报错；后端仅升版本号（F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed） |
 | **可读性、诗意标题与手写箭头**（3.23.0） | 首页五个功能章节与区块标题改为带诗意的短句（「落笔之处，先识其名」「一言既出，有迹可循」「灯下对账，一格一格重算」等），释义仍由正文承担；新增 `ArrowNib.vue` 手写感 SVG 细线弯钩箭头，替换首页导航 / 首屏 / 演示卡流程 / CTA 与原理页、工作台的字符箭头，hover 轻滑、reduced-motion 不动；`public/media/view-*.png` 四张工作台视图重拍为夜空主题并加深图片窗口底色；`:root` 文字色整体提亮（次级文字 ≥7:1）、玻璃面板加厚，输入框 13.5→14.5px、实体句子 14→15px、三元组表格 12.5→13.5px、实体清单 12→13.5px、统计与图谱标签同步放大，实体高亮与关系标签底色加深、关系色向白提亮 40%、置信度换亮色三档；工作台空状态改衬线大标题。前端 lint clean、21 tests、build 无警告，Playwright 1440 / 390 无溢出无报错；后端仅升版本号（F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed） |
 | **内页夜空主题与文案润色**（3.22.0） | 工作台 / 原理页 / 404 统一到首页的深蓝夜空：新增 `SpaceBackdrop.vue`（Canvas 2D 星尘 + 两条电子轨道 + 银杏叶，不引 three、`prefers-reduced-motion` 静止一帧）；`:root` 色板与 `element-overrides.css` 全量换深色玻璃皮肤，组件里残留的浅色徽标 / hover 底色 / 图谱 ECharts 标签与 tooltip / PNG 导出底色逐个改深；原理页重排（吸顶玻璃导航、校徽、渐变标题、深色流程 SVG、玻璃卡片），`6 类实体` 更正为 `8 类`并写清「28 类关系，金标准覆盖 19 类商业」；首页加滚动进度线、指针暖光、标题渐变呼吸、按钮扫光、二十八类关系飘带；首页 / 工作台空状态 / FAQ / 原理页文案改为短句画面感写法，去套话。前端 lint clean、21 tests、build 无警告，Playwright 1440 / 390 无溢出无报错；后端与评测未动（F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed） |
 | **系词属性与概念实体**（3.10.0） | 整句没有任何关系时，对「什么是 X」「A 是 B」「A 是一名 B」「A 属于 B」补出**概念实体 `CONCEPT`** 与 `is_a` 属性关系（标签「是」，「属于」句取「属于」）：`什么是星座，我是射手座，他是狮子座` 输出 5 个实体 + 2 条关系，`鲸鱼属于哺乳动物` 输出概念对，`小明是中国人` 整体回填并替换被包住的短实体「中国」；否定句 / 形容词谓语 / 疑问语气不猜，来源 `copula`、置信度 0.62 |
@@ -140,7 +141,19 @@
 - **两页共用一张纸**：品牌色值只在 `styles.css` 的 `:root` 定义一次（纸底 `#f6f3ea` / 纸面 `#fffdf6` / 纸影 `#ebe5d6` / 墨 `#1e1c18` / 灰墨 `#615d52` / 朱 `#a8322a` / 深墨 `#201e19`），首页、工作台、404 与 Element Plus 皮肤都引用同一组 `--brand-*`；层次靠纸色明度阶而不是描边，19 类实体与关系的数据色保持独立不动。
 - **动效统一**：`styles.css` 的 `:root` 是全站唯一节奏源 —— 单一曲线 `cubic-bezier(0.22, 1, 0.36, 1)`、六档时长（按压 140 / 交换 200 / 状态 300 / 位移 500 / 显现 700 / 扫光 600ms）；只动 `transform` 与 `opacity`，`prefers-reduced-motion` 下只留终态。3.3.0 起首页按「一屏一屏」排：每屏 `min-height: 100svh`、内容垂直居中，首屏只放标题、说明和两个动作，翻下去才见到示例屏（3.3.1 删掉了首屏底部那个「往下看」按钮，翻页交给浏览器原生滚动）；入场以 `[data-screen]` 为单位整组触发（`useReveal`），屏顶进到视口 62% 才启动，屏内按 DOM 顺序各错开 90ms、最多五级。首屏高度扣掉吸顶导航的实际高度，打开时下一屏一个像素都不露出。自带 transform 的区块（价值段主视觉、倾斜的边界卡）挂在外层容器上显现，避免与入场 transform 打架。
 - **跨页签名**：朱线是唯一贯穿的签名细节——品牌标记（朱笔圈住一行原文，牵出关系线到朱色节点）、首页朱笔下划线、工作台证据定位的句下朱线、首页价值段的朱圈批注；三处字标共用同一个 `BrandMark.vue`。页签指示条按真实 `offsetLeft` 单条滑动，高频列表（句子 / 表格 / 下拉项）不做 stagger，切页签不重播入场。
-- 标题用中文衬线系统栈（宋体 / 思源宋体），正文用无衬线系统栈，都离线可用、无网络字体；数字统一 `tabular-nums`。
+- 3.23.1 起全站（正文、标题、表单、表格）统一用思源宋体（Noto Serif SC），以常用字子集 `fonts/noto-serif-sc-ui.woff2` 随站点打包、离线可用，缺字回落系统宋体；数字统一 `tabular-nums`。
+
+### 全站字体换成思源宋体（3.23.1）
+
+- **换字体**：`styles.css` 的 `--font-sans` 与 `--font-serif` 统一为 `Noto Serif SC UI`（Noto Serif SC 子集）→ 系统 `Noto Serif SC / Source Han Serif SC / Songti SC / STSong / SimSun` → `serif`；正文、输入框、按钮、表格、图表标签、标题一并从无衬线换为宋体，横细竖粗、起收有顿。等宽栈不动，仍留给关系键、编号与代码。
+- **离线子集**：用 `fontTools.subset` 从 `NotoSerifSC-VF.ttf`（OFL）按前后端文案的常用字（4016 字，覆盖 GB2312 一级）裁出变量字重 woff2 `frontend/public/fonts/noto-serif-sc-ui.woff2`（1.45 MB，`@font-face` 声明 `font-weight: 200 900`、`font-display: swap`），随 `dist/fonts/` 一起发布，不请求任何网络字体；缺字自动回落系统宋体。
+- **标题气势**：首页 `.gl-h1 / .gl-h2` 的 `font-weight` 由 500 提到 600，宋体的粗细对比在大字号下更立得住；正文仍 400，密集表格沿用原有字号与行高。
+- **元信息同步**：`index.html` 的 `theme-color` 从旧纸色 `#f6f3ea` 改为夜空底 `#041228`，`color-scheme` 改 `dark`，修正此前残留的浅色声明。
+- **验证**：前端 lint clean、21 tests passed、build 无警告；Playwright 1440 复核首页 / 工作台（示例抽取 18 实体 / 9 关系）/ 原理页，0 横向溢出、0 JS 报错，两套字体文件均加载成功；后端仅改 `VERSION`，金标准 F1 0.955、通用矩阵 145/145、pytest 162 passed 均不变。
+
+![首页思源宋体标题（3.23.1）](docs/screenshots/97-landing-serif-1440-3.23.1.png)
+
+![工作台思源宋体正文（3.23.1）](docs/screenshots/98-app-serif-1440-3.23.1.png)
 
 ### 可读性、诗意标题与手写箭头（3.23.0）
 
@@ -298,7 +311,7 @@
 │  │     └─ EntityFixDialog.vue# 实体级校正：边界 / 类型 / 归一写法与增删
 │  ├─ tests/                  # Vitest：实体同步 / 标签映射 / 导出列
 │  ├─ eslint.config.js        # ESLint 9 flat config（Vue + browser globals）
-│  ├─ public/                 # favicon.svg、robots.txt、uestc-logo.png、media/（工作台四视图夜景截图；系统字体，无网络字体文件）
+│  ├─ public/                 # favicon.svg、robots.txt、uestc-logo.png、media/（工作台四视图夜景截图）、fonts/（思源宋体子集 woff2）
 │  ├─ dist/                   # 生产构建产物（npm run build 生成，不入版本库；后端检测到即单端口托管）
 │  └─ index.html / vite.config.js / package.json
 ├─ docs/
@@ -338,7 +351,7 @@ python -m spacy download en_core_web_sm
 国内网络下载模型卡住时，可改用镜像直装 wheel（命令见 `requirements-en.txt` 注释）。未装模型时 `health` 报 `engines.en.available=false`，英文抽取返回 503 提示，**中文与其它功能完全不受影响**——两个引擎按语言分流，互不拖累。
 
 - 接口文档：<http://127.0.0.1:8000/docs>
-- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `3.23.0`）
+- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `3.23.1`）
 
 ### 3A. 前端开发模式（热更新）
 
@@ -529,7 +542,7 @@ npm run build
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/health` | 健康检查：版本（3.23.0）、关系类型总数（28）、记录数、库大小、FTS5 是否启用、并发上限、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
+| `GET` | `/api/health` | 健康检查：版本（3.23.1）、关系类型总数（28）、记录数、库大小、FTS5 是否启用、并发上限、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
 | `POST` | `/api/extract` | 请求体 `{text, title, save, language, use_llm}`，返回 `{record_id, result}`；`language` 取 `auto`（默认）/ `zh`（自研规则引擎）/ `en`（spaCy 引擎），结果里回显 `language` / `language_detection`，每条关系带 `explanation`；`use_llm`（可选，布尔）只在规则零关系句上调用 AI 兜底（省略时读环境 `IE_LLM_FALLBACK`，默认开；显式 `false` 关闭）；英文模型缺失返回 503、并发超额返回 429 |
 | `POST` | `/api/extract/file` | `multipart/form-data` 上传 `.txt/.md/.text/.pdf/.docx`（≤2MB），可选 `language` / `use_llm` query 参数；纯文本自动识别编码，PDF / DOCX 走本地解析库 |
 | `POST` | `/api/trace` | 请求体 `{text, use_user_config}`，返回 9 个阶段中间快照（分句 / 分词 / 五路实体候选与消解 / 指代 / 模板 / 触发词 / 系词属性兜底 / 属性句兜底 / 去重）及最终 `result`；不落库，用于定位断点 |
@@ -726,7 +739,7 @@ CREATE TABLE relations (
 - 视觉改动可用 `design-taste-frontend` 的 `lint.mjs`（源码静态检查）与 `inspect.mjs`（生产构建 1440 / 768 / 390 渲染检查）复核，当前结论见「首页：可交互的产品入口」。
 - `npm run build` 会清空 `frontend/dist/`，截图辅助文件之类的临时内容不要留在 `dist/` 里。
 
-### 交付基线（2026-12-26 实测，3.23.0）
+### 交付基线（2026-12-26 实测，3.23.1）
 
 | 项目 | 结论 |
 | --- | --- |
@@ -744,7 +757,7 @@ CREATE TABLE relations (
 | 消融实验 | `python eval/ablation.py` → 完整 F1 0.955；关掉指代消解 0.915（−0.040）、主语链 0.943（−0.012）、触发词容错 0.943（−0.012）、三项全关 **0.889（−0.066）**。3 条测试守住基线一致性、逐项贡献方向与 patch 复原 |
 | 收敛边界 | `app.main.app` 的 `/api` 端点为 13 个路径 / 17 个操作：抽取与分步追踪、文件上传、记录（含人工校正）、统计、样例、schema、通用领域配置与健康检查；评测接口 3.1.0 移除。前端三个入口 `/`、`/app`、`/theory`，其余路径回落到 SPA 入口；`docs/decisions/` 7 篇 ADR（含下线与收敛决策） |
 | 真浏览器验证 | Playwright 走查 **41 项断言全过**：三入口可达、输入框默认可见、1440 / 390 / 360 三档 0 横向溢出、0 JS 运行时错误、0 个 4xx/5xx 请求；**打开时第二屏 `top` 等于视口高度（一个像素都不露出）、首屏 3 个区块全部入场且错开 0/90/180ms**、首屏底部已无「往下看」按钮；滚动到底后首页 43/43、原理页 7/7 区块全部显现，无未触发的空白带；`prefers-reduced-motion` 下不启用显现动画且内容全可见；重拍 3.3.1 真截图（1440 / 390 首屏、示例屏、能力屏），逐张看过文字渲染、截断、留白与对齐 |
-| 生产构建 | `npm run build` 通过、无体积警告；首页入口**不请求 Element Plus**，`/theory` 与 `/app` 各自独立 chunk，只在访问时下载；3.21.0 起 `three` 单独成块（592.9 kB / gzip 147.2 kB）、`orbitScene` 仅首页动态加载，首页 1440 / 820 / 390 三档 0 横向溢出；3.22.0 起工作台 / 原理页 / 404 共用 Canvas 2D 星轨底（无新增依赖），1440 / 390 两档 0 横向溢出；3.23.0 起首页四视图换夜空截图、新增 `ArrowNib.vue`（无新增依赖），1440 / 390 仍 0 横向溢出 |
+| 生产构建 | `npm run build` 通过、无体积警告；首页入口**不请求 Element Plus**，`/theory` 与 `/app` 各自独立 chunk，只在访问时下载；3.21.0 起 `three` 单独成块（592.9 kB / gzip 147.2 kB）、`orbitScene` 仅首页动态加载，首页 1440 / 820 / 390 三档 0 横向溢出；3.22.0 起工作台 / 原理页 / 404 共用 Canvas 2D 星轨底（无新增依赖），1440 / 390 两档 0 横向溢出；3.23.0 起首页四视图换夜空截图、新增 `ArrowNib.vue`（无新增依赖），1440 / 390 仍 0 横向溢出；3.23.1 起全站字体换为随站点打包的思源宋体子集 `fonts/noto-serif-sc-ui.woff2`（1.45 MB，无新增依赖） |
 | 安全集 | CORS 默认白名单（本机 8000 / Vite 5173）、per-IP 滑动窗口限流（默认 120 次/分）、全局请求体上限 4 MB、上传扩展名 + magic bytes 双检、PDF ≤60 页 + 解析硬超时、DOCX 解压体积上限、结构化 JSON 访问日志 + `X-Request-ID` |
 | 可解释性 | 每条关系带 `explanation`：策略与判定方式、命中词、模板骨架、类型约束、置信度构成公式与 4 步判定链；实时抽取与历史记录共用 `nlp/explanation.py` 一份口径，纯展示不改 P/R/F1 |
 | 中英双引擎 | health 报 `engine=dual-engine`；英文实测 `Apple acquired Sogou Inc. / Sundar Pichai is the CEO of Google / Jack Ma founded Alibaba` 抽出收购 / 任职于 / 创立三条三元组，触发词 `acquired` / `is CEO of` / `founded` 指回英文原句，公司名正确纠正为组织机构、被动句方向不倒挂；中英 schema 逐字段对齐，英文只多 `language`/`engine` |
