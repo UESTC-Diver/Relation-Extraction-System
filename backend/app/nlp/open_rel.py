@@ -484,6 +484,18 @@ def open_extract(
                 last_subject = max(before, key=lambda e: e.start)
             if _clause_covered(sent_triples, c_start, c_end):
                 continue
+            # 语义有效性：疑问句 / 否定句不产出开放谓词关系（与 attr / copula /
+            # 模型通道同口径）。「丽江的树真美吗」「丽江的树不美啊」这类分句即使
+            # 含地名实体，也不该猜出「丽江 —action→ 真美吗」。
+            raw_clause = text[c_start:c_end]
+            probe = raw_clause.replace("非常", "").replace("特别", "")
+            if (
+                raw_clause.endswith(("吗", "呢", "？", "?", "吧"))
+                or "？" in raw_clause or "?" in raw_clause
+                or any(w in raw_clause for w in ("是否", "是不是", "有没有", "能不能", "会不会"))
+                or any(w in probe for w in ("不", "没", "别", "未", "莫"))
+            ):
+                continue
             # 把字句 / 被字句：先按语态还原「施事 + 动词 + 受事」，再走实体猜测
             voice = _voice_clause(clause, text)
             if voice is not None:

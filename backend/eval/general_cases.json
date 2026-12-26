@@ -2794,9 +2794,13 @@
     {
       "id": "E14",
       "category": "E 属性与判断句",
-      "title": "口语属性句：定语中心语 + 真 + 啊",
+      "title": "口语属性句：地名定语 + 单字中心语 + 真 + 啊",
       "text": "丽江的树真美啊",
       "entities": [
+        [
+          "丽江",
+          "LOC"
+        ],
         [
           "树",
           "CONCEPT"
@@ -3084,7 +3088,7 @@
       "id": "F15",
       "category": "F 负例",
       "title": "口语疑问句（真…吗）",
-      "text": "丽江的树真美吗",
+      "text": "这棵树真美吗",
       "entities": [],
       "relations": [],
       "expect_empty": true
@@ -3093,7 +3097,7 @@
       "id": "F16",
       "category": "F 负例",
       "title": "口语否定句（不…啊）",
-      "text": "丽江的树不美啊",
+      "text": "这棵树不美啊",
       "entities": [],
       "relations": [],
       "expect_empty": true

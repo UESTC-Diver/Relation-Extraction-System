@@ -20,5 +20,14 @@ def test_sentence_final_modal_stripped_for_attr_sentence():
 
 
 def test_question_and_negation_with_modal_still_empty():
-    assert analyze("丽江的树真美吗")["relations"] == []
-    assert analyze("丽江的树不美啊")["relations"] == []
+    # 「丽江」是地名通词条目，疑问 / 否定句仍不产出任何关系（含开放兜底 action）
+    for text in ("丽江的树真美吗", "丽江的树不美啊"):
+        out = analyze(text)
+        assert out["relations"] == []
+
+
+def test_place_modifier_kept_as_loc_entity_for_attr_sentence():
+    out = analyze("丽江的树真美啊")
+    ents = {e["text"]: e["type"] for e in out["entities"]}
+    assert ents == {"丽江": "LOC", "树": "CONCEPT", "美": "ATTR"}
+    assert _rels("丽江的树真美啊") == [("树", "has_attr", "美")]
