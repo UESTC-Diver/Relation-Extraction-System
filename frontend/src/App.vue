@@ -240,6 +240,37 @@
           role="tabpanel"
           :aria-labelledby="'tab-' + tab"
         >
+          <div
+            v-if="result.alternatives && result.alternatives.length"
+            class="alt-strip"
+            role="group"
+            aria-label="候选解读"
+          >
+            <div class="alt-strip-head">
+              <span class="alt-title">候选解读 <b>{{ result.alternatives.length }}</b></span>
+              <span class="alt-sub">{{ result.alternatives_note }}</span>
+            </div>
+            <div class="alt-cards">
+              <div
+                v-for="alt in result.alternatives"
+                :key="alt.id"
+                class="alt-card"
+                :class="{ 'is-primary': alt.primary }"
+              >
+                <div class="alt-card-top">
+                  <span class="alt-label">{{ alt.label }}</span>
+                  <span class="alt-conf">{{ Math.round(alt.confidence * 100) }}%</span>
+                  <span v-if="alt.primary" class="alt-flag">主结果</span>
+                </div>
+                <div class="alt-rels">
+                  <span v-for="r in alt.relations" :key="r.id" class="alt-rel">
+                    {{ r.head }} —{{ r.relation_label || r.relation }}→ {{ r.tail }}
+                  </span>
+                </div>
+                <div class="alt-note">{{ alt.note }}</div>
+              </div>
+            </div>
+          </div>
           <EntityAnnotator
             v-if="tab === 'entities'"
             :result="result"
@@ -1148,6 +1179,90 @@ onBeforeUnmount(() => {
   flex-direction: column;
   padding: 12px 16px 16px;
   overflow: hidden;
+}
+
+/* ---------- 候选解读（代词歧义）：多结果并列 + 置信度 ---------- */
+.alt-strip {
+  flex: none;
+  margin-bottom: 10px;
+}
+.alt-strip-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.alt-title {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #3b3a34;
+}
+.alt-title b {
+  color: #a8322a;
+}
+.alt-sub {
+  font-size: 11px;
+  color: #8a8577;
+}
+.alt-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.alt-card {
+  flex: 1 1 260px;
+  min-width: 220px;
+  padding: 8px 10px;
+  border: 1px solid #e3dccb;
+  border-radius: 8px;
+  background: #fffdf7;
+}
+.alt-card.is-primary {
+  border-color: #d9b8a2;
+  background: #fdf6ee;
+}
+.alt-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.alt-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2f2d27;
+}
+.alt-conf {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #a8322a;
+}
+.alt-flag {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #a8322a;
+  color: #fff;
+  font-size: 10px;
+}
+.alt-rels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+.alt-rel {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #f1ebdd;
+  color: #4b463c;
+  font-size: 11px;
+}
+.alt-note {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #8a8577;
 }
 
 /* ---------- 加载 / 错误 / 预览条 ---------- */

@@ -16,8 +16,10 @@
 3. 主语必须像实体（已有实体 / 人物形态 / 机构地名后缀 / 这那该此开头），
    否则视为名词短语片段不抽取（防止把「全年营业收入」拆成主语）；
 4. 片段若与已有实体重合就复用已有实体，否则按轻量形态启发式猜类型
-   （机构后缀 → ORG，地名后缀 → LOC，小X / 姓氏 / 角色后缀 → PERSON，
-   其余 → PRODUCT），来源标记为 guess；
+   （机构后缀 → ORG，地名后缀 / ns 词性 → LOC，亲属称谓 / 小X / 姓氏 / 角色后缀
+   → PERSON，其余普通名词 → CONCEPT），来源标记为 guess（= 低置信度猜测）。
+   词性只用于排除明显不是实体/人物的词（副词、代词、时间词…），单字 / 多字
+   普通名词允许当主语（「风掠过窗沿」→ 风 —掠过→ 窗沿，置信度 0.55）；
 5. 关系 key：动词若本来就在触发词表里（如「位于」），直接用对应的内置关系
    （也顺手补回因实体类型不匹配漏掉的句子）；否则 key=`action`，标签直接用
    句中的动词（「讨厌」「踢」「写」…），关系名由句子自己给出，不靠词典登记。
@@ -131,16 +133,58 @@ _PRONOUNS = {
 }
 
 
+_POS_CACHE: dict[str, str] = {}
+# 叠字副词：jieba 有时把它们标成 nr（「静静」），单靠词性会被误当人名。
+_REDUP_ADVERBS = {
+    "慢慢", "悄悄", "渐渐", "默默", "静静", "轻轻", "缓缓", "匆匆", "常常", "刚刚",
+    "偷偷", "紧紧", "深深", "远远", "高高", "大大", "小小", "好好", "多多",
+    "久久", "时时", "处处", "人人", "个个", "天天", "年年", "月月", "日日", "夜夜",
+    "次次", "点点", "丝丝", "缕缕", "阵阵", "声声", "步步", "层层", "片片", "朵朵",
+    "微微", "稍稍", "略略", "纷纷", "通通", "统统", "仅仅", "偏偏", "恰恰",
+    "明明", "暗暗", "徐徐", "沉沉", "暖暖", "冷冷", "淡淡", "浓浓",
+}
+# 这些词性是明确的虚词 / 非名词类，不可能是人名（v 保留：如「灭霸」被标成 v）
+_NON_PERSON_FLAGS = set("dupcrtmqyfbeoaz")
+
+
+def _pos_flag(span: str) -> str:
+    """整词 span 的 jieba 词性（只认整词一个 token；切碎的返回空串）。
+
+    懒加载并缓存：open_rel 每条分句都会问一次，重复调用不能反复跑词典。
+    """
+    if span in _POS_CACHE:
+        return _POS_CACHE[span]
+    flag = ""
+    if span:
+        try:
+            import jieba.posseg as pseg
+
+            parts = [(w, f) for w, f in pseg.lcut(span) if w.strip()]
+            if len(parts) == 1 and parts[0][0] == span:
+                flag = parts[0][1]
+        except Exception:  # noqa: BLE001 - 词性不可用时退化为纯形态规则
+            flag = ""
+    _POS_CACHE[span] = flag
+    return flag
+
+
 def _looks_person(span: str) -> bool:
     """轻量人名形态启发式；长词更容易是普通名词，长度上限压到 3（复姓 4）。"""
     if not 2 <= len(span) <= 4:
+        return False
+    if span in _REDUP_ADVERBS:
+        return False
+    flag = _pos_flag(span)
+    # 副词 / 代词 / 时间词 / 量词等直接排除（「慢慢」「明明」不再当人名）。
+    if flag and flag[0] in _NON_PERSON_FLAGS:
         return False
     if span[0] in "小老阿" and 2 <= len(span) <= 3:
         return True
     if span.endswith(_PERSON_SUFFIX) and len(span) <= 3:
         return True
     if len(span) == 2 and span[0] == span[1]:
-        return True
+        # 叠字只有在词性是名词类时才算人名（「丽丽」nr，「萌萌」被切成两个动词）
+        return flag.startswith("n")
     if len(span) == 2 and span[0] in PERSON_SURNAMES:
         return True
     if len(span) == 3 and (span[:2] in COMPOUND_SURNAMES or span[0] in PERSON_SURNAMES):
@@ -150,13 +194,40 @@ def _looks_person(span: str) -> bool:
     return False
 
 
+def _is_bare_noun(span: str) -> bool:
+    """整词普通名词（jieba 单个名词 token），用于未知名词的宽松猜主语。"""
+    flag = _pos_flag(span)
+    return flag in ("n", "nz", "ns", "nr", "s")
+
+
+# 常见抽象 / 自然名词：猜类型时落到「概念」而不是「产品技术」。
+# 只影响 open_rel 的未登录词猜测（source=guess），不改词典 / 已识别实体。
+_CONCEPT_WORDS = {
+    "风", "雨", "雪", "云", "雾", "霜", "雷", "电", "阳光", "月光", "光", "影",
+    "声音", "气味", "味道", "温度", "暖意", "寒意", "光景", "风景", "景色",
+    "心情", "感觉", "情绪", "感受", "目标", "梦想", "理想", "希望", "答案",
+    "问题", "道理", "意义", "价值", "时间", "空间", "速度", "力量", "生命",
+    "生活", "世界", "自然", "回忆", "记忆", "故事", "未来", "幸福", "快乐",
+    "自由", "勇气", "习惯", "文化", "艺术", "音乐", "文学", "思想", "精神",
+    "命运", "路", "道路", "山路", "小路", "大路", "远方", "窗沿", "窗外",
+}
+
+
 def _guess_type(span: str, role: str) -> str:
+    flag = _pos_flag(span)
     if span.endswith(_ORG_SUFFIX):
         return "ORG"
-    if span.endswith(_LOC_SUFFIX):
+    if flag == "ns":
         return "LOC"
+    if span.endswith(_LOC_SUFFIX) and flag != "n":
+        return "LOC"
+    if span in KIN_TERMS:
+        return "PERSON"
     if _looks_person(span):
         return "PERSON"
+    # 未登录名词：自然 / 抽象名词与处所词猜「概念」，其余保持旧的「产品技术」约定
+    if flag == "s" or span in _CONCEPT_WORDS:
+        return "CONCEPT"
     return "PRODUCT"
 
 
@@ -174,7 +245,14 @@ def _plausible_subject(span: str) -> bool:
         return True
     if span.endswith(_ORG_SUFFIX) or span.endswith(_LOC_SUFFIX):
         return True
-    return _looks_person(span)
+    if _looks_person(span):
+        return True
+    # 单个整词普通名词：允许它当开放谓词的主语（「风掠过窗沿」→ 风）。
+    # 只认整词，不认带介词 / 状语的长片段，所以「小鸟在树上」这类仍会被挡住；
+    # 「公司总部」这类泛称机构短语也不当主语（否则新闻句会多出「公司总部 —位于→ 上海」）。
+    if span.endswith(("总部", "方面", "情况", "问题", "业务", "行业", "企业", "公司", "集团")):
+        return False
+    return _is_bare_noun(span)
 
 
 def _is_content(ch: str) -> bool:
@@ -189,6 +267,10 @@ def _valid_span(span: str, min_len: int = 2) -> bool:
     if any(ch in _PUNCT for ch in span):
         return False
     if any(ch in _LEFT_CONJ for ch in span):
+        return False
+    # 带「的 / 地 / 得」的片段是名词短语不是实体：「脚下的路」「他的爸爸」
+    # 旧版会把「脚下的路」当 LOC 猜出来，现在直接拒绝。
+    if any(ch in span for ch in "的地得"):
         return False
     return all(_is_content(ch) for ch in span)
 
@@ -489,6 +571,9 @@ def open_extract(
             # 含地名实体，也不该猜出「丽江 —action→ 真美吗」。
             raw_clause = text[c_start:c_end]
             probe = raw_clause.replace("非常", "").replace("特别", "")
+            # 「……的时候」是时间状语从句后缀，剥掉后再取动宾（「风掠过窗沿的时候」）
+            if raw_clause.endswith("的时候") and len(raw_clause) > 6:
+                c_end -= 3
             if (
                 raw_clause.endswith(("吗", "呢", "？", "?", "吧"))
                 or "？" in raw_clause or "?" in raw_clause
@@ -559,7 +644,9 @@ def open_extract(
                 right, measure = _clean_right(text[verb_end:c_end])
 
             pronoun_subject = left in _SUBJECT_PRONOUNS
-            if not pronoun_subject and not _valid_span(left, 2):
+            # 单字普通名词主语（「风掠过窗沿」的「风」）按 1 字下限放行，其余仍要求 2 字
+            min_left = 1 if _is_bare_noun(left) else 2
+            if not pronoun_subject and not _valid_span(left, min_left):
                 continue
 
             # 「他的儿子-灭霸」：领属称谓短语 + 同位语名字

@@ -479,8 +479,8 @@ RELATION_RULES: list[RelationRule] = [
     # 直接以句中动词命名关系，避免为每个新动词往词典里补一条规则。
     RelationRule(
         key="action", label="动作", color="#64748b",
-        head_types=("PERSON", "ORG", "LOC", "PRODUCT"),
-        tail_types=("PERSON", "ORG", "LOC", "PRODUCT", "TIME", "MONEY"),
+        head_types=("PERSON", "ORG", "LOC", "PRODUCT", "CONCEPT"),
+        tail_types=("PERSON", "ORG", "LOC", "PRODUCT", "TIME", "MONEY", "CONCEPT"),
         triggers=[],
         description="开放谓词兜底：未登记触发词的动词按主谓宾结构动态命名（关系标签取句中动词）",
     ),

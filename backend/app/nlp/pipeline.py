@@ -8,11 +8,12 @@ import threading
 import time
 
 from . import model_extract
+from .ambiguity import resolve_ambiguities
 from .attr import attr_extract
 from .backfill import backfill_entities
 from .copula import copula_extract
 from .entity import Entity, EntityRecognizer, refresh_gazetteers
-from .explanation import attach as attach_explanations
+from .explanation import attach as attach_explanations, explain
 from .language import resolve_language
 from .lexicon import (
     ENTITY_TYPE_ORDER,
@@ -250,6 +251,17 @@ def analyze(
         if use_model and model_extract.available():
             mode = (model_mode or os.environ.get("IE_MODEL_MODE", "fallback")).strip().lower()
             entities, triples = _model_augment(sentences, entities, triples, mode)
+        # 多候选解读：代词指代有歧义时（「小明和小王打架了，他的爸爸打了他」），
+        # 除主结果外并列给出各候选先行词的解读与启发式置信度（见 ambiguity.py）。
+        amb_entities, amb_triples, alternatives = resolve_ambiguities(
+            sentences, entities, triples
+        )
+        if amb_entities:
+            entities = sorted([*entities, *amb_entities], key=lambda e: e.start)
+            for i, e in enumerate(entities, start=1):
+                e.id = f"e{i}"
+        if amb_triples:
+            triples = [*triples, *amb_triples]
 
     relations = []
     for i, t in enumerate(triples, start=1):
@@ -265,6 +277,32 @@ def analyze(
     for r in relations:
         relation_type_counts[r["relation"]] = relation_type_counts.get(r["relation"], 0) + 1
 
+    alternative_items = []
+    for ai, alt in enumerate(alternatives, start=1):
+        rels_out = []
+        for ri, t in enumerate(alt["triples"], start=1):
+            item = t.as_dict()
+            item["id"] = f"a{ai}r{ri}"
+            item["explanation"] = explain(item)
+            rels_out.append(item)
+        ents_out = []
+        for e in alt["entities"]:
+            d = e.as_dict()
+            ents_out.append({
+                "text": d["text"], "type": d["type"], "type_label": d["type_label"],
+                "confidence": d["confidence"], "source": d["source"],
+            })
+        alternative_items.append({
+            "id": f"alt{ai}",
+            "label": alt["label"],
+            "antecedent": alt["antecedent"],
+            "confidence": alt["confidence"],
+            "primary": alt["primary"],
+            "note": alt["note"],
+            "entities": ents_out,
+            "relations": rels_out,
+        })
+
     elapsed = (time.perf_counter() - started) * 1000
     return attach_explanations({
         "text": text,
@@ -276,6 +314,11 @@ def analyze(
         ],
         "entities": [e.as_dict() for e in entities],
         "relations": relations,
+        "alternatives": alternative_items,
+        "alternatives_note": (
+            "代词指代存在多种解读：按候选先行词分别给出关系与启发式置信度"
+            "（先说到的候选优先，非模型概率）"
+        ) if alternative_items else "",
         "entity_type_counts": entity_type_counts,
         "relation_type_counts": relation_type_counts,
         "stats": {
