@@ -236,7 +236,7 @@
 │  ├─ tests/                  # Vitest：实体同步 / 标签映射 / 导出列
 │  ├─ eslint.config.js        # ESLint 9 flat config（Vue + browser globals）
 │  ├─ public/                 # favicon.svg、robots.txt、media/（系统字体，无网络字体文件）
-│  ├─ dist/                   # 生产构建产物，后端单端口托管
+│  ├─ dist/                   # 生产构建产物（npm run build 生成，不入版本库；后端检测到即单端口托管）
 │  └─ index.html / vite.config.js / package.json
 ├─ docs/
 │  ├─ decisions/              # 7 篇 ADR（0001/0002/0006/0007/0008/0009/0010）
@@ -275,7 +275,7 @@ python -m spacy download en_core_web_sm
 国内网络下载模型卡住时，可改用镜像直装 wheel（命令见 `requirements-en.txt` 注释）。未装模型时 `health` 报 `engines.en.available=false`，英文抽取返回 503 提示，**中文与其它功能完全不受影响**——两个引擎按语言分流，互不拖累。
 
 - 接口文档：<http://127.0.0.1:8000/docs>
-- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `3.13.0`）
+- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `3.13.1`）
 
 ### 3A. 前端开发模式（热更新）
 
@@ -297,7 +297,7 @@ cd ../backend
 python -m uvicorn app.main:app --port 8000
 ```
 
-后端检测到 `frontend/dist` 后会自动托管静态资源，**直接访问 <http://127.0.0.1:8000/> 首页即可**（无需另起前端服务）；点「进入工作台」或访问 <http://127.0.0.1:8000/app> 开始抽取，访问 <http://127.0.0.1:8000/theory> 看原理与关系例句。上传前请确认 `dist/` 中有 `favicon.svg`、`robots.txt`、`fonts/`、`media/` 与最新 `assets/`，它们都是首页所需资源。
+后端检测到 `frontend/dist` 后会自动托管静态资源，**直接访问 <http://127.0.0.1:8000/> 首页即可**（无需另起前端服务）；点「进入工作台」或访问 <http://127.0.0.1:8000/app> 开始抽取，访问 <http://127.0.0.1:8000/theory> 看原理与关系例句。上传前请确认 `dist/` 中有 `favicon.svg`、`robots.txt`、`fonts/`、`media/` 与最新 `assets/`，它们都是首页所需资源。`frontend/dist/` 是构建产物、不入版本库（`.gitignore` 已忽略 `dist/`），克隆仓库后必须先执行上面的 `npm run build`，8000 端口才有页面可看；不构建时 8000 只提供 API，开发请用 3A 的 `npm run dev`。
 
 ### 3C. 对外部署的最小配置
 
@@ -466,7 +466,7 @@ npm run build
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/health` | 健康检查：版本（3.13.0）、关系类型总数（28）、记录数、库大小、FTS5 是否启用、并发上限、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
+| `GET` | `/api/health` | 健康检查：版本（3.13.1）、关系类型总数（28）、记录数、库大小、FTS5 是否启用、并发上限、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
 | `POST` | `/api/extract` | 请求体 `{text, title, save, language}`，返回 `{record_id, result}`；`language` 取 `auto`（默认）/ `zh`（自研规则引擎）/ `en`（spaCy 引擎），结果里回显 `language` / `language_detection`，每条关系带 `explanation`；英文模型缺失返回 503、并发超额返回 429 |
 | `POST` | `/api/extract/file` | `multipart/form-data` 上传 `.txt/.md/.text/.pdf/.docx`（≤2MB），可选 `language` query 参数；纯文本自动识别编码，PDF / DOCX 走本地解析库 |
 | `POST` | `/api/trace` | 请求体 `{text, use_user_config}`，返回 9 个阶段中间快照（分句 / 分词 / 五路实体候选与消解 / 指代 / 模板 / 触发词 / 系词属性兜底 / 属性句兜底 / 去重）及最终 `result`；不落库，用于定位断点 |
@@ -660,12 +660,12 @@ CREATE TABLE relations (
 - 视觉改动可用 `design-taste-frontend` 的 `lint.mjs`（源码静态检查）与 `inspect.mjs`（生产构建 1440 / 768 / 390 渲染检查）复核，当前结论见「首页：可交互的产品入口」。
 - `npm run build` 会清空 `frontend/dist/`，截图辅助文件之类的临时内容不要留在 `dist/` 里。
 
-### 交付基线（2026-12-26 实测，3.13.0）
+### 交付基线（2026-12-26 实测，3.13.1）
 
 | 项目 | 结论 |
 | --- | --- |
 | 模型通道 | `training/` 训练管线（DuIE 2.0 关系 + CLUENER2020/MSRA 实体 + DeepSeek 定向合成 28 key + 边界负例 → 47,650 句 NER / 79,408 对关系，评测泄漏 0）→ Kaggle GPU 微调 `hfl/chinese-roberta-wwm-ext`（marker_v1 标记输入）→ `models/ie/`：dev NER F1 0.8472 / 关系正类 F1 0.9457；`python eval/hybrid_eval.py`：纯规则 131/131 + F1 0.955，模型 fallback 阈值 0.95 时 **131/131 + P 0.962 / R 0.950 / F1 0.956 / Macro-F1 0.976**；**默认关闭**（`IE_MODEL_ENABLED=1` 才启用），模型文件约 800MB 不进版本库 |
-| 接口回归 | `python -m pytest -q` → **128 passed**（3.0.0 删去 97 条只测已下线功能的用例，3.1.0 再删 2 条评测接口用例；保留输入/抽取/记录/校正/安全/双语全部核心链路，3.13.0 新增 marker_v1 标记格式/语义有效性 2 条与 jieba 高频 nr 过滤 2 条回归），每个用例把 `db.DB_PATH` 指向 `tmp_path` 并放宽限流额度，不碰真实库 |
+| 接口回归 | `python -m pytest -q` → **125 passed + 3 skipped**（3 条 SPA 回落 / 构建产物完整性用例在 `frontend/dist` 不存在时自动跳过，`npm run build` 后为 128 passed；3.0.0 删去 97 条只测已下线功能的用例，3.1.0 再删 2 条评测接口用例；保留输入/抽取/记录/校正/安全/双语全部核心链路，3.13.0 新增 marker_v1 标记格式/语义有效性 2 条与 jieba 高频 nr 过滤 2 条回归），每个用例把 `db.DB_PATH` 指向 `tmp_path` 并放宽限流额度，不碰真实库 |
 | 静态检查 | `python -m ruff check app tests` → **All checks passed**；前端 `npm run lint` → **clean** |
 | CI 门禁 | `.github/workflows/ci.yml`：backend 跑依赖锁校验 + ruff + pytest + `eval/run_eval.py --json`（断言 F1 门槛 0.85，当前 0.955）；frontend 跑 lockfile 校验 + `npm ci && npm run lint && npm test && npm run build` |
 | 效果评测 | **22 篇 / 80 条三元组：P 0.974 / R 0.938 / F1 0.955 / Macro-F1 0.972**（CLI）。3.0.0–3.3.1 只有边缘层与表达层变动，指标与 2.9.0 一致；3.4.0 补齐控股与零主语后提升；3.6.0 新增 3 类日常关系与回填后金标准 F1 保持 0.949 不回退；3.6.1 只修回填实体重叠去重，指标不变；3.7.0 新增亲属关系，指标仍为 0.949；3.8.0 开放谓词兜底补回 c13「西湖位于浙江省杭州市」1 条召回，P 0.974 / R 0.938 / F1 0.955 / Macro-F1 0.972；3.9.0 分句级兜底与领属同位语改动后金标准 F1 保持 0.955 不回退；3.10.0 新增系词属性兜底仅作用于整句零关系句，金标准 F1 仍为 0.955；3.11.0 新增属性句 / 把被句 / 分句级覆盖修复后金标准 F1 仍为 0.955；3.12.0 仅接入默认关闭的可选模型通道，规则口径不变；3.13.0 更新模型通道与 jieba 高频 nr 过滤，纯规则仍为 **P 0.974 / R 0.938 / F1 0.955 / Macro-F1 0.972**，启用模型 fallback（阈值 0.95）后为 **P 0.962 / R 0.950 / F1 0.956 / Macro-F1 0.976** |

@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from app import main
+from app.main import FRONTEND_DIST
 
 
 def test_version_bumped(client):
@@ -21,6 +24,8 @@ def test_version_bumped(client):
 
 def test_spa_routes_still_serve_index(client):
     """页面依赖每个路由都回落到同一个 index.html，否则 SPA 导航会白屏。"""
+    if not (FRONTEND_DIST / "index.html").exists():
+        pytest.skip("frontend/dist 未构建（构建产物不入版本库），先 cd frontend && npm run build")
     index = client.get("/").text
     assert '<div id="app"></div>' in index
     for path in ("/app", "/theory", "/some-unknown-path"):
@@ -31,6 +36,8 @@ def test_spa_routes_still_serve_index(client):
 
 def test_frontend_assets_present(client):
     """新组件和样式必须真的进了构建产物，避免只改了 src 没重建 dist。"""
+    if not (FRONTEND_DIST / "index.html").exists():
+        pytest.skip("frontend/dist 未构建（构建产物不入版本库），先 cd frontend && npm run build")
     index = client.get("/").text
     assets = re.findall(r'(?:src|href)="([^"]+\.(?:js|css))"', index)
     assert assets

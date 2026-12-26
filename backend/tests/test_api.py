@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.main import FRONTEND_DIST
 from app.samples import SAMPLES
 
 SAMPLE_TEXT = SAMPLES[0]["content"]
@@ -131,6 +132,8 @@ def test_static_route_does_not_leak_outside_dist(client):
 
 
 def test_spa_fallback_still_serves_index(client):
+    if not (FRONTEND_DIST / "index.html").exists():
+        pytest.skip("frontend/dist 未构建（构建产物不入版本库），先 cd frontend && npm run build")
     r = client.get("/entities")
     assert r.status_code == 200
     assert b"<div id=\"app\">" in r.content or b"<!DOCTYPE html>" in r.content

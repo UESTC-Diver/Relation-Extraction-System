@@ -6,8 +6,8 @@ __pycache__/
 .venv/
 venv/
 
-# 前端构建产物（如需单端口部署请保留，通常由 npm run build 生成）
-# dist/
+# 前端构建产物（npm run build 生成；单端口部署时本地保留即可，不进版本库）
+dist/
 
 # 数据库与临时文件（运行时数据不进版本库）
 **/user_config.json
