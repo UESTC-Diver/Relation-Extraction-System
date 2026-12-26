@@ -1,63 +1,62 @@
 /* ============================================================
-   文本关系抽取系统 · 设计系统
-   支点：每条抽取结果都钉在原文的某一句话上 —— 界面即校对稿，
-   正文是原件，彩色是批注，表格与图谱是批注的索引。
-   纪律：字号 5 档 / 间距一阶 / 圆角一个决定 / 层次靠色阶不靠描边
+   文本关系抽取系统 · 设计系统（3.22.0 夜空版）
 
-   字体分工（3.1.0）：标题用中文衬线系统栈，像校样上的铅字标题；
-   正文与数据用无衬线系统栈，保证密集表格可读。两者都离线可用，
-   不引入网络字体，也不用常见的 AI 网页字体。
+   支点：首页是一片夜空，工作台是落在这片夜空里的仪器。
+   每条抽取结果仍然钉回原文那一句 —— 界面是星图，原文是星座的连线。
+   纪律：字号 5 档 / 间距一阶 / 一个圆角决定 / 层次靠光与色阶，不靠描边。
+
+   字体分工：标题衬线（校样铅字），正文与数据无衬线（密集表格可读）。
+   两者都是系统字体，离线可用，不引网络字体。
    ============================================================ */
 
 :root {
   /* ============================================================
-     全站单一色板：纸 · 墨 · 朱（首页 / 工作台 / 404 共用一层 brand 值）
-     brand = 品牌色值；tone = 由纸色推导的明度阶；el = 组件皮肤映射。
-     改品牌只改这一段，19 类实体/关系数据色不在此列、保持不动。
+     全站单一色板：深空蓝 · 星尘白 · 轨道橘 · 银杏金（首页 --gl-* 与此同源）
+     变量名沿用 3.1.0 的语义，只换值；组件不必逐个改名。
      ============================================================ */
-  --brand-paper: #f6f3ea;      /* 纸底：页面背景 */
-  --brand-paper-2: #ebe5d6;    /* 纸影：次级区、表头、分隔 */
-  --brand-paper-3: #ddd5c2;    /* 纸痕：hover / 强分隔 */
-  --brand-surface: #fffdf6;    /* 纸面：正文面板（最亮，焦点留给原件） */
-  --brand-ink: #1e1c18;        /* 墨：正文与标题 */
-  --brand-ink-2: #403c34;      /* 淡墨：次级文字 */
-  --brand-muted: #615d52;      /* 灰墨：元信息，纸面实测 ≥6:1 */
-  --brand-red: #a8322a;        /* 朱：品牌强调 / 证据 / 主行动 */
-  --brand-red-soft: #f0ddd9;   /* 朱痕：浅底与错误提示 */
-  --brand-dark: #201e19;       /* 深墨：深色区块 */
+  --brand-paper: #041228;          /* 夜空底 */
+  --brand-paper-2: #0a1e40;        /* 浅一档的夜 */
+  --brand-paper-3: #14305c;        /* hover / 强分隔 */
+  --brand-surface: #081b3b;        /* 仪器面板 */
+  --brand-ink: #eef4ff;            /* 星尘白：正文与标题 */
+  --brand-ink-2: #c2d2ee;          /* 淡白：次级文字 */
+  --brand-muted: #8ea3c6;          /* 雾蓝：元信息，深底实测 ≥5.5:1 */
+  --brand-red: #ff6a3d;            /* 轨道橘：品牌强调 / 证据 / 主行动 */
+  --brand-red-soft: rgba(255, 106, 61, 0.14); /* 橘晕：浅底与错误提示 */
+  --brand-dark: #102c56;           /* 深蓝块 */
 
-  /* ---------- 明度阶：层次靠纸色 tone，不靠描边 ---------- */
+  /* ---------- 明度阶：层次靠深浅，不靠描边 ---------- */
   --bg: var(--brand-paper);
-  --tone-0: var(--brand-surface);
-  --tone-1: #faf7ee;
-  --tone-2: #f1ecdf;
-  --tone-3: var(--brand-paper-2);
-  --tone-4: var(--brand-paper-3);
+  --tone-0: #0b2044;
+  --tone-1: #0e264c;
+  --tone-2: #122d57;
+  --tone-3: #163561;
+  --tone-4: #1e4274;
 
   /* 兼容旧变量名，逐步收敛 */
   --surface: var(--tone-0);
   --surface-2: var(--tone-1);
   --surface-3: var(--tone-2);
-  --line: var(--brand-paper-2);
-  --line-strong: var(--tone-4);
+  --line: rgba(148, 180, 255, 0.14);
+  --line-strong: rgba(148, 180, 255, 0.26);
 
   /* ---------- 文字 ---------- */
   --ink: var(--brand-ink);
   --ink-2: var(--brand-ink-2);
   --muted: var(--brand-muted);
-  --faint: #8b8577;
+  --faint: #667ea6;
 
-  /* ---------- 主色与强调：墨负责结构，朱负责「这一条关系凭什么」 ---------- */
-  --brand: var(--brand-dark);
-  --brand-hover: #3a352d;
+  /* ---------- 主色与强调：深蓝负责结构，橘红负责「这一条凭什么」 ---------- */
+  --brand: #9fc0ff;
+  --brand-hover: #ff8a63;
   --accent: var(--brand-red);
   --red: var(--brand-red);
   --red-soft: var(--brand-red-soft);
 
   /* ---------- 语义 ---------- */
-  --ok: #15803d;
-  --warn: #b45309;
-  --danger: var(--brand-red);
+  --ok: #38d6b0;
+  --warn: #f3bf5c;
+  --danger: #ff7a52;
 
   /* 跨页共享的品牌字阶（首页五档由此取值，工作台密集表格保留 12/14 密度对）
      3.1.0：最高档 56→48，避免 AI 落地页式的大标题；其余档位不动 */
@@ -117,9 +116,12 @@
     'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
   --font-serif: 'Songti SC', 'STSong', 'Source Han Serif SC', 'Noto Serif CJK SC',
     'SimSun', 'Times New Roman', serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
 
-  /* ---------- 阴影：只留给浮层 ---------- */
-  --shadow-pop: 0 10px 28px -12px rgba(32, 30, 25, 0.22), 0 2px 6px rgba(32, 30, 25, 0.06);
+  /* ---------- 阴影：只留给浮层；深空里影子更沉，另加一圈冷光 ---------- */
+  --shadow-pop: 0 18px 48px -16px rgba(0, 4, 14, 0.72), 0 0 0 1px rgba(148, 180, 255, 0.12);
+  --glow-orange: 0 0 24px -6px rgba(255, 106, 61, 0.55);
+  --glow-blue: 0 0 28px -8px rgba(74, 134, 255, 0.45);
 
   /* Element Plus 皮肤变量已移到 element-overrides.css：
      组件库 CSS 现在只在工作台动态加载，覆盖必须排在它之后才不会被默认蓝盖掉。 */
@@ -145,11 +147,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 落地页使用纸色视觉世界，滚动到页面底部时不能露出工作台的冷灰底 */
+/* 落地页自带 Three.js 夜空与 canvas，滚动到底不能露出工作台的深蓝底 */
 html:has(.lp),
 body.lp-active { background: var(--brand-paper); }
 body.lp-active,
 body.lp-active #app { height: auto; min-height: 100%; }
+
+/* 内页：页面骨架浮在星轨背景之上，背景层由 SpaceBackdrop 固定铺底 */
+body:not(.lp-active) #app { position: relative; z-index: 1; }
+.page-shell { position: relative; z-index: 1; min-height: 100%; }
 
 /* ---------- 焦点可见性：全局兜底 ----------
    自定义的 chip / 分段控件 / 列表行 / 图标按钮都不是 Element 组件，
@@ -195,11 +201,12 @@ h1.u-serif, h2.u-serif, h3.u-serif {
   padding: var(--sp-3) var(--sp-4);
   font: var(--text-caption);
   font-family: var(--font-sans);
-  font-weight: 500;
-  color: #fff;
-  background: var(--brand);
-  border-radius: var(--r);
+  font-weight: 600;
+  color: #1a0c06;
+  background: linear-gradient(120deg, #ff7a45, #f3bf5c);
+  border-radius: var(--r-pill);
   text-decoration: none;
+  box-shadow: var(--glow-orange);
   transition: top var(--dur-color) var(--ease);
 }
 
@@ -224,6 +231,16 @@ h1.u-serif, h2.u-serif, h3.u-serif {
 }
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* 深色滚动条滑块：比面板亮两档，不打扰内容 */
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 180, 255, 0.24);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 180, 255, 0.42);
+  background-clip: content-box;
 }
 
 /* ============================================================
@@ -281,6 +298,15 @@ h1.u-serif, h2.u-serif, h3.u-serif {
   font-weight: 600;
   letter-spacing: 0.2px;
   color: var(--ink);
+  white-space: nowrap;
+}
+
+.appbar-sub {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  padding-left: 12px;
+  border-left: 1px solid var(--line-strong);
   white-space: nowrap;
 }
 
@@ -728,6 +754,146 @@ html.reveal-anim .reveal[data-reveal="in"] {
   transform-origin: left;
   pointer-events: none;
   animation: appScan var(--dur-scan) var(--ease) both;
+}
+
+/* ============================================================
+   3.22.0 夜空皮肤：玻璃面板、顶部微光、橘红指示条
+   与首页同一片夜空：面板是半透的舷窗，边框只留一圈冷光。
+   ============================================================ */
+:root {
+  --r: 10px;
+  --r-panel: 16px;
+  --glass: linear-gradient(180deg, rgba(13, 36, 74, 0.82) 0%, rgba(7, 23, 50, 0.9) 100%);
+  --glass-soft: rgba(148, 180, 255, 0.07);
+  --grad-warm: linear-gradient(120deg, #ff7a45 0%, #f3bf5c 100%);
+}
+
+/* ---------- 顶栏：半透、细底光、一道慢慢流过的暖线 ---------- */
+.appbar {
+  background: linear-gradient(180deg, rgba(4, 16, 38, 0.94) 0%, rgba(4, 16, 38, 0.62) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.appbar::after {
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(74, 134, 255, 0.5) 18%,
+    rgba(255, 106, 61, 0.85) 48%,
+    rgba(243, 191, 92, 0.7) 62%,
+    rgba(74, 134, 255, 0.35) 82%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: appbarFlow 9s linear infinite;
+}
+@keyframes appbarFlow {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+.appbar-logo { filter: drop-shadow(0 0 8px rgba(255, 106, 61, 0.45)); }
+.appbar-name {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-size: 17px;
+}
+.appbar-metric b { color: var(--ink); }
+.appbar-metric span { letter-spacing: 0.04em; }
+.appbar-divider { background: var(--line-strong); }
+
+/* ---------- 按钮：深底玻璃，hover 时被冷光照一下 ---------- */
+.btn-quiet,
+.btn-icon {
+  background: var(--glass-soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink-2);
+}
+.btn-quiet:hover,
+.btn-icon:hover {
+  background: rgba(148, 180, 255, 0.16);
+  border-color: rgba(243, 191, 92, 0.45);
+  color: var(--gold, #f3bf5c);
+  box-shadow: 0 0 16px -6px rgba(243, 191, 92, 0.5);
+}
+
+/* ---------- 面板：半透玻璃 + 顶部一线微光 ---------- */
+.panel {
+  position: relative;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  box-shadow: 0 24px 60px -30px rgba(0, 4, 16, 0.9), inset 0 1px 0 rgba(190, 214, 255, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.panel::before {
+  content: '';
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(159, 192, 255, 0.5), rgba(255, 106, 61, 0.35), transparent);
+  pointer-events: none;
+}
+.panel-title {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-size: 15px;
+}
+.panel-title small {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+.layout { gap: 14px; padding: 0 20px; }
+
+/* ---------- 分段控件：深槽 + 橘金指示条 ---------- */
+.segmented {
+  background: rgba(3, 12, 30, 0.6);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 3px;
+}
+.seg-item { border-radius: 8px; color: var(--ink-2); }
+.seg-item.is-active {
+  background: rgba(74, 134, 255, 0.18);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px rgba(159, 192, 255, 0.18);
+}
+.seg-indicator {
+  height: 2px;
+  background: var(--grad-warm);
+  box-shadow: 0 0 12px rgba(255, 106, 61, 0.8);
+}
+.seg-count { background: rgba(148, 180, 255, 0.12); color: var(--muted); }
+.seg-item.is-active .seg-count { background: rgba(255, 106, 61, 0.2); color: #ffd9c9; }
+
+/* ---------- 页脚 ---------- */
+.footer { color: var(--faint); }
+.footer-home { letter-spacing: 0.06em; }
+
+/* ---------- 细节：加载条、扫光、骨架、预览条 ---------- */
+.load-bar { background: rgba(148, 180, 255, 0.1); }
+.load-bar::after { background: var(--grad-warm); box-shadow: 0 0 14px rgba(255, 106, 61, 0.7); }
+.result-scan { background: var(--grad-warm); box-shadow: 0 0 18px rgba(255, 106, 61, 0.65); }
+.sk-line, .sk-card { background: rgba(148, 180, 255, 0.1); }
+.preview-strip {
+  background: rgba(243, 191, 92, 0.08);
+  color: var(--ink-2);
+  border-top: 1px solid rgba(243, 191, 92, 0.14);
+  border-bottom: 1px solid rgba(243, 191, 92, 0.14);
+}
+.preview-strip b { color: #f7d391; }
+
+/* ---------- 减少动效偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .appbar::after { animation: none; }
 }
 
 /* 减少动效偏好 */

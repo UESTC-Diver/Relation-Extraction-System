@@ -440,8 +440,8 @@ function countBySentence(idx) {
   padding: 0 5px;
   font-size: 10.5px;
   line-height: 16px;
-  color: #8f2a23;
-  background: #f7e9e7;
+  color: var(--accent);
+  background: var(--brand-red-soft);
   border-radius: var(--r-xs);
   font-variant-numeric: tabular-nums;
 }

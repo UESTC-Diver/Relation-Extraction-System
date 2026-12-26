@@ -324,7 +324,7 @@ defineExpose({ refresh })
 .hd-del:focus-visible {
   color: var(--danger);
   background: var(--brand-red-soft);
-  border-color: #e2c4be;
+  border-color: rgba(255, 106, 61, 0.4);
 }
 
 .hd-footer {

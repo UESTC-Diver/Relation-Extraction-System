@@ -388,8 +388,8 @@ onBeforeUnmount(() => {
 .btn-more {
   min-height: 44px;
   padding: 8px 18px;
-  border: 1px solid var(--brand-paper-2);
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
   background: var(--brand-surface);
   color: var(--brand-muted);
   font: inherit;
@@ -521,7 +521,7 @@ onBeforeUnmount(() => {
 }
 
 .sent.is-focus {
-  background: #faf1ee;
+  background: rgba(255, 106, 61, 0.09);
   border-left-color: var(--accent);
 }
 /* 证据定位的完成反馈，与首页朱线和工作台扫光共用同一条曲线与朱色 */
@@ -583,7 +583,8 @@ onBeforeUnmount(() => {
   line-height: 1.5;
   letter-spacing: 0.2px;
   white-space: nowrap;
-  color: #fff;
+  color: #07122a;
+  font-weight: 600;
   background: var(--c);
   opacity: 0;
   pointer-events: none;
@@ -627,9 +628,9 @@ onBeforeUnmount(() => {
 }
 
 .sent-badge:hover {
-  background: #f7e9e7;
-  border-color: #e4aca7;
-  color: #8f2a23;
+  background: var(--brand-red-soft);
+  border-color: rgba(255, 106, 61, 0.4);
+  color: var(--accent);
 }
 
 /* ---------- 实体清单 ---------- */

@@ -1,4 +1,7 @@
 <template>
+  <!-- 内页共用一片星轨底；首页自带 Three.js 夜空，不再叠一层 -->
+  <SpaceBackdrop v-if="page !== 'landing'" />
+
   <!-- 页面转场：key 随路由变化，out-in 保证旧页淡出后新页才进场；
        wrapper 承担高度链，让工作台 .app 的 height:100% 仍然成立。 -->
   <Transition>
@@ -9,8 +12,8 @@
 
       <div v-else-if="page === 'missing'" class="missing" role="main">
     <p class="missing-code">404</p>
-    <h1 class="missing-title">这一页不存在</h1>
-    <p class="missing-note">地址没有对应的页面。首页介绍这套系统，工作台用来实际抽取。</p>
+    <h1 class="missing-title">这一页，飘到轨道之外了。</h1>
+    <p class="missing-note">链接可能少了一个字母。回首页看看这套系统，或者直接去工作台，贴一段文字试试。</p>
     <div class="missing-links">
       <a href="/">返回首页</a>
       <a href="/app">进入工作台</a>
@@ -24,6 +27,7 @@
       <a class="appbar-brand" href="/" title="返回首页" aria-label="文本关系抽取系统，返回首页">
         <BrandMark class="appbar-logo" />
         <h1 class="appbar-name">文本关系抽取系统</h1>
+        <span class="appbar-sub">电子科技大学 · UESTC</span>
       </a>
 
       <div class="appbar-right">
@@ -324,41 +328,48 @@
 
         <div v-else class="hero">
           <svg class="hero-art" viewBox="0 0 240 112" fill="none" aria-hidden="true">
-            <path d="M52 56 L96 40 M100 46 L156 62" stroke="#ddd5c2" stroke-width="1.6" stroke-linecap="round" />
-            <path d="M52 56 L156 62" stroke="#f6f3ea" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="4 5" />
-            <circle cx="44" cy="58" r="14" fill="#fffdf6" stroke="#c4bba6" stroke-width="1.5" />
-            <circle cx="44" cy="58" r="4.5" fill="#201e19" />
-            <circle cx="106" cy="38" r="17" fill="#fffdf6" stroke="#c4bba6" stroke-width="1.5" />
-            <circle cx="106" cy="38" r="5.5" fill="#a8322a" />
-            <circle cx="164" cy="66" r="12" fill="#fffdf6" stroke="#c4bba6" stroke-width="1.5" />
-            <circle cx="164" cy="66" r="4" fill="#201e19" />
-            <rect x="88" y="58" width="44" height="21" rx="6" fill="#ebe5d6" stroke="#ddd5c2" />
-            <text x="110" y="72.5" text-anchor="middle" font-size="11" fill="#615d52">收购</text>
+            <defs>
+              <radialGradient id="ha-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ff6a3d" stop-opacity="0.55" />
+                <stop offset="100%" stop-color="#ff6a3d" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <circle cx="106" cy="42" r="20" fill="url(#ha-glow)" />
+            <path d="M52 58 L96 42 M100 48 L156 64" stroke="#2c4d85" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M52 58 L156 64" stroke="#5f86c9" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="4 6" />
+            <circle cx="44" cy="60" r="13" fill="#0b2247" stroke="#4a7ad0" stroke-width="1.5" />
+            <circle cx="44" cy="60" r="4" fill="#9fc0ff" />
+            <circle cx="106" cy="42" r="16" fill="#0b2247" stroke="#ff8a63" stroke-width="1.6" />
+            <circle cx="106" cy="42" r="5" fill="#ff6a3d" />
+            <circle cx="164" cy="68" r="11" fill="#0b2247" stroke="#4a7ad0" stroke-width="1.5" />
+            <circle cx="164" cy="68" r="3.6" fill="#9fc0ff" />
+            <rect x="85" y="60" width="44" height="21" rx="10" fill="#0e2a55" stroke="#2f538c" />
+            <text x="107" y="74.5" text-anchor="middle" font-size="11" fill="#f3bf5c">收购</text>
           </svg>
 
-          <h2>粘贴一段新闻，自动抽出实体与关系</h2>
+          <h2>把一段文字放进来，看名字之间怎样连成线</h2>
           <p class="hero-sub">
-            左侧输入文本或上传 .txt 文件，系统将识别<b>人物 / 组织机构 / 地理位置 / 时间 / 金额 / 产品技术</b>
-            八类实体，并输出如「腾讯控股 — 收购 — 搜狗公司」的关系三元组与节点关系图。
+            左侧贴上正文，或丢一个 .txt / .pdf / .docx 进来。人物、机构、地点、时间……八类实体在原文里逐一亮起，
+            关系沿着句子连成线，每一条都系回它出生的那一句 —— 像指出星座，而不是替你编一个故事。
           </p>
 
           <div class="hero-steps">
             <div class="step">
               <div>
-                <b>输入文本</b>
-                <p>粘贴新闻段落，或上传 .txt（支持 UTF-8 / GBK）</p>
+                <b>落笔</b>
+                <p>粘贴新闻段落，或上传 .txt / .pdf / .docx（UTF-8 / GBK 均可）</p>
               </div>
             </div>
             <div class="step">
               <div>
-                <b>自动抽取</b>
-                <p>分句 → 实体识别 → 触发词与句式模板匹配</p>
+                <b>连线</b>
+                <p>分句、认实体，再按触发词与句式模板把关系两两配对</p>
               </div>
             </div>
             <div class="step">
               <div>
-                <b>查看结果</b>
-                <p>实体高亮、三元组表格、关系图谱、统计洞察</p>
+                <b>回看</b>
+                <p>实体高亮、三元组、关系图谱、统计洞察，四个视图彼此指路</p>
               </div>
             </div>
           </div>
@@ -409,6 +420,7 @@ import { syncEntities as buildSyncedEntities } from './utils/entities'
 import { needsElementReload } from './utils/entry'
 import LandingPage from './components/LandingPage.vue'
 import BrandMark from './components/BrandMark.vue'
+import SpaceBackdrop from './components/SpaceBackdrop.vue'
 
 // 首页是默认入口，保持同步渲染，避免首屏闪烁。工作台组件拆成异步 chunk：
 // 访问 / 不下载表格、统计与 ECharts；打开 /app 或切到对应页签时才加载，
@@ -452,12 +464,12 @@ const PAGE_META = {
   },
   theory: {
     title: '原理说明 · 文本关系抽取系统',
-    description: '从分词、词典、触发词到句式模板与三元组输出，逐步说明中文关系抽取的实现原理与 19 类关系的原文例句。',
+    description: '一段新闻怎样被读成一张星图：从分句、词典、触发词到句式模板，每一步都留下原文坐标。',
     robots: 'index, follow',
   },
   app: {
     title: '工作台 · 文本关系抽取系统',
-    description: '输入中文或英文文本，自动识别语言，抽取带出处的实体与关系三元组，逐条查看证据句与命中路径。',
+    description: '贴一段中英文进来，让名字亮起、关系连成线；每一条三元组都能点回原文那一句。',
     robots: 'noindex, nofollow',
   },
   missing: {
@@ -1173,7 +1185,11 @@ onBeforeUnmount(() => {
   text-decoration: none;
   border-radius: var(--r);
 }
-.appbar-brand:hover .appbar-name { color: var(--accent); }
+.appbar-brand:hover .appbar-name { color: #f3bf5c; }
+
+@media (max-width: 900px) {
+  .appbar-sub { display: none; }
+}
 
 .footer {
   display: flex;
@@ -1195,15 +1211,44 @@ onBeforeUnmount(() => {
   max-width: 720px;
   margin: 0 auto;
   padding: 48px 24px;
-  background: var(--brand-paper);
+  background: transparent;
   color: var(--brand-ink);
 }
-.missing-code { font-size: 96px; line-height: 1; font-weight: 500; letter-spacing: 0; color: var(--brand-red); margin: 0; font-family: var(--font-serif); }
-.missing-title { font-size: 32px; line-height: 1.25; font-weight: 500; margin: 0; letter-spacing: 0; font-family: var(--font-serif); }
-.missing-note { font-size: 16px; line-height: 24px; color: var(--brand-ink-2); margin: 0; }
-.missing-links { display: flex; gap: 24px; margin-top: 24px; }
-.missing-links a { font-size: 14px; font-weight: 600; color: var(--brand-red); text-underline-offset: 4px; }
-.missing-links a:hover { text-decoration: underline; }
+.missing-code {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 104px;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  background: linear-gradient(120deg, #9fc0ff 0%, #f3bf5c 55%, #ff6a3d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 26px rgba(255, 106, 61, 0.28));
+}
+.missing-title { font-size: 30px; line-height: 1.3; font-weight: 500; margin: 0; letter-spacing: 0.02em; font-family: var(--font-serif); color: var(--ink); }
+.missing-note { font-size: 16px; line-height: 1.8; color: var(--brand-ink-2); margin: 0; max-width: 520px; }
+.missing-links { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.missing-links a {
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  background: rgba(148, 180, 255, 0.08);
+  transition: border-color var(--dur-color) var(--ease), color var(--dur-color) var(--ease), box-shadow var(--dur-color) var(--ease);
+}
+.missing-links a:first-child {
+  color: #1a0c06;
+  font-weight: 600;
+  border-color: transparent;
+  background: linear-gradient(120deg, #ff7a45, #f3bf5c);
+  box-shadow: 0 12px 30px -14px rgba(255, 106, 61, 0.8);
+}
+.missing-links a:hover { border-color: rgba(243, 191, 92, 0.55); box-shadow: 0 0 20px -6px rgba(243, 191, 92, 0.4); }
 
 .head-right {
   display: flex;
@@ -1267,14 +1312,14 @@ onBeforeUnmount(() => {
 .alt-title {
   font-size: 12px;
   letter-spacing: 0.04em;
-  color: #3b3a34;
+  color: var(--ink-2);
 }
 .alt-title b {
-  color: #a8322a;
+  color: var(--accent);
 }
 .alt-sub {
   font-size: 11px;
-  color: #8a8577;
+  color: var(--muted);
 }
 .alt-cards {
   display: flex;
@@ -1285,13 +1330,14 @@ onBeforeUnmount(() => {
   flex: 1 1 260px;
   min-width: 220px;
   padding: 8px 10px;
-  border: 1px solid #e3dccb;
-  border-radius: 8px;
-  background: #fffdf7;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(148, 180, 255, 0.05);
 }
 .alt-card.is-primary {
-  border-color: #d9b8a2;
-  background: #fdf6ee;
+  border-color: rgba(255, 106, 61, 0.4);
+  background: rgba(255, 106, 61, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 106, 61, 0.12);
 }
 .alt-card-top {
   display: flex;
@@ -1301,21 +1347,22 @@ onBeforeUnmount(() => {
 .alt-label {
   font-size: 12px;
   font-weight: 600;
-  color: #2f2d27;
+  color: var(--ink);
 }
 .alt-conf {
   margin-left: auto;
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #a8322a;
+  color: var(--accent);
 }
 .alt-flag {
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 999px;
-  background: #a8322a;
-  color: #fff;
+  background: linear-gradient(120deg, #ff7a45, #f3bf5c);
+  color: #1a0c06;
   font-size: 10px;
+  font-weight: 600;
 }
 .alt-rels {
   display: flex;
@@ -1325,15 +1372,15 @@ onBeforeUnmount(() => {
 }
 .alt-rel {
   padding: 2px 6px;
-  border-radius: 5px;
-  background: #f1ebdd;
-  color: #4b463c;
+  border-radius: 6px;
+  background: rgba(148, 180, 255, 0.1);
+  color: var(--ink-2);
   font-size: 11px;
 }
 .alt-note {
   margin-top: 4px;
   font-size: 10.5px;
-  color: #8a8577;
+  color: var(--muted);
 }
 
 /* ---------- 加载 / 错误 / 预览条 ---------- */
@@ -1363,7 +1410,13 @@ onBeforeUnmount(() => {
   height: 24px;
   padding: 0 12px;
   font-size: 12px;
-  background: #fff;
+  color: var(--ink);
+  background: rgba(243, 191, 92, 0.14);
+  border: 1px solid rgba(243, 191, 92, 0.35);
+}
+.strip-btn:hover {
+  background: rgba(243, 191, 92, 0.24);
+  color: #1a0c06;
 }
 
 /* ---------- 收窄后的摘要条【创新点 2】 ---------- */

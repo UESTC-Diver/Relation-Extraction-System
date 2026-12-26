@@ -3,7 +3,7 @@
     <div class="wb-head">
       <div class="panel-title">
         <span class="wb-title-label">文本输入</span>
-        <small>粘贴中文或英文文本，或上传 .txt / .pdf / .docx</small>
+        <small>贴一段文字，或递进来一个 .txt / .pdf / .docx</small>
       </div>
       <div class="wb-head-right">
         <span class="wb-count" :class="{ 'is-warn': charCount > 18000 }">
@@ -19,7 +19,7 @@
     </div>
 
     <div class="wb-samples">
-      <span class="wb-label">示例</span>
+      <span class="wb-label">试试</span>
       <button
         v-for="s in visibleSamples"
         :key="s.id"
@@ -160,10 +160,10 @@ const langOptions = [
 ]
 const languageNote = computed(() =>
   props.languageValue === 'auto'
-    ? '按正文 CJK 占比自动选引擎，结果里会标明实际用的语言'
+    ? '看汉字与拉丁字母的比例自动挑引擎，结果会写明用了哪一种'
     : props.languageValue === 'en'
-      ? '英文走 spaCy 引擎（NER + 依存句法），需模型可用'
-      : '中文走自研词典 + 触发词规则，零模型依赖',
+      ? '英文走 spaCy：认实体、拆句法，需模型在场'
+      : '中文走自研词典与触发词，不靠任何模型',
 )
 
 // 英文示例内置：后端 /api/samples 只提供中文样例，英文模式用本地一组。
@@ -191,10 +191,10 @@ const visibleSamples = computed(() =>
 
 const abilityNote = computed(() =>
   props.languageValue === 'auto'
-    ? '自动识别按正文里中文字符与拉丁字母的占比判定（阈值 0.15），不调模型、结果可复现；判定细节随抽取结果一起返回。也可以手动切到中文或 English 覆盖。'
+    ? '自动识别看汉字与拉丁字母的占比（阈值 0.15），不调模型，结果可复现；判定细节随结果一起返回。也可以手动切到中文或 English 覆盖。'
     : props.languageValue === 'en'
-      ? '英文走 spaCy 的 en_core_web_sm 模型：NER 识别实体，依存句法以动词为锚点确定主谓宾，再映射到与中文相同的 28 类关系。属于成熟的现成工具，体现工程选型判断。'
-      : '引擎为「词典 + 词法规则 + jieba 词性」的离线流水线：先分句，再按机构/地名后缀、人物上下文、职位线索识别实体，最后以触发词锚定句式模板（不含 BERT 类模型依赖），结果确定、可解释。',
+      ? '英文借 spaCy 的 en_core_web_sm：NER 认实体，依存句法以动词为锚找主谓宾，再映射到与中文相同的 28 类关系。现成工具省了词典维护，代价是模型必须在场。'
+      : '一条离线的流水线：词典 + 词法规则 + jieba 词性。先分句，再凭机构与地名后缀、人物上下文、职位线索认出实体，最后用触发词锚定句式模板。不依赖 BERT 一类模型，结果确定，也说得清。',
 )
 
 const opened = ref([])
@@ -324,12 +324,38 @@ function submit() {
 .wb-clear:hover:not(:disabled) {
   color: var(--danger);
   background: var(--brand-red-soft);
-  border-color: #e2c4be;
+  border-color: rgba(255, 106, 61, 0.4);
 }
 
 .wb-clear:disabled {
   color: var(--faint);
   cursor: default;
+}
+
+/* ---------- 示例芯片 ---------- */
+.sample-chip {
+  height: 26px;
+  padding: 0 11px;
+  font-family: inherit;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  background: rgba(148, 180, 255, 0.07);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--dur-color) var(--ease), border-color var(--dur-color) var(--ease), background var(--dur-color) var(--ease), box-shadow var(--dur-color) var(--ease);
+}
+.sample-chip:hover {
+  color: #f6d79a;
+  border-color: rgba(243, 191, 92, 0.45);
+  background: rgba(243, 191, 92, 0.1);
+}
+.sample-chip.is-active {
+  color: #f8dcab;
+  border-color: rgba(243, 191, 92, 0.6);
+  background: rgba(243, 191, 92, 0.16);
+  box-shadow: 0 0 16px -6px rgba(243, 191, 92, 0.55);
 }
 
 /* ---------- 示例 ---------- */
@@ -379,8 +405,9 @@ function submit() {
 .wb-lang-btn + .wb-lang-btn { border-left: 1px solid var(--line-strong); }
 .wb-lang-btn:hover { color: var(--ink); }
 .wb-lang-btn.is-active {
-  color: #fff;
-  background: var(--brand-red);
+  color: #1a0c06;
+  background: linear-gradient(120deg, #ff7a45, #f3bf5c);
+  font-weight: 600;
 }
 .wb-lang-note {
   min-width: 0;

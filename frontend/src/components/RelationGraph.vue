@@ -171,10 +171,10 @@ function buildOption() {
     value: n.degree,
     itemStyle: {
       color: typeColor(n.type),
-      borderColor: '#fffdf6',
+      borderColor: '#0a2044',
       borderWidth: 2,
-      shadowBlur: 10,
-      shadowColor: 'rgba(16,18,22,0.10)',
+      shadowBlur: 14,
+      shadowColor: 'rgba(0, 6, 20, 0.55)',
     },
     tooltip: { formatter: `${n.name}<br/>类型：${typeLabel(n.type)}<br/>关联关系：${n.degree} 条` },
     label: {
@@ -182,9 +182,9 @@ function buildOption() {
       position: 'bottom',
       distance: 7,
       fontSize: 11.5,
-      color: '#1e1c18',
+      color: '#e4edff',
       fontWeight: 500,
-      textBorderColor: 'rgba(255,253,246,0.95)',
+      textBorderColor: 'rgba(4,16,38,0.92)',
       textBorderWidth: 3,
     },
   }))
@@ -205,9 +205,9 @@ function buildOption() {
       position: 'middle',
       rotate: 0,
       fontSize: 10,
-      color: '#615d52',
-      backgroundColor: 'rgba(255,253,246,0.94)',
-      borderColor: 'rgba(16,18,22,0.06)',
+      color: '#a9bcdd',
+      backgroundColor: 'rgba(8,26,56,0.94)',
+      borderColor: 'rgba(148,180,255,0.22)',
       borderWidth: 1,
       padding: [1.5, 4],
       borderRadius: 3,
@@ -222,10 +222,11 @@ function buildOption() {
     animationDuration: isLarge.value ? 0 : 480,
     tooltip: {
       confine: true,
-      backgroundColor: 'rgba(32,30,25,0.94)',
-      borderWidth: 0,
-      textStyle: { color: '#f6f3ea', fontSize: 12 },
-      extraCssText: 'border-radius:8px;padding:8px 11px;box-shadow:0 10px 28px -12px rgba(0,0,0,.5);',
+      backgroundColor: 'rgba(9,28,58,0.96)',
+      borderWidth: 1,
+      borderColor: 'rgba(148,180,255,0.24)',
+      textStyle: { color: '#eef4ff', fontSize: 12 },
+      extraCssText: 'border-radius:10px;padding:8px 11px;box-shadow:0 16px 40px -14px rgba(0,4,16,.8);',
     },
     series: [
       {
@@ -295,7 +296,7 @@ function relayout() {
 /** 返回当前图谱的 PNG dataURL，无图时返回 null。供结果面板的导出菜单调用。 */
 function snapshot() {
   if (!chart || !edges.value.length) return null
-  return chart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#fffdf6' })
+  return chart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#071a38' })
 }
 
 function savePng() {
@@ -406,7 +407,7 @@ watch([layout, showEdgeLabel, mergeNodes], render)
   line-height: 1.6;
   color: var(--brand-red);
   background: var(--brand-red-soft);
-  border: 1px solid #e2c4be;
+  border: 1px solid rgba(255, 106, 61, 0.35);
   border-radius: var(--r-sm);
 }
 
@@ -465,7 +466,7 @@ watch([layout, showEdgeLabel, mergeNodes], render)
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background-color: var(--surface);
-  background-image: radial-gradient(circle at 1px 1px, #eef0f2 1px, transparent 0);
+  background-image: radial-gradient(circle at 1px 1px, rgba(148, 180, 255, 0.2) 1px, transparent 0);
   background-size: 18px 18px;
   overflow: hidden;
 }
@@ -481,7 +482,8 @@ watch([layout, showEdgeLabel, mergeNodes], render)
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(255, 253, 246, 0.86);
+  background: rgba(6, 20, 44, 0.82);
+  backdrop-filter: blur(3px);
 }
 
 /* 键盘选中的节点说明 */
@@ -493,10 +495,10 @@ watch([layout, showEdgeLabel, mergeNodes], render)
   padding: 4px 9px;
   font-size: 11.5px;
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(10, 30, 62, 0.94);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-sm);
-  box-shadow: 0 2px 8px rgba(16, 18, 22, 0.06);
+  box-shadow: 0 10px 26px -14px rgba(0, 4, 16, 0.8);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -512,8 +514,8 @@ watch([layout, showEdgeLabel, mergeNodes], render)
   padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(4px);
+  background: rgba(8, 24, 52, 0.9);
+  backdrop-filter: blur(6px);
   font-size: 11px;
   color: var(--ink-2);
 }

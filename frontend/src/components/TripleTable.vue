@@ -697,16 +697,16 @@ function exportCsv() {
   padding: 0 8px;
   font-family: inherit;
   font-size: 11.5px;
-  color: #8f2a23;
-  background: #f7e9e7;
-  border: 1px solid #e4aca7;
+  color: var(--accent);
+  background: var(--brand-red-soft);
+  border: 1px solid rgba(255, 106, 61, 0.35);
   border-radius: var(--r-sm);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .filter-chip:hover {
-  background: #eec8c4;
+  background: rgba(255, 106, 61, 0.24);
 }
 
 .tb-right {
@@ -719,9 +719,9 @@ function exportCsv() {
 
 .dirty-flag {
   font-size: 10.5px;
-  color: #b45309;
-  background: #fef3c7;
-  border: 1px solid #fcd34d;
+  color: var(--warn);
+  background: rgba(243, 191, 92, 0.14);
+  border: 1px solid rgba(243, 191, 92, 0.4);
   border-radius: var(--r-xs);
   padding: 1px 6px;
 }
@@ -862,9 +862,9 @@ function exportCsv() {
   padding: 0 5px;
   border-radius: var(--r-xs);
   font-size: 10px;
-  color: #7c3aed;
-  background: #7c3aed12;
-  border: 1px solid #7c3aed33;
+  color: #c4b0ff;
+  background: rgba(179, 136, 255, 0.14);
+  border: 1px solid rgba(179, 136, 255, 0.36);
 }
 
 .row-actions {
@@ -933,9 +933,9 @@ function exportCsv() {
 }
 
 .locate-btn:hover {
-  background: #f7e9e7;
-  border-color: #e4aca7;
-  color: #8f2a23;
+  background: var(--brand-red-soft);
+  border-color: rgba(255, 106, 61, 0.4);
+  color: var(--accent);
 }
 
 /* ---------- 展开区 ---------- */

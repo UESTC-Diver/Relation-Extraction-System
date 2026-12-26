@@ -4,6 +4,7 @@
 
     <div class="gl-space" aria-hidden="true"></div>
     <canvas ref="canvasEl" class="gl-canvas" :class="{ 'is-ready': sceneReady }" aria-hidden="true"></canvas>
+    <div class="gl-progress" aria-hidden="true"><i :style="{ transform: `scaleX(${progress})` }"></i></div>
 
     <div v-if="webglFailed" class="gl-fallback" aria-hidden="true">
       <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
@@ -64,7 +65,7 @@
 
     <main id="lp-main" class="gl-main">
       <!-- ===================== 首屏 ===================== -->
-      <section ref="heroEl" class="gl-hero" data-screen aria-labelledby="gl-title">
+      <section ref="heroEl" class="gl-hero" data-screen aria-labelledby="gl-title" @pointermove="onHeroMove">
         <div class="gl-wrap gl-hero-inner">
           <p class="gl-eyebrow reveal">
             <i aria-hidden="true"></i>电子科技大学 · UESTC<i aria-hidden="true">·</i>1956 · 成都
@@ -73,11 +74,11 @@
             从一段文字里，<br /><span class="gl-grad">看见关系。</span>
           </h1>
           <p class="gl-hero-lede reveal">
-            面向中文与英文的实体识别与关系抽取系统。8 类实体、28 类关系，每条三元组都带着证据句，能一路追回原文。
+            把一段中英文交给它：八类实体在字里亮起，二十八类关系在句间连成线。每一条线索都系着证据句，顺着它，走回原文那一行。
           </p>
           <div class="gl-hero-cta reveal">
             <a class="gl-btn gl-btn--primary" href="/app">进入工作台 <span aria-hidden="true">→</span></a>
-            <a class="gl-btn gl-btn--ghost" href="#features">看看它能做什么 <span aria-hidden="true">↓</span></a>
+            <a class="gl-btn gl-btn--ghost" href="#features">先看看它能做什么 <span aria-hidden="true">↓</span></a>
           </div>
           <ul class="gl-hero-chips reveal" aria-label="核心特性">
             <li v-for="chip in heroChips" :key="chip.label">
@@ -203,13 +204,20 @@
         </article>
       </section>
 
+      <!-- 关系名飘带：二十八类关系在章节与能力之间缓缓流过 -->
+      <div class="gl-ticker" aria-hidden="true">
+        <div class="gl-ticker-track">
+          <span v-for="(r, i) in tickerRelations" :key="i"><b>{{ r }}</b><i>·</i></span>
+        </div>
+      </div>
+
       <!-- ===================== Bento 功能矩阵 ===================== -->
       <section id="bento" class="gl-sec gl-bento-sec" data-screen aria-labelledby="gl-bento-title">
         <div class="gl-wrap">
           <header class="gl-sec-head reveal">
             <p class="gl-kicker">功能一览</p>
-            <h2 id="gl-bento-title" class="gl-h2">不止抽关系，<br />是一套能落地的工作流。</h2>
-            <p class="gl-sec-sub">从输入、抽取到核对、校正、导出，每一步都围绕「可信」做设计。</p>
+            <h2 id="gl-bento-title" class="gl-h2">抽得出关系，<br />也守得住来路。</h2>
+            <p class="gl-sec-sub">输入、抽取、核对、校正、导出——五件事，连成一条顺手的工作流。</p>
           </header>
 
           <div class="gl-bento">
@@ -231,7 +239,7 @@
             <article class="gl-bcard gl-bcard--ev reveal" @pointermove="onCardMove">
               <p class="gl-bcard-label">可解释性</p>
               <h3 class="gl-bcard-title">每条关系都能回到原文</h3>
-              <p class="gl-bcard-text">点开任意三元组，证据句高亮、触发词与模板骨架摊开，四步判定链说明它为什么被抽出来。</p>
+              <p class="gl-bcard-text">点开任意三元组，证据句亮起，触发词与模板骨架摊开，四步判定链告诉你它为什么被留下。</p>
               <div class="gl-ev-visual" aria-hidden="true">
                 <span>腾讯控股</span><i>收购</i><span>搜狗公司</span>
                 <em>证据句 · 置信度 0.77</em>
@@ -241,14 +249,14 @@
             <article class="gl-bcard gl-bcard--sm reveal" @pointermove="onCardMove">
               <p class="gl-bcard-label">双引擎</p>
               <h3 class="gl-bcard-title">中文英文，一套输出</h3>
-              <p class="gl-bcard-text">中文词典 + 触发词规则，英文 spaCy 依存句法；自动识别语言，两边字段逐项对齐。</p>
+              <p class="gl-bcard-text">中文靠词典与触发词规则，英文借 spaCy 拆句法；语言自动分辨，两边字段一一对齐。</p>
               <p class="gl-lang-badges"><span>自动识别</span><span>中文</span><span>English</span></p>
             </article>
 
             <article class="gl-bcard gl-bcard--sm reveal" @pointermove="onCardMove">
               <p class="gl-bcard-label">人工校正</p>
               <h3 class="gl-bcard-title">改得了。</h3>
-              <p class="gl-bcard-text">三元组增删改、撤销重做，实体边界与类型单独校正，保存写回历史并标注人工来源。</p>
+              <p class="gl-bcard-text">三元组可增可删可改，撤销重做随时撤回；实体边界与类型也能单独校正，保存后写回历史，并标注人工来源。</p>
               <p class="gl-key-hint"><kbd>Ctrl</kbd> + <kbd>Z</kbd><span>撤销</span></p>
             </article>
 
@@ -263,14 +271,14 @@
             <article class="gl-bcard gl-bcard--half reveal" @pointermove="onCardMove">
               <p class="gl-bcard-label">历史记录</p>
               <h3 class="gl-bcard-title">写过的东西，搜得到</h3>
-              <p class="gl-bcard-text">SQLite 持久化 + FTS5 全文检索，分页、载入复现、单条删除；示例预览不落库，只有主动抽取才入库。</p>
+              <p class="gl-bcard-text">SQLite 落盘，FTS5 全文检索；翻页、载入、复现、删除都在。示例只是预览，只有你亲手抽的那一次才入库。</p>
               <div class="gl-search-mock" aria-hidden="true"><i></i>搜「搜狗」<span>3 条记录</span></div>
             </article>
 
             <article class="gl-bcard gl-bcard--half reveal" @pointermove="onCardMove">
               <p class="gl-bcard-label">隐私与部署</p>
               <h3 class="gl-bcard-title">全程本机处理</h3>
-              <p class="gl-bcard-text">文本、规则与结果都在本机，没有云端模型调用，断网也能完整运行；单端口即可本地启动。</p>
+              <p class="gl-bcard-text">文字、规则与结果都留在本机；不调用云端模型，拔了网线也能走完全程。一个端口，本地起服务。</p>
               <p class="gl-privacy"><strong>0</strong><span>次云端调用</span><i></i><span>本机 SQLite</span></p>
             </article>
           </div>
@@ -282,8 +290,8 @@
         <div class="gl-wrap">
           <header class="gl-sec-head reveal">
             <p class="gl-kicker">可验证的评测</p>
-            <h2 id="gl-numbers-title" class="gl-h2">不是自说自话，<br />数字可以复现。</h2>
-            <p class="gl-sec-sub">评测脚本放在仓库里，一条命令就能在本机重跑，指标不靠界面展示。</p>
+            <h2 id="gl-numbers-title" class="gl-h2">说它好不算数，<br />数字摊开给你重算。</h2>
+            <p class="gl-sec-sub">评测脚本放在仓库里，一条命令就能在本机重跑；指标不靠界面上的好看。</p>
           </header>
 
           <div class="gl-stats">
@@ -305,7 +313,7 @@
           <header class="gl-sec-head reveal">
             <p class="gl-kicker">工作台</p>
             <h2 id="gl-demo-title" class="gl-h2">一个工作台，<br />四种看法。</h2>
-            <p class="gl-sec-sub">实体标注、三元组、关系图谱、统计洞察，同一份结果的四个侧面，互相联动。</p>
+            <p class="gl-sec-sub">实体高亮、三元组、关系图谱、统计洞察——同一份结果的四个侧面，点哪边，另一边都跟着转身。</p>
           </header>
 
           <div class="gl-tabs reveal" role="tablist" aria-label="工作台视图">
@@ -348,7 +356,7 @@
         <div class="gl-wrap gl-faq-grid">
           <header class="gl-sec-head reveal">
             <p class="gl-kicker">常见问题</p>
-            <h2 id="gl-faq-title" class="gl-h2">上手之前，<br />你可能想知道。</h2>
+            <h2 id="gl-faq-title" class="gl-h2">动手之前，<br />先替你问几句。</h2>
           </header>
 
           <div class="gl-faq-list reveal">
@@ -398,7 +406,7 @@
         <div class="gl-wrap gl-cta-inner reveal">
           <p class="gl-kicker">开始使用</p>
           <h2 id="gl-cta-title" class="gl-cta-title">现在，贴一段新闻试试。</h2>
-          <p class="gl-cta-sub">无需注册 · 打开即用 · 数据只保存在本机</p>
+          <p class="gl-cta-sub">无需注册 · 打开即用 · 数据只留在本机</p>
           <a class="gl-btn gl-btn--primary gl-btn--big" href="/app">进入工作台 <span aria-hidden="true">→</span></a>
         </div>
       </section>
@@ -470,32 +478,32 @@ const chapters = [
   {
     id: 'ch-entity', step: '01', kicker: '识别', demo: 'entities',
     title: '先认出谁是谁',
-    desc: '人物、组织机构、地理位置、时间、金额、产品技术、概念、属性，8 类实体逐字高亮。原文里每一个名字，都不会被当成普通文本滑过去。',
-    points: ['词典 + 词法规则 + 上下文线索', '机构名自动剥离后缀做归一', '可按类型显隐，点实体反查原文'],
+    desc: '人物、机构、地点、时间、金额、产品、概念、属性——八类实体，逐字亮起。原文里每一个名字，都不会被当作普通文字滑过去。',
+    points: ['词典、词法规则与上下文线索一起判断', '机构名剥掉后缀，再归一', '按类型显隐，点名字回到原文'],
   },
   {
     id: 'ch-relation', step: '02', kicker: '抽取', demo: 'relation',
     title: '再连出关系',
-    desc: '28 类关系覆盖 19 类商业关系与 9 类日常关系——收购、投资、任职、合作、签约，也包括喜欢、居住、亲属与属性。每条结果都带置信度与触发词。',
-    points: ['句式模板 + 触发词双向锚定', '轻量指代消解与主语链继承', '一次输出 8 类实体 / 28 类关系'],
+    desc: '二十八类关系，商业与日常各占一片：收购、投资、任职、合作，也认喜欢、居住、亲属与属性。每条结果都带着置信度和触发词。',
+    points: ['句式模板与触发词，两头锚定', '指代消解与主语链，让「它」有了名字', '八类实体、二十八类关系，一次看全'],
   },
   {
     id: 'ch-evidence', step: '03', kicker: '追溯', demo: 'evidence',
     title: '每条关系都有出处',
-    desc: '点开任意一条三元组，直接跳回证据句并高亮；命中策略、触发词、模板骨架与置信度构成全部摊开。不是黑盒打分，是可逐条核对的依据。',
-    points: ['证据句与三元组双向联动', '四步判定链解释「为什么抽出来」', '人工校正可写回历史记录'],
+    desc: '点开任意一条，视线落回证据句并亮起；命中策略、触发词、模板骨架与置信度层层摊开。答案从何而来，摊在纸上给你看。',
+    points: ['证据句与三元组，点哪边都找得到对方', '四步判定链，答一句「为什么」', '改过的结果写回历史，留下人的手迹'],
   },
   {
     id: 'ch-bilingual', step: '04', kicker: '双语', demo: 'bilingual',
     title: '中文英文，一套输出',
-    desc: '中文走自研词典与触发词规则，英文走 spaCy NER 与依存句法；两边输出完全相同的三元组 schema。自动识别语言，也可以手动覆盖。',
-    points: ['自动识别按 CJK 占比分流，结果可复现', '中英实体、关系、解释字段逐项对齐', '英文被动句方向不倒挂'],
+    desc: '中文走自研词典与触发词，英文借 spaCy 认实体、拆句法；两条路，最后落到同一套三元组。语言自动分辨，也可由你指定。',
+    points: ['按 CJK 占比分流，结果可复现', '中英的实体、关系、解释字段一一对上', '英文被动句，方向也不会倒'],
   },
   {
     id: 'ch-output', step: '05', kicker: '闭环', demo: 'export',
     title: '改得了，也带得走',
-    desc: '三元组可增删改并撤销重做，实体边界与类型能单独校正；结果可导出成六种格式，历史记录支持全文检索与一键复现。',
-    points: ['CSV 带 BOM，Excel 打开不乱码', 'GraphML / Cypher 直接进 Gephi、Neo4j', '历史记录 FTS5 检索与复现'],
+    desc: '三元组能增、能删、能改，撤销重做都在手边；实体边界与类型也可单独校正。六种格式导出，历史里搜一个词，旧记录就回来。',
+    points: ['CSV 带 BOM，Excel 打开不乱码', 'GraphML / Cypher 直进 Gephi、Neo4j', 'FTS5 全文检索，一键复现'],
   },
 ]
 
@@ -541,6 +549,7 @@ const bizRelations = [
   '毕业于', '出生于', '合作', '竞争', '供应', '签署协议', '诉讼', '发布', '隶属于',
 ]
 const dailyRelations = ['喜欢', '居住在', '创作', '亲属', '动作', '社交', '就读', '是', '属性']
+const tickerRelations = [...bizRelations, ...dailyRelations, ...bizRelations, ...dailyRelations]
 
 const stats = [
   { value: 0.955, decimals: 3, suffix: '', label: '金标准 F1', note: '22 篇 / 80 条三元组 · P 0.974 / R 0.938' },
@@ -553,32 +562,32 @@ const stats = [
 const views = [
   {
     id: 'entities', label: '实体标注', src: '/media/view-entities.png',
-    caption: '正文高亮 8 类实体，右侧清单按类型显隐，点实体反向定位原文。',
+    caption: '正文里八类实体各自亮着颜色，右侧清单可按类型显隐，点一个名字，原文跟着定位。',
     alt: '实体标注视图截图：正文彩色高亮，右侧为实体清单',
   },
   {
     id: 'triples', label: '关系三元组', src: '/media/view-triples.png',
-    caption: '按关系类型与置信度筛选，展开即见证据句与判定解释。',
+    caption: '按关系与置信度筛一筛，展开就能看见证据句和它被留下的理由。',
     alt: '三元组表格视图截图：含关系类型筛选、置信度与原文定位',
   },
   {
     id: 'graph', label: '关系图谱', src: '/media/view-graph.png',
-    caption: '力导向与环形两种布局，点节点即可下钻到对应三元组。',
+    caption: '力导向与环形，两种摆法；点一个节点，就能下钻到对应三元组。',
     alt: '关系图谱视图截图：节点与连线展示实体间关系',
   },
   {
     id: 'stats', label: '统计洞察', src: '/media/view-stats.png',
-    caption: '实体 / 关系分布、句级关系数与全库累计。',
+    caption: '实体与关系怎么分布、每句落了几条、库里的累计数。',
     alt: '统计洞察视图截图：分布卡片与句级关系数',
   },
 ]
 
 const faqs = [
-  { q: '需要联网吗？', a: '不需要。分句、实体识别与关系抽取全部在本机完成，没有云端模型调用；断网也能正常运行。' },
-  { q: '抽错了能手动改吗？', a: '可以。三元组表格里能改、能删、能新增，支持撤销重做；实体的边界与类型也能单独校正，保存后写回历史记录。' },
-  { q: '支持哪些输入？', a: '粘贴最多 20000 字的中英文文本，或上传 .txt / .md / .text / .pdf / .docx（≤ 2 MB），自动识别 UTF-8、GB18030、UTF-16 与 BIG5。' },
-  { q: '适合什么场景？', a: '中文财经与科技新闻里的显式关系、需要逐条核对出处的场景、完全离线的本地部署与演示，以及把结果导出继续处理。' },
-  { q: '数据存在哪里？', a: '只写本机的 backend/data/app.db。示例仅作预览，只有主动抽取或存入历史才会落库。' },
+  { q: '需要联网吗？', a: '不用。分句、认实体、配关系，全在本机跑完，不调用云端模型；拔了网线也能用。' },
+  { q: '抽错了能手动改吗？', a: '能。三元组可改、可删、可新增，撤销重做都留着；实体的边界与类型也能单独校正，保存后写回历史记录。' },
+  { q: '支持哪些输入？', a: '粘贴 20000 字以内的中英文，或上传 .txt / .md / .text / .pdf / .docx（2 MB 以内）。编码自动识别 UTF-8、GB18030、UTF-16 与 BIG5。' },
+  { q: '适合什么场景？', a: '读财经与科技新闻时快速列关系、需要逐条核对出处的整理工作、完全离线的演示与内网部署，或者把结果导出接着处理。' },
+  { q: '数据存在哪里？', a: '只写本机的 backend/data/app.db。示例仅作预览；你主动抽取或存入历史，它才会落盘。' },
 ]
 
 const ctaLeaves = [
@@ -595,12 +604,20 @@ const ctaLeaves = [
    ------------------------------------------------------------------ */
 const menuOpen = ref(false)
 const scrolled = ref(false)
+const progress = ref(0)
 const activeSection = ref('')
 const activeView = ref(0)
 const openFaq = ref(0)
 
 function closeMenu() { menuOpen.value = false }
 function toggleFaq(i) { openFaq.value = openFaq.value === i ? -1 : i }
+
+function onHeroMove(event) {
+  const el = event.currentTarget
+  const rect = el.getBoundingClientRect()
+  el.style.setProperty('--hx', `${((event.clientX - rect.left) / rect.width) * 100}%`)
+  el.style.setProperty('--hy', `${((event.clientY - rect.top) / rect.height) * 100}%`)
+}
 
 function onCardMove(event) {
   const el = event.currentTarget
@@ -694,6 +711,8 @@ function updateSceneState() {
 
 function onScroll() {
   scrolled.value = window.scrollY > 16
+  const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+  progress.value = Math.min(1, Math.max(0, window.scrollY / max))
   if (scrollRaf) return
   scrollRaf = requestAnimationFrame(() => {
     scrollRaf = 0
@@ -2042,11 +2061,118 @@ onBeforeUnmount(() => {
   .gl-float { display: none; }
 }
 
+
+/* ---------- 3.22.0 加一点流动的细节：进度线、跟随光、飘带、扫光 ---------- */
+.gl-progress {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 60;
+  height: 2px;
+  pointer-events: none;
+  background: rgba(148, 180, 255, 0.08);
+}
+.gl-progress i {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #3f7dff, #f3bf5c 55%, #ff6a3d);
+  box-shadow: 0 0 14px rgba(255, 106, 61, 0.75);
+  will-change: transform;
+}
+
+/* 首屏：一团跟着指针走的暖光，像手电掠过星图 */
+.gl-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(420px circle at var(--hx, 30%) var(--hy, 40%), rgba(255, 138, 99, 0.16), transparent 68%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.gl-hero:hover::after { opacity: 1; }
+
+/* 标题暖色渐变缓慢呼吸 */
+.gl-grad {
+  background-size: 220% 100% !important;
+  animation: glGradFlow 7s ease-in-out infinite;
+}
+@keyframes glGradFlow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* 主按钮：hover 时一道高光从左边扫到右边 */
+.gl-btn--primary { position: relative; overflow: hidden; }
+.gl-btn--primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-18deg);
+  transition: left 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.gl-btn--primary:hover::after { left: 130%; }
+
+/* 二十八类关系飘带 */
+.gl-ticker {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  padding: 20px 0;
+  border-top: 1px solid var(--gl-line);
+  border-bottom: 1px solid var(--gl-line);
+  background: linear-gradient(90deg, transparent, rgba(8, 28, 60, 0.55) 20%, rgba(8, 28, 60, 0.55) 80%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.gl-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: glTicker 46s linear infinite;
+}
+.gl-ticker:hover .gl-ticker-track { animation-play-state: paused; }
+.gl-ticker-track span {
+  display: inline-flex;
+  align-items: center;
+  gap: 26px;
+  padding-right: 26px;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: rgba(198, 214, 241, 0.72);
+}
+.gl-ticker-track b {
+  font-weight: 500;
+  background: linear-gradient(100deg, #c6d6f1, #f3bf5c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.gl-ticker-track i { font-style: normal; color: rgba(255, 106, 61, 0.7); }
+@keyframes glTicker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gl-float,
   .gl-cta-leaf,
   .gl-scroll-cue i,
   .gl-live-dot { animation: none; }
   .gl-btn, .gl-bcard, .gl-nav-cta { transition: none; }
+  .gl-ticker-track { animation: none; }
+  .gl-grad { animation: none; }
+  .gl-hero::after { display: none; }
+  .gl-btn--primary::after { display: none; }
 }
 </style>

@@ -262,6 +262,17 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 - **修复**：新增 `utils/entry.js` 的 `needsElementReload(pathname, epReady)`；`element-setup.js` 注册完成后置 `window.__RE_EP_READY = true`。App.vue 在站内链接拦截与 `popstate` 中判断：组件库未就绪而目标是 `/app` 时走整页跳转（`location.assign` / `location.reload`），就绪后仍保留 SPA 过渡；`/application` 等形近路径不误触发。
 - 回归：新增 `tests/entry.spec.js` 3 条（前端 18 → 21 tests）；Playwright 复测「首页 → 进入工作台」输入框存在且可输入、示例抽取 18 实体 / 9 关系、浏览器回退再前进仍可用、直接刷新 `/app` 正常、首页 ↔ 原理页 SPA 切换正常，0 JS 报错；规则与后端未改动，金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed 不变。
 
+### 3.22.0 内页夜空主题与文案润色（前端，无后端改动）
+
+- **范围**：工作台（`App.vue` 及 `TextWorkbench / EntityAnnotator / TripleTable / RelationGraph / StatsOverview / HistoryDrawer / TraceReport`）、原理页（`TheoryPage.vue`）、404 与全局样式；后端、规则与评测未动，只改展示与文案。
+- **星轨背景**：新增 `components/SpaceBackdrop.vue`（Canvas 2D，约 110–260 颗星 + 3 组椭圆轨道与巡游光点 + 5 片银杏叶，按宽度自适应、≤30fps、标签页隐藏暂停、`prefers-reduced-motion` 只绘一帧）；由 `App.vue` 在内页挂载，首页仍走 Three.js 场景。
+- **深色皮肤**：`styles.css` 的 `:root` 由纸 / 墨 / 朱换为深空蓝 `#041228` / 星尘白 `#eef4ff` / 轨道橘 `#ff6a3d` / 银杏金 `#f3bf5c`，`--tone-0..4` 全量改深；面板改半透玻璃 + 顶部一线微光，分段控件、按钮、进度条、骨架、预览条换橘金；`element-overrides.css` 重写为深色 Element Plus 映射；`--r` 提到 10px、面板 16px。
+- **图表与硬编码色**：关系图谱的节点描边 `#0a2044`、标签 `#e4edff`（深色描边）、边标签与 tooltip、空态 / 图例 / 键盘选中条与 PNG 导出底色（`#071a38`）；三元组 / 实体 / 统计 / 追踪中的浅色徽标、hover 底色与 `.alt-card` 候选卡改为半透品种；补写 `.sample-chip` 样式。
+- **原理页**：重写 `TheoryPage.vue`——吸顶玻璃导航 + `BrandMark` 与「电子科技大学 · UESTC」、渐变标题、流程 SVG 改深色卡片（`url(#tp-card)`/`url(#tp-warm)`）、例句表与引擎卡改玻璃，步骤 2 由「6 类」更正为「8 类」，关系小节标题 / 注释写明「系统 28 类，金标准覆盖 19 类商业关系」。
+- **首页增量**：滚动进度线、首屏指针跟随暖光（`--hx/--hy`）、`gl-grad` 渐变呼吸、主按钮扫光、章节后二十八类关系飘带（`gl-ticker`，reduced-motion 停走）。
+- **文案**：首页首屏 / 五章节 / Bento / 评测 / 四视图 / FAQ / CTA、工作台空状态与提示、原理页首屏与结尾统一改写为短句 + 画面感表达；功能、数字与口径未变。
+- 回归：`npm run lint` clean、`npm test` **21 passed**、`npm run build` 成功无警告；Playwright（SwiftShader WebGL）截图检查工作台空态 / 实体 / 三元组展开 / 图谱 / 统计 / 历史抽屉、原理页五段、首页首屏与飘带、404 与 390 移动端，0 JS 报错、0 横向溢出；后端 ruff clean、pytest 162 passed。
+
 ### 3.21.0 首页重写：双轨 · GINKGO ORBIT（前端，Three.js 场景）
 
 - **范围**：只重写产品首页（`LandingPage.vue`）并新增 `src/landing/orbitScene.js`；后端、规则与评测口径未动。同步把工作台（`TextWorkbench.vue`）、`App.vue` 空状态、`index.html` 与首页里过时的「19 类关系 / 6 类实体」改为「28 类关系 / 8 类实体」；`/theory` 与历史文档中「19 类金标准关系」指 gold.json 覆盖的 19 类商业关系，口径不同保持不动。

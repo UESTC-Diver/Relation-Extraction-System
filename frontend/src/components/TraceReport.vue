@@ -110,8 +110,8 @@ const toggle = (key) => { opened[key] = !opened[key] }
 .tr-step.is-warn { border-color: var(--warn); }
 .tr-step-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 11px; background: none; border: 0; text-align: left; cursor: pointer; font: inherit; }
 .tr-status { font-size: 11px; padding: 2px 6px; border-radius: var(--r-pill); background: var(--tone-2); color: var(--muted); flex: none; }
-.tr-step.is-ok .tr-status { color: var(--ok); background: #e7f3ec; }
-.tr-step.is-warn .tr-status { color: var(--warn); background: #fbf0e1; }
+.tr-step.is-ok .tr-status { color: var(--ok); background: rgba(56, 214, 176, 0.14); }
+.tr-step.is-warn .tr-status { color: var(--warn); background: rgba(243, 191, 92, 0.14); }
 .tr-step.is-error .tr-status { color: var(--danger); background: var(--red-soft); }
 .tr-step-title { font-size: 13px; font-weight: 600; color: var(--ink); flex: none; }
 .tr-step-summary { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
