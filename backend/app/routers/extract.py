@@ -60,6 +60,10 @@ class ExtractRequest(BaseModel):
     save: bool = Field(default=True, description="是否写入历史记录")
     language: str = Field(default="auto", description="语言：auto（按 CJK 占比自动选，默认）/ zh（自研规则引擎）/ en（spaCy 引擎）")
     use_user_config: bool = Field(default=True, description="是否应用已保存的通用领域词包与自定义关系配置")
+    use_llm: bool | None = Field(
+        default=None,
+        description="规则 / 模型零关系时是否用 LLM（DeepSeek）兜底；null 读环境变量 IE_LLM_FALLBACK（默认关闭）",
+    )
 
 
 class ExtractResponse(BaseModel):
@@ -263,6 +267,7 @@ def _run(
     source: str,
     language: str = "auto",
     use_user_config: bool = True,
+    use_llm: bool | None = None,
 ) -> ExtractResponse:
     text = text.strip()
     if not text:
@@ -274,7 +279,7 @@ def _run(
         raise HTTPException(status_code=400, detail=f"未知语言：{language}（仅支持 auto / zh / en）")
     try:
         kwargs = config_to_kwargs(load_user_config()) if use_user_config else {}
-        result = analyze(text, language=lang, **kwargs)
+        result = analyze(text, language=lang, use_llm=use_llm, **kwargs)
     except RuntimeError as exc:
         # 英文模型缺失时不 500，给出可操作的提示
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -292,7 +297,7 @@ def extract_text(payload: ExtractRequest) -> ExtractResponse:
     with _extract_slot():
         return _run(
             payload.text, payload.title, payload.save, "text",
-            payload.language, payload.use_user_config,
+            payload.language, payload.use_user_config, payload.use_llm,
         )
 
 
@@ -302,13 +307,14 @@ async def extract_file(
     save: bool = True,
     language: str = "auto",
     use_user_config: bool = True,
+    use_llm: bool | None = None,
 ) -> ExtractResponse:
     text, title = await _read_upload(file)
     if not _extract_slots.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="抽取任务过多，请稍后重试")
     try:
         return await run_in_threadpool(
-            _run, text, title, save, "file", language, use_user_config
+            _run, text, title, save, "file", language, use_user_config, use_llm
         )
     finally:
         _extract_slots.release()

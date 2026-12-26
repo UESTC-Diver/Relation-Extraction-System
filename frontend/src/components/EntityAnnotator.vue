@@ -98,6 +98,7 @@
                 {{ labelOf(e.type) }} · {{ e.count }} 次
                 <template v-if="e.aliases.length > 1"> · {{ e.aliases.length }} 种写法</template>
                 <template v-if="e.guessed"> · 猜测 {{ Math.round((e.confidence ?? 0.55) * 100) }}%</template>
+                <template v-if="e.ai"> · AI {{ Math.round((e.confidence ?? 0.64) * 100) }}%</template>
               </span>
             </span>
           </button>
@@ -297,6 +298,7 @@ const uniqueEntities = computed(() => {
         count: 1,
         aliases: [e.text],
         guessed: e.source === 'guess',
+        ai: e.source === 'llm',
         confidence: e.confidence ?? null,
       })
     }
@@ -306,7 +308,7 @@ const uniqueEntities = computed(() => {
 
 /** 悬停提示：类型、出现次数，以及被合并掉的其他写法。 */
 function aliasTitle(e) {
-  const base = `${labelOf(e.type)} · 出现 ${e.count} 次${e.guessed ? ' · 低置信度猜测' : ''}`
+  const base = `${labelOf(e.type)} · 出现 ${e.count} 次${e.guessed ? ' · 低置信度猜测' : ''}${e.ai ? ' · AI 兜底低置信' : ''}`
   return e.aliases.length > 1 ? `${base}｜已合并写法：${e.aliases.join('、')}` : base
 }
 

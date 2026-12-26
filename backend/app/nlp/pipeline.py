@@ -7,7 +7,7 @@ import os
 import threading
 import time
 
-from . import model_extract
+from . import llm_fallback, model_extract
 from .ambiguity import resolve_ambiguities
 from .attr import attr_extract
 from .backfill import backfill_entities
@@ -142,6 +142,7 @@ def analyze(
     domain_pack_data: dict | None = None,
     use_model: bool | None = None,
     model_mode: str | None = None,
+    use_llm: bool | None = None,
 ) -> dict:
     """对文本执行实体识别与关系抽取，返回可直接序列化的结果。
 
@@ -157,6 +158,10 @@ def analyze(
                         缺失或 transformers 不可用时自动跳过，规则结果不受影响。
     model_mode       —— "fallback"（默认，只给规则零关系的句子补关系）/
                         "union"（规则结果之外再补充模型发现的新关系）。
+    use_llm          —— 是否启用零关系句的 LLM 兜底（DeepSeek；默认读环境变量
+                        IE_LLM_FALLBACK，默认关闭）。开启后仅在规则 / 模型 /
+                        候选解读都没有产出任何关系时调用一次，结果标记为
+                        source="llm" / rule_base="llm"、低置信 0.55–0.74。
 
     注意：默认值保留 "zh"，让评测、规则实验室等内部调用维持
     原来的确定性中文链路；面向用户的抽取接口默认传 "auto" 做自动识别。
@@ -262,6 +267,17 @@ def analyze(
                 e.id = f"e{i}"
         if amb_triples:
             triples = [*triples, *amb_triples]
+
+    # 可选 LLM 兜底（默认关闭）：规则 / 模型 / 候选解读都没有关系的句子，
+    # 在 analysis_lock 之外调用，避免网络耗时阻塞其它抽取请求。
+    if not triples and llm_fallback.enabled(use_llm):
+        llm_entities, llm_triples = llm_fallback.extract(text, sentences, entities)
+        if llm_entities:
+            entities = sorted([*entities, *llm_entities], key=lambda e: e.start)
+            for i, e in enumerate(entities, start=1):
+                e.id = f"e{i}"
+        if llm_triples:
+            triples = [*triples, *llm_triples]
 
     relations = []
     for i, t in enumerate(triples, start=1):

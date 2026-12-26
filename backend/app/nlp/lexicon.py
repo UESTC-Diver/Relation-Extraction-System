@@ -446,7 +446,7 @@ RELATION_RULES: list[RelationRule] = [
     # ---- 通用日常关系（不依赖财经领域，覆盖日常文本里的基础表达） ----
     RelationRule(
         key="fond", label="喜欢", color="#ec4899",
-        head_types=("PERSON",), tail_types=("PERSON", "PRODUCT", "ORG", "LOC"),
+        head_types=("PERSON",), tail_types=("PERSON", "PRODUCT", "ORG", "LOC", "CONCEPT"),
         triggers=["喜欢", "喜爱", "爱好", "偏爱", "钟爱", "热爱", "爱吃", "爱喝",
                   "爱看", "爱玩", "爱听", "爱读", "迷恋", "迷上"],
         description="人物对人、事物或活动的喜好",

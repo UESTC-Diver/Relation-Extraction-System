@@ -55,6 +55,7 @@ _LEFT_TRAILING = (
     "应当", "必须", "需要", "准备", "打算", "希望", "想要",
     "拟", "将", "已", "曾", "也", "还", "又", "再", "均", "都", "就", "才",
     "很", "太", "挺", "真", "会", "能", "要", "想", "敢",
+    "最", "最为", "更", "更加", "较", "较为", "极", "极为", "超级",
 )
 _RIGHT_LIGHT_VERBS = set("喝吃看玩听读写买做")
 _RIGHT_TRAIL = set("的了着过地得")
@@ -142,7 +143,7 @@ def _valid_span(span: str) -> bool:
         return False
     if span in _PRONOUNS or span in STOPWORDS:
         return False
-    return all(ch not in "的了着过地得和与及并又也还都就才而但却把被给让使向从对为于以之其该本这那各每" for ch in span)
+    return all(ch not in "的了着过地得和与及并又也还都就才而但却把被给让使向从对为于以之其该本这那各每是乃系" for ch in span)
 
 
 def _clean_left(text: str, pos: int, ents: list[Entity], max_len: int = 8) -> tuple[str, int, int] | None:
@@ -183,15 +184,17 @@ def _clean_left(text: str, pos: int, ents: list[Entity], max_len: int = 8) -> tu
     while raw and raw[-1] in "的之" and len(raw) > 1:
         raw = raw[:-1]
         changed = True
-    # 「灭建国经常打他的儿子」：紧邻触发词的是领属代词「他」，不是整段动宾短语
+    # 「灭建国经常打他的儿子」：紧邻触发词的是领属代词「他」，不是整段动宾短语。
+    # 注意 raw 可能已经剥掉句尾副词（「小明最喜欢…」→ raw 只剩「小明最」再剥「最」），
+    # 起点必须按剥完后的 raw 重算，不能再用触发词 pos 倒推（否则跨度错位成「最」）。
     for p in sorted(_PERSON_PRONOUNS, key=len, reverse=True):
         if raw.endswith(p) and len(raw) > len(p):
+            start = start + len(raw) - len(p)
             raw = p
-            start = pos - len(p)
             break
     if len(raw) > 6:
+        start = start + len(raw) - 6
         raw = raw[-6:]
-        start = pos - 6
     if not _valid_span(raw):
         return None
     # 末尾剥掉「的 / 之」或副词后，结束位置要跟着收回，否则实体跨度会多吞一个字
@@ -243,6 +246,19 @@ def _infer_type(span: str, allowed: tuple[str, ...], role: str) -> str | None:
     if span in _PERSON_PRONOUNS and "PERSON" in allowed:
         return "PERSON"
     if len(allowed) == 1:
+        # 单类型规则（如 fond 头只允许 PERSON）：允许形态启发式认不出但干净的短中文名
+        # （灭霸 / 灭建国这类虚构角色），但不能把跨系词 / 副词片段硬造为人名
+        # （「吃饭是我最」既超长又含「是」）。
+        if allowed[0] == "PERSON" and not _looks_like_person(span):
+            clean_short = (
+                2 <= len(span) <= 4
+                and not any(
+                    ch in "的了着过地得和与及并又也还都就才而但却把被给让使向从对为于以之其该本这那各每是不没最更我你您他她它们"
+                    for ch in span
+                )
+            )
+            if not clean_short:
+                return None
         return allowed[0]
     if "PERSON" in allowed and _looks_like_person(span):
         return "PERSON"

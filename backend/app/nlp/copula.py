@@ -28,7 +28,7 @@ from __future__ import annotations
 import re
 
 from .entity import Entity
-from .lexicon import COMPOUND_SURNAMES, PERSON_SURNAMES, RELATION_MAP
+from .lexicon import COMPOUND_SURNAMES, KIN_TERMS, PERSON_SURNAMES, RELATION_MAP
 from .tokenizer import Sentence
 
 COPULA_SOURCE = "copula"
@@ -39,7 +39,31 @@ COPULA_REL = "is_a"
 _CLAUSE_RE = re.compile(r"[^，,；;：:]+")
 _DEF_Q_HEAD = re.compile(r"^(?:什么|啥)(?:是|叫做?|算作?)(?P<term>.+)$")
 _DEF_Q_TAIL = re.compile(r"^(?P<term>.+?)(?:是|叫做?)(?:什么|啥)$")
-_COPULA_WORD = re.compile(r"叫做|叫作|算是|属于|是")
+# 文言 / 书面系词「为 / 乃 / 系」：排除常见非系词搭配（因为 / 为了 / 认为 /
+# 作为 / 成为 / 行为 / 以为 / 视为 / 称为 / 关系·体系·联系·维系·派系 / 系列·系统
+# / 约为 / 为何 / 为此…），只把独立的系词位置交给判断句兜底。
+_COPULA_WORD = re.compile(
+    r"叫做|叫作|算是|属于|是"
+    r"|(?<![因认作成行以视称关体联系维派语谱])为(?![了何止此主准由例期人什约该新])"
+    r"|乃"
+    r"|(?<![关体联系维派语谱])系(?![列统鞋])"
+)
+# 「A 是 / 为 [who] [最]喜爱 之 / 的 B」：书面的喜好判断句，语义上等于
+# 「who 喜欢 A」。直译成 is_a(A, 我生平最喜爱之事) 既不是自然概念也丢了施事，
+# 单独抽出 fond(who, A)。
+_PREFER_RE = re.compile(
+    r"^(?P<obj>[\u4e00-\u9fffA-Za-z0-9]{2,8}?)"
+    r"(?:是|为)"
+    r"(?P<who>我|你|您|他|她|我们|你们|他们|她们|大家|自己|[\u4e00-\u9fff]{2,3}?)"
+    r"(?:生平|一生|平生|平时|向来|一直)?"
+    r"(?:最|非常|特别|十分|很|超级|最为|比较|相当|挺|太)?"
+    r"(?P<verb>喜爱|喜欢|热爱|钟爱|偏爱)"
+    r"(?:之|的)"
+    r"(?:事|物|东西|事情|活动|爱好|爱好之一|食物|人|类型|一类|事物)?$"
+)
+_PREFER_PRONOUNS = (
+    "我", "你", "您", "他", "她", "我们", "你们", "他们", "她们", "大家", "自己",
+)
 _MEASURE_RE = re.compile(
     r"^(?:一[个名位种门头只条座家所篇本辆架颗块片群套份项类代对件台部间朵棵双批支根把杯碗盘]"
     r"|每[个名位种])"
@@ -252,7 +276,51 @@ def copula_extract(
                 place(rs, re_, t, "CONCEPT")
                 continue
 
-            # ② 判断句：A 是 [量词] B / A 属于 B / A 叫做 B
+            # ①b 喜好判断句：A 是 / 为 [who] [最] 喜爱 之 / 的 B -> who 喜欢 A
+            pm = _PREFER_RE.match(clause)
+            if pm:
+                obj = pm.group("obj")
+                who = pm.group("who")
+                # 否定 / 疑问不产出喜好关系（「吃饭不是我生平最喜爱之事」）
+                if any(
+                    ch in "不没非未别"
+                    for ch in clause[pm.start("obj"):pm.start("verb")]
+                ) or clause.endswith(("吗", "呢", "？", "?")):
+                    continue
+                if who in _PREFER_PRONOUNS or _looks_person(who):
+                    who_type = "PERSON"
+                    obj_type = (
+                        "PERSON"
+                        if obj.endswith(tuple(KIN_TERMS)) or _looks_person(obj)
+                        else "CONCEPT"
+                    )
+                    os_, oe_ = clause_start + pm.start("obj"), clause_start + pm.end("obj")
+                    ws_, we_ = clause_start + pm.start("who"), clause_start + pm.end("who")
+                    head_ent = place(ws_, we_, who, who_type)
+                    tail_ent = place(os_, oe_, obj, obj_type)
+                    fond_rule = RELATION_MAP.get("fond")
+                    if (
+                        head_ent is not None
+                        and tail_ent is not None
+                        and head_ent is not tail_ent
+                        and fond_rule is not None
+                        and fond_rule.accepts(head_ent.type, tail_ent.type)
+                    ):
+                        relations.append({
+                            "head": head_ent, "tail": tail_ent, "key": "fond",
+                            "relation_label": fond_rule.label,
+                            "confidence": COPULA_CONFIDENCE,
+                            "trigger": pm.group("verb"), "rule_base": "copula",
+                            "evidence": text, "sentence_index": sent.index,
+                            "score_parts": {
+                                "base": COPULA_CONFIDENCE,
+                                "distance_penalty": 0.0, "adjust": 0.0,
+                            },
+                            "matched_template": "A 是/为 人 最喜爱 之/的 B",
+                        })
+                continue
+
+            # ② 判断句：A 是 [量词] B / A 属于 B / A 叫做 B / A 为（乃 / 系）B
             cm = _COPULA_WORD.search(clause)
             if cm is None or cm.start() == 0:
                 continue
@@ -261,6 +329,19 @@ def copula_extract(
             tail_raw = clause[cm.end():]
             head, head_start = _clean_head(head_raw)
             if not _valid_head(head):
+                continue
+            # 文言系词加严：单字头（「颇为满意」「他为我…」）、角色名头（「创始人为…」）
+            # 与带数字的释义（「约为 35 亿」）不当作判断句；介词「为」最常见
+            # （「我们为学校争光」），只放行释义型「为一种 / 一类 / 一个…」。
+            if verb in ("为", "乃", "系") and (
+                len(head) < 2
+                or (verb == "为" and (head.endswith(("人", "者", "员", "方"))
+                                      or any(ch.isdigit() for ch in tail_raw)))
+            ):
+                continue
+            if verb == "为" and not tail_raw.lstrip().startswith(
+                ("一种", "一类", "一个", "一项", "一位", "某种", "什么")
+            ):
                 continue
             tail, t_start, t_end = _clean_tail(tail_raw)
             if not _valid_tail(tail):

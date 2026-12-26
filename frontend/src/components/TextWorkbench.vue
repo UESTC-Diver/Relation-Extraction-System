@@ -50,6 +50,22 @@
       <span class="wb-lang-note">{{ languageNote }}</span>
     </div>
 
+    <div class="wb-ai">
+      <span class="wb-label">兜底</span>
+      <button
+        class="wb-ai-chip"
+        :class="{ 'is-active': useLlmValue }"
+        type="button"
+        role="switch"
+        :aria-checked="useLlmValue ? 'true' : 'false'"
+        title="仅在规则 / 模型 / 候选解读都没有产出关系时调用一次 DeepSeek；结果来源 llm、置信度 0.55–0.74，需人工核对"
+        @click="emit('update:useLlmValue', !useLlmValue)"
+      >
+        AI 兜底 {{ useLlmValue ? '开' : '关' }}
+      </button>
+      <span class="wb-ai-note">{{ useLlmValue ? '规则 0 关系时调用 DeepSeek（低置信 · 需核对）' : '默认关闭；仅对 0 关系句生效' }}</span>
+    </div>
+
     <el-input
       v-model="text"
       class="wb-textarea"
@@ -145,12 +161,13 @@ const props = defineProps({
   samples: { type: Array, default: () => [] },
   schema: { type: Object, default: () => ({}) },
   languageValue: { type: String, default: 'auto' },
+  useLlmValue: { type: Boolean, default: false },
   loading: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
   'update:modelValue', 'update:titleValue',
-  'update:languageValue', 'run', 'file', 'clear',
+  'update:languageValue', 'update:useLlmValue', 'run', 'file', 'clear',
 ])
 
 const langOptions = [
@@ -383,6 +400,43 @@ function submit() {
   background: var(--brand-red);
 }
 .wb-lang-note {
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* AI 兜底开关：默认关闭，仅在规则 0 关系时联网补充（低置信） */
+.wb-ai {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 0 9px;
+}
+.wb-ai-chip {
+  flex: none;
+  height: 26px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background var(--dur-press) var(--ease), color var(--dur-press) var(--ease), border-color var(--dur-press) var(--ease);
+}
+.wb-ai-chip:hover { color: var(--ink); }
+.wb-ai-chip.is-active {
+  color: #fff;
+  background: var(--brand-red);
+  border-color: var(--brand-red);
+}
+.wb-ai-note {
   min-width: 0;
   font-size: 10.5px;
   color: var(--muted);

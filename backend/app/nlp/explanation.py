@@ -31,9 +31,10 @@ STRATEGIES: dict[str, tuple[str, str]] = {
     "attr": ("属性句兜底", "分句没有任何已登记关系时，按「主语 + 很/真/非常 + 形容词」或「X 是 形容词 的」补出属性实体（ATTR）与 has_attr 关系"),
     "model": ("模型抽取", "微调中文 RoBERTa（marker_v1 实体标记输入）同时做实体 BIO 与实体对关系分类，置信度为模型 softmax 概率；只在规则没抽到关系的句子上补齐（或按 union 模式补充漏掉的关系）"),
     "pronoun": ("代词指代候选解读", "分句是「他的 + 亲属称谓 + 动词 + 他」，前文有多个人物候选；按候选先行词逐个代入生成解读，置信度为启发式先验（先说到的优先），不是模型概率；主结果取第一候选，其余并列在候选解读里"),
+    "llm": ("LLM 兜底", "规则 / 模型 / 候选解读都没有产出关系且开启 AI 兜底时，调用 DeepSeek 按同一套 8 实体 / 28 关系 schema 抽取；实体必须是原文逐字子串，置信度压到 0.55–0.74 低置信区间，结果未经规则校验、需人工核对"),
 }
 
-_BASE_CONF = {"pattern": 0.96, "coref": 0.90, "open": 0.55, "copula": 0.62, "attr": 0.60, "model": 0.70, "pronoun": 0.58}
+_BASE_CONF = {"pattern": 0.96, "coref": 0.90, "open": 0.55, "copula": 0.62, "attr": 0.60, "model": 0.70, "pronoun": 0.58, "llm": 0.64}
 
 
 def _type_label(key: str) -> str:

@@ -33,6 +33,7 @@ export const extractText = (text, title = '', save = true, options = {}) =>
     {
       text, title, save,
       language: options.language || 'auto',
+      ...(options.useLlm === undefined ? {} : { use_llm: !!options.useLlm }),
     },
     { signal: options.signal },
   )
@@ -41,7 +42,8 @@ export const extractFile = (file, save = true, options = {}) => {
   const form = new FormData()
   form.append('file', file)
   return http.post(
-    `/extract/file?save=${save}&language=${encodeURIComponent(options.language || 'auto')}`,
+    `/extract/file?save=${save}&language=${encodeURIComponent(options.language || 'auto')}`
+      + (options.useLlm === undefined ? '' : `&use_llm=${options.useLlm ? 'true' : 'false'}`),
     form,
     {
       headers: { 'Content-Type': 'multipart/form-data' },
