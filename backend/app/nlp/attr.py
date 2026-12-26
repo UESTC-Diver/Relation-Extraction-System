@@ -106,6 +106,8 @@ _TAIL_MODALS = ("啊", "呀", "哇", "啦", "哦", "嘛", "咯", "噢")
 _ATTR_SUFFIXES = ("了起来", "起来", "极了", "多了", "得很", "就好")
 # 主语后的副词性小词（「风也温柔」「他也很开心」），匹配形容词谓语前先剥掉
 _SUBJ_TAIL_PARTICLES = set("也都很又却就更最才只真太还")
+# 主语尾部可剥离的频度 / 强调状语（「日子大多平淡」「专注本身就很有力量」）
+_SUBJ_TAIL_WORDS = ("大多", "大都", "多半", "通常", "往往", "总是", "本身", "一直", "一向")
 # 无程度副词的形容词谓语（「夜色温柔」「生活明朗，万物可爱」）：只收封闭词表 +
 # 叠词形态，避免把「春天来了」的「来」、名词词尾误判成形容词。
 _BARE_ADJ = frozenset("""
@@ -226,6 +228,14 @@ def _clean_subject(raw: str) -> tuple[str, int, int] | None:
     s, start = _strip_time_edges(s, start)
     while len(s) > 1 and s[-1] in _SUBJ_TAIL_PARTICLES:
         s = s[:-1]
+    changed = True
+    while changed:
+        changed = False
+        for w in _SUBJ_TAIL_WORDS:
+            if s.endswith(w) and len(s) > len(w):
+                s = s[:-len(w)]
+                changed = True
+                break
     end = start + len(s)
     if not s or len(s) > 8:
         return None

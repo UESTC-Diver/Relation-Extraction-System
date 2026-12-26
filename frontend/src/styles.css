@@ -653,7 +653,7 @@ h1.u-serif, h2.u-serif, h3.u-serif {
    ============================================================ */
 .reveal { opacity: 1; transform: none; }
 html.reveal-anim .reveal { opacity: 0; transform: translateY(32px); }
-html.reveal-anim .reveal.is-in {
+html.reveal-anim .reveal[data-reveal="in"] {
   animation: revealRise var(--dur-entrance) var(--ease) var(--d, 0ms) both;
 }
 @keyframes revealRise {

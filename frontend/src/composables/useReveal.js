@@ -55,7 +55,10 @@ export function useReveal(rootSelector) {
     for (const screen of screens) {
       if (screen.done) continue
       if (screen.el.getBoundingClientRect().top >= enterLine) continue
-      for (const el of screen.items) el.classList.add('is-in')
+      // 用 data 属性而非 class：Vue 在 :class 变化时会整体覆盖 className，
+      // 把外部加上的 is-in 擦掉，导致已显现元素（看板行 / 能力项 / FAQ / 示例卡）
+      // 在点击后瞬间回到 opacity: 0 且无法复原。
+      for (const el of screen.items) el.setAttribute('data-reveal', 'in')
       screen.done = true
     }
   }

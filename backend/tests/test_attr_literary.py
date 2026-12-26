@@ -27,6 +27,11 @@ def test_bare_adjective_predicates():
         ("生活", "has_attr", "属性", "明朗", "attr"),
         ("万物", "has_attr", "属性", "可爱", "attr"),
     ]
+    # 主语尾部的频度 / 强调状语不并进实体（「日子大多平淡」「专注本身就很有力量」）
+    assert _rels("日子大多平淡，可细碎的专注本身就很有力量。") == [
+        ("日子", "has_attr", "属性", "平淡", "attr"),
+        ("专注", "has_attr", "属性", "有力量", "attr"),
+    ]
 
 
 def test_degree_adverb_and_tail_particles():

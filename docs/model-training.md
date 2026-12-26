@@ -247,6 +247,14 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 - **刷新空白**：`ensureAppReady()` 不再调用 `loadDefaultSample()`，打开 / 刷新 `/app` 时文本框、标题、结果区均为空，仅保留示例芯片供手动点击。
 - 回归：后端 pytest **162 passed**、ruff clean、金标准 F1 0.955、通用矩阵 145/145 不变；前端 `npm test` 18 passed、lint clean、`npm run build` 成功。
 
+### 3.20.0 介绍页交互修复、手风琴动效与属性主语清理（前端为主）
+
+- **根因修复（点击后消失 / 复原不了）**：`useReveal` 原本在元素上 `classList.add('is-in')`；Vue 在 `:class` 绑定（看板的 `is-open`、能力项的 `is-selected`、接口卡的 `is-done`）变化时会整体重写 `className`，把外部加的 `is-in` 擦掉。结果元素回到 `html.reveal-anim .reveal { opacity: 0 }` 的初始态、仍占位拦截点击，看起来像「点一下变慢 / 展开后收不回来」。改为 `el.setAttribute('data-reveal', 'in')`，CSS 选择器同步为 `.reveal[data-reveal="in"]`；`/app`、`/theory` 共用同一 composable，一并生效。
+- **看板与 FAQ 手风琴动画**：详情由 `v-show` 改为 `grid-template-rows: 0fr → 1fr`（340ms / 300ms）过渡，内层内容淡入上移、左侧朱线 `scaleY` 自上而下绘制、看板行背景 / 阴影颜色过渡、展开标记由「+」收成「−」；`aria-hidden` 同步切换。交互不再跳变，展开、收起、换行都保持连续。
+- **首页补充动效**：首屏红线 `scaleX` 描绘；接口示例面板 `is-running` 时朱红扫描带自上而下掠过；「处理流程」点阵分三组（散乱 / 收束 / 有序）依次上浮入场。全部只动 `transform / opacity`，`prefers-reduced-motion: reduce` 下一律关闭；`/theory` 原理页不加入额外动画，保留静态阅读节奏。
+- **规则小清理**：`attr.py` 的 `_clean_subject` 主干尾部剥除频度 / 强调状语（大多 / 大都 / 多半 / 通常 / 往往 / 总是 / 本身 / 一直 / 一向），`日子大多平淡，可细碎的专注本身就很有力量。` 从 `日子大多 —属性→ 平淡`、`专注本身 —属性→ 有力量` 修正为 `日子 —属性→ 平淡`、`专注 —属性→ 有力量`；否定 / 疑问 / 无主句守卫不变。
+- 回归：金标准 **P 0.974 / R 0.938 / F1 0.955 / Macro 0.972**、通用矩阵 **145/145**、pytest **162 passed**、ruff clean 均不变；前端 `npm test` 18 passed、lint clean、build 成功；Playwright 复测看板展开 / 收起、能力切换、FAQ 展开 / 收起、接口重跑均 0 JS 报错。
+
 ### 模型接入与语义约束
 
 - 模型位置 `backend/models/ie/{ner,rel,label_maps.json,metrics.json}`（环境变量 `IE_MODEL_DIR`

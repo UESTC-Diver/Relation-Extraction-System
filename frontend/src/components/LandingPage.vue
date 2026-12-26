@@ -78,7 +78,7 @@
            独立成屏：首屏只有标题，往下翻才看到这一屏的示例。 -->
       <section id="proof-sheet" class="lp-demo" data-screen aria-label="真实抽取示例">
         <div class="lp-frame">
-            <div class="lp-sheet reveal" :class="{ 'is-done': runState === 'done' }" data-ui>
+            <div class="lp-sheet reveal" :class="{ 'is-done': runState === 'done', 'is-running': runState === 'running' }" data-ui>
               <div class="lp-sheet-head">
                 <div>
                   <h2 class="lp-sheet-title">{{ demo.title }}</h2>
@@ -280,18 +280,32 @@
                 type="button"
                 :aria-expanded="openRow === i"
                 :aria-controls="`lp-board-detail-${i}`"
-                @click="openRow = openRow === i ? -1 : i"
+                @click="toggleRow(i)"
               >
                 <span class="lp-board-head">{{ rel.head }}</span>
                 <span class="lp-board-rel" :style="{ '--rel-color': rel.color }">{{ rel.label }}</span>
                 <span class="lp-board-tail">{{ rel.tail }}</span>
                 <span class="lp-board-conf lp-cap">{{ rel.confidence.toFixed(2) }}</span>
                 <span class="lp-board-sent lp-cap">第 {{ rel.sentence_index + 1 }} 句</span>
+                <span class="lp-board-mark" aria-hidden="true"></span>
               </button>
-              <div v-show="openRow === i" :id="`lp-board-detail-${i}`" class="lp-board-detail">
-                <p class="lp-cap">证据句</p>
-                <p class="lp-body">{{ rel.evidence }}</p>
-                <p class="lp-cap">触发词「{{ rel.trigger }}」 · 规则类型 {{ rel.key }}</p>
+              <div
+                :id="`lp-board-detail-${i}`"
+                class="lp-board-detail"
+                :class="{ 'is-open': openRow === i }"
+                :aria-hidden="openRow === i ? 'false' : 'true'"
+              >
+                <div class="lp-board-detail-inner">
+                  <div class="lp-board-detail-body">
+                    <p class="lp-cap">证据句</p>
+                    <p class="lp-body">{{ rel.evidence }}</p>
+                    <div class="lp-board-meta lp-cap">
+                      <span>触发词「{{ rel.trigger }}」</span>
+                      <span>规则类型 {{ rel.key }}</span>
+                      <span>第 {{ rel.sentence_index + 1 }} 句</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -307,16 +321,42 @@
 
           <div class="lp-diagram reveal" aria-hidden="true">
             <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid meet" role="presentation">
-              <rect
-                v-for="(d, i) in dots"
-                :key="i"
-                :x="d.x"
-                :y="d.y"
-                :width="d.w"
-                :height="d.h"
-                :fill="d.fill"
-                rx="1"
-              />
+              <g class="lp-dots lp-dots-scatter">
+                <rect
+                  v-for="(d, i) in dots.scatter"
+                  :key="`s${i}`"
+                  :x="d.x"
+                  :y="d.y"
+                  :width="d.w"
+                  :height="d.h"
+                  :fill="d.fill"
+                  rx="1"
+                />
+              </g>
+              <g class="lp-dots lp-dots-converge">
+                <rect
+                  v-for="(d, i) in dots.converge"
+                  :key="`c${i}`"
+                  :x="d.x"
+                  :y="d.y"
+                  :width="d.w"
+                  :height="d.h"
+                  :fill="d.fill"
+                  rx="1"
+                />
+              </g>
+              <g class="lp-dots lp-dots-ordered">
+                <rect
+                  v-for="(d, i) in dots.ordered"
+                  :key="`o${i}`"
+                  :x="d.x"
+                  :y="d.y"
+                  :width="d.w"
+                  :height="d.h"
+                  :fill="d.fill"
+                  rx="1"
+                />
+              </g>
             </svg>
           </div>
 
@@ -388,14 +428,21 @@
                 type="button"
                 :aria-expanded="openFaq === i"
                 :aria-controls="`lp-faq-a-${i}`"
-                @click="openFaq = openFaq === i ? -1 : i"
+                @click="toggleFaq(i)"
               >
                 <span class="lp-faq-topic lp-cap">{{ item.topic }}</span>
                 <span class="lp-faq-text">{{ item.q }}</span>
                 <span class="lp-faq-sign" aria-hidden="true">{{ openFaq === i ? '−' : '+' }}</span>
               </button>
-              <div :id="`lp-faq-a-${i}`" class="lp-faq-a" v-show="openFaq === i">
-                <p class="lp-body">{{ item.a }}</p>
+              <div
+                :id="`lp-faq-a-${i}`"
+                class="lp-faq-a"
+                :class="{ 'is-open': openFaq === i }"
+                :aria-hidden="openFaq === i ? 'false' : 'true'"
+              >
+                <div class="lp-faq-a-inner">
+                  <p class="lp-body">{{ item.a }}</p>
+                </div>
               </div>
             </div>
           </div>
@@ -617,6 +664,13 @@ const progress = ref(0)
 
 function closeMenu() { menuOpen.value = false }
 
+function toggleRow(i) {
+  openRow.value = openRow.value === i ? -1 : i
+}
+function toggleFaq(i) {
+  openFaq.value = openFaq.value === i ? -1 : i
+}
+
 /* ------------------------------------------------------------------
    滚动显现交给共用 composable：默认全部可见，只在挂载成功且未开启
    reduced-motion 时按区块进入视口逐次上浮，每个区块只播一次。
@@ -659,21 +713,23 @@ onBeforeUnmount(() => {
    原理图点阵：确定性坐标，三段密度表达散乱 → 收束 → 有序
    ------------------------------------------------------------------ */
 const dots = computed(() => {
-  const out = []
+  const scatter = []
+  const converge = []
+  const ordered = []
   for (let i = 0; i < 54; i++) {
-    out.push({ x: 10 + ((i * 37) % 360), y: 14 + ((i * 61) % 224), w: 9, h: 9, fill: '#d8d2c4' })
+    scatter.push({ x: 10 + ((i * 37) % 360), y: 14 + ((i * 61) % 224), w: 9, h: 9, fill: '#d8d2c4' })
   }
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 18; c++) {
-      out.push({ x: 420 + c * 20, y: 100 + r * 15, w: 10, h: 10, fill: '#8d887b' })
+      converge.push({ x: 420 + c * 20, y: 100 + r * 15, w: 10, h: 10, fill: '#8d887b' })
     }
   }
   for (let r = 0; r < 6; r++) {
     for (let c = 0; c < 6; c++) {
-      out.push({ x: 820 + c * 58, y: 28 + r * 38, w: 11, h: 11, fill: '#a8322a' })
+      ordered.push({ x: 820 + c * 58, y: 28 + r * 38, w: 11, h: 11, fill: '#a8322a' })
     }
   }
-  return out
+  return { scatter, converge, ordered }
 })
 </script>
 
@@ -792,7 +848,14 @@ ul { padding: 0; list-style: none; }
 /* 朱笔下划线是静态的签名细节，不做延迟绘制 */
 .lp-headline-rule {
   display: block; width: min(100%, 340px); height: 3px; margin-top: 24px;
-  background: var(--red);
+  background: var(--red); transform-origin: left center;
+}
+html.reveal-anim .lp-headline-rule {
+  animation: lpRuleDraw 720ms var(--ease) 260ms both;
+}
+@keyframes lpRuleDraw {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 .lp-hero-row {
@@ -825,6 +888,21 @@ ul { padding: 0; list-style: none; }
   scroll-margin-top: var(--nav-h);
 }
 .lp-sheet { position: relative; background: var(--brand-surface); border-radius: var(--r); overflow: hidden; }
+/* 请求接口时一道朱红扫描带自上而下掠过面板，给等待一个可见的反馈 */
+.lp-sheet::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 42%;
+  pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(168, 50, 42, 0.07) 45%, rgba(168, 50, 42, 0.12) 50%, rgba(168, 50, 42, 0.07) 55%, transparent 100%);
+  transform: translateY(-120%);
+}
+.lp-sheet.is-running::after {
+  opacity: 1;
+  animation: lpSheetScan 1.1s var(--ease-loop) infinite;
+}
+@keyframes lpSheetScan {
+  from { transform: translateY(-120%); }
+  to { transform: translateY(300%); }
+}
 .lp-sheet-head {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
   padding: 24px 32px; background: var(--paper-2);
@@ -1015,40 +1093,115 @@ ul { padding: 0; list-style: none; }
 
 /* ---------- 结果看板 ---------- */
 .lp-board { display: flex; flex-direction: column; gap: 4px; }
-.lp-board-row { background: var(--paper-2); border-radius: var(--r); overflow: hidden; transition: background var(--dur-color) var(--ease); }
-.lp-board-row.is-open { background: var(--dark); color: var(--paper); }
+.lp-board-row {
+  background: var(--paper-2); border-radius: var(--r); overflow: hidden;
+  transition: background var(--dur-color) var(--ease), box-shadow var(--dur-color) var(--ease);
+}
+.lp-board-row.is-open {
+  background: var(--dark); color: var(--paper);
+  box-shadow: 0 14px 32px rgba(30, 28, 24, 0.16);
+}
 .lp-board-btn {
+  position: relative;
   display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(100px, 0.8fr) minmax(120px, 1.2fr) 64px 80px;
   align-items: center; gap: 16px; width: 100%; min-height: 72px;
-  padding: 12px 24px; border: 0; background: transparent; color: inherit;
+  padding: 12px 56px 12px 24px; border: 0; background: transparent; color: inherit;
   text-align: left; cursor: pointer; font-size: 16px;
   transition: background var(--dur-color) var(--ease);
 }
 .lp-board-btn:hover { background: rgba(168, 50, 42, 0.06); }
 .lp-board-row.is-open .lp-board-btn:hover { background: rgba(255, 255, 255, 0.06); }
 .lp-board-head, .lp-board-tail { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 19 类关系的真实配色只做 4px 色条，文字恒用墨色：
+/* 关系配色只做 4px 色条，文字恒用墨色：
    亮绿 #10b981 配白字只有 2.5:1，实色底 + 白字在 19 个色相里无法保证可读 */
 .lp-board-rel {
   display: inline-flex; align-items: center; gap: 8px;
   width: fit-content; padding: 4px 8px 4px 6px;
   background: var(--paper-2); color: var(--ink);
   font-size: 14px; font-weight: 600; border-radius: var(--r);
+  transition: background var(--dur-color) var(--ease);
 }
 .lp-board-rel::before {
   content: ''; flex: none; width: 4px; height: 14px;
   background: var(--rel-color); border-radius: 2px;
+  transition: height var(--dur-swap) var(--ease);
 }
+.lp-board-row.is-open .lp-board-rel { background: rgba(246, 243, 234, 0.1); color: var(--paper); }
+.lp-board-row.is-open .lp-board-rel::before { height: 18px; }
 .lp-board-conf, .lp-board-sent { color: var(--muted); }
 .lp-board-row.is-open .lp-board-conf, .lp-board-row.is-open .lp-board-sent { color: rgba(246, 243, 234, 0.7); }
-.lp-board-detail { padding: 0 24px 24px; }
-.lp-board-detail .lp-body { color: var(--paper); max-width: 34em; margin: 8px 0; }
-.lp-board-detail .lp-cap { color: rgba(246, 243, 234, 0.7); }
+
+/* 展开按钮：两根细线组成「+」，展开后竖线收成「−」，只动 transform */
+.lp-board-mark {
+  position: absolute; right: 24px; top: 50%; width: 14px; height: 14px;
+  color: var(--muted); transform: translateY(-50%); pointer-events: none;
+}
+.lp-board-row.is-open .lp-board-mark { color: rgba(246, 243, 234, 0.8); }
+.lp-board-mark::before, .lp-board-mark::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  background: currentColor; border-radius: 1px;
+  transform: translate(-50%, -50%);
+  transition: transform var(--dur-swap) var(--ease), opacity var(--dur-swap) var(--ease);
+}
+.lp-board-mark::before { width: 14px; height: 1.6px; }
+.lp-board-mark::after { width: 1.6px; height: 14px; }
+.lp-board-row.is-open .lp-board-mark::after { transform: translate(-50%, -50%) scaleY(0); opacity: 0; }
+
+/* 详情高度动画：grid-template-rows 0fr → 1fr，只动布局不跳变；
+   内层内容淡入上移，左侧朱线自上而下画出，折叠时反向收回。 */
+.lp-board-detail {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows 340ms var(--ease);
+}
+.lp-board-detail.is-open { grid-template-rows: 1fr; }
+.lp-board-detail-inner { min-height: 0; overflow: hidden; }
+.lp-board-detail-body {
+  position: relative; padding: 2px 24px 24px 32px;
+  opacity: 0; transform: translateY(-10px);
+  transition: opacity 180ms var(--ease), transform 260ms var(--ease);
+}
+.lp-board-detail-body::before {
+  content: ''; position: absolute; left: 20px; top: 2px; bottom: 24px; width: 2px;
+  background: var(--red); border-radius: 1px;
+  transform: scaleY(0); transform-origin: top center;
+  transition: transform 320ms var(--ease) 40ms;
+}
+.lp-board-detail.is-open .lp-board-detail-body {
+  opacity: 1; transform: none;
+  transition-delay: 70ms;
+}
+.lp-board-detail.is-open .lp-board-detail-body::before {
+  transform: scaleY(1);
+}
+.lp-board-detail-body .lp-body { color: var(--paper); max-width: 34em; margin: 8px 0 12px; }
+.lp-board-detail-body .lp-cap { color: rgba(246, 243, 234, 0.7); }
+.lp-board-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.lp-board-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.lp-board-meta span::before {
+  content: ''; width: 4px; height: 4px; border-radius: 50%; background: var(--red);
+}
+.lp-board-detail:not(.is-open) .lp-board-detail-body { transition-delay: 0ms; }
+.lp-board-detail:not(.is-open) .lp-board-detail-body::before { transition-delay: 0ms; }
 
 /* ---------- 原理 ---------- */
 .lp-method { background: var(--paper-2); }
 .lp-diagram { padding: 32px; background: var(--brand-surface); border-radius: var(--r); }
 .lp-diagram svg { display: block; width: 100%; height: auto; }
+/* 三组点逐段入场：散乱 → 收束 → 有序，无限循环只服务这一个示意 */
+html.reveal-anim .lp-diagram .lp-dots { opacity: 0; }
+html.reveal-anim .lp-diagram[data-reveal="in"] .lp-dots-scatter {
+  animation: lpDotsIn 640ms var(--ease) 120ms both;
+}
+html.reveal-anim .lp-diagram[data-reveal="in"] .lp-dots-converge {
+  animation: lpDotsIn 640ms var(--ease) 300ms both;
+}
+html.reveal-anim .lp-diagram[data-reveal="in"] .lp-dots-ordered {
+  animation: lpDotsIn 640ms var(--ease) 480ms both;
+}
+@keyframes lpDotsIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
 .lp-method-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; margin-top: 32px; }
 .lp-method-col .lp-body { margin-top: 8px; text-wrap: pretty; }
 
@@ -1092,8 +1245,26 @@ ul { padding: 0; list-style: none; }
 }
 .lp-faq-topic { flex: none; color: var(--red); font-weight: 600; }
 .lp-faq-text { flex: 1; min-width: 0; }
-.lp-faq-sign { flex: none; color: var(--red); font-size: 20px; }
-.lp-faq-a { max-width: 34em; padding: 8px 0 4px; }
+.lp-faq-sign {
+  flex: none; color: var(--red); font-size: 20px;
+  transition: transform var(--dur-swap) var(--ease);
+}
+.lp-faq-card.is-open .lp-faq-sign { transform: rotate(180deg); }
+.lp-faq-a {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms var(--ease);
+}
+.lp-faq-card.is-open .lp-faq-a { grid-template-rows: 1fr; }
+.lp-faq-a-inner { min-height: 0; overflow: hidden; }
+.lp-faq-a .lp-body {
+  max-width: 34em; padding: 8px 0 4px;
+  opacity: 0; transform: translateY(-6px);
+  transition: opacity 160ms var(--ease), transform 220ms var(--ease);
+}
+.lp-faq-card.is-open .lp-faq-a .lp-body {
+  opacity: 1; transform: none;
+  transition-delay: 60ms;
+}
 
 /* ---------- 结尾 CTA ---------- */
 .lp-final { display: block; background: var(--red); color: #fff; transition: background var(--dur-color) var(--ease); }
@@ -1191,7 +1362,8 @@ ul { padding: 0; list-style: none; }
   .lp-cap-panel { position: static; min-height: 240px; padding: 24px; }
   .lp-cap-item { padding: 12px 8px; }
   .lp-cap-name { font-size: 24px; }
-  .lp-board-btn { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr); gap: 8px; padding: 12px; font-size: 14px; }
+  .lp-board-btn { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr); gap: 8px; padding: 12px 40px 12px 12px; font-size: 14px; }
+  .lp-board-mark { right: 14px; }
   .lp-board-conf { display: none; }
   .lp-method-cols { grid-template-columns: 1fr; gap: 24px; }
   .lp-diagram { padding: 16px; }
