@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "note": "通用日常句式测试集：A 完整陈述句 / B 句式变体 / C 多分句长句 / D 不完整片段 / E 属性与判断句 / F 负例；含 27 类关系与系词/属性兜底。",
+  "version": "1.1.0",
+  "note": "通用日常句式测试集：A 完整陈述句 / B 句式变体 / C 多分句长句 / D 不完整片段 / E 属性与判断句 / F 负例；含 28 类关系与系词/属性兜底，3.14.0 起含口语语气词属性句长尾用例。",
   "cases": [
     {
       "id": "G01",
@@ -2787,6 +2787,313 @@
       "category": "F 负例",
       "title": "形容词谓语（无程度副词）",
       "text": "他的脸红了",
+      "entities": [],
+      "relations": [],
+      "expect_empty": true
+    },
+    {
+      "id": "E14",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：定语中心语 + 真 + 啊",
+      "text": "丽江的树真美啊",
+      "entities": [
+        [
+          "树",
+          "CONCEPT"
+        ],
+        [
+          "美",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "树",
+          "has_attr",
+          "美"
+        ]
+      ]
+    },
+    {
+      "id": "E15",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：指示量词 + 真 + 呀",
+      "text": "这朵花真漂亮呀",
+      "entities": [
+        [
+          "花",
+          "CONCEPT"
+        ],
+        [
+          "漂亮",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "花",
+          "has_attr",
+          "漂亮"
+        ]
+      ]
+    },
+    {
+      "id": "E16",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：时间 + 天气 + 真 + 啊",
+      "text": "今天天气真好啊",
+      "entities": [
+        [
+          "天气",
+          "CONCEPT"
+        ],
+        [
+          "好",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "天气",
+          "has_attr",
+          "好"
+        ]
+      ]
+    },
+    {
+      "id": "E17",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：定语 + 风景 + 真 + 呀",
+      "text": "西湖的风景真美呀",
+      "entities": [
+        [
+          "风景",
+          "CONCEPT"
+        ],
+        [
+          "美",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "风景",
+          "has_attr",
+          "美"
+        ]
+      ]
+    },
+    {
+      "id": "E18",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：定语 + 非常 + 哦",
+      "text": "小明的房间非常干净哦",
+      "entities": [
+        [
+          "房间",
+          "CONCEPT"
+        ],
+        [
+          "干净",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "房间",
+          "has_attr",
+          "干净"
+        ]
+      ]
+    },
+    {
+      "id": "E19",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：这里 + 空气 + 真 + 啊",
+      "text": "这里的空气真新鲜啊",
+      "entities": [
+        [
+          "空气",
+          "CONCEPT"
+        ],
+        [
+          "新鲜",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "空气",
+          "has_attr",
+          "新鲜"
+        ]
+      ]
+    },
+    {
+      "id": "E20",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：指示量词 + 小猫 + 真 + 呀",
+      "text": "这只小猫真可爱呀",
+      "entities": [
+        [
+          "小猫",
+          "CONCEPT"
+        ],
+        [
+          "可爱",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "小猫",
+          "has_attr",
+          "可爱"
+        ]
+      ]
+    },
+    {
+      "id": "E21",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：又…又… + 啊",
+      "text": "这个西瓜又大又甜啊",
+      "entities": [
+        [
+          "西瓜",
+          "CONCEPT"
+        ],
+        [
+          "大",
+          "ATTR"
+        ],
+        [
+          "甜",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "西瓜",
+          "has_attr",
+          "大"
+        ],
+        [
+          "西瓜",
+          "has_attr",
+          "甜"
+        ]
+      ]
+    },
+    {
+      "id": "E22",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：是…的 + 呀",
+      "text": "香蕉是黄色的呀",
+      "entities": [
+        [
+          "香蕉",
+          "CONCEPT"
+        ],
+        [
+          "黄色",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "香蕉",
+          "has_attr",
+          "黄色"
+        ]
+      ]
+    },
+    {
+      "id": "E23",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：人物 + 时间 + 真 + 呀",
+      "text": "小明今天真开心呀",
+      "entities": [
+        [
+          "小明",
+          "PERSON"
+        ],
+        [
+          "开心",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "小明",
+          "has_attr",
+          "开心"
+        ]
+      ]
+    },
+    {
+      "id": "E24",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：地名定语 + 单字中心语 + 啊",
+      "text": "昆明的花真美啊",
+      "entities": [
+        [
+          "昆明",
+          "LOC"
+        ],
+        [
+          "花",
+          "CONCEPT"
+        ],
+        [
+          "美",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "花",
+          "has_attr",
+          "美"
+        ]
+      ]
+    },
+    {
+      "id": "E25",
+      "category": "E 属性与判断句",
+      "title": "口语属性句：三字形容词 + 真 + 啊",
+      "text": "这本书真有意思啊",
+      "entities": [
+        [
+          "书",
+          "CONCEPT"
+        ],
+        [
+          "有意思",
+          "ATTR"
+        ]
+      ],
+      "relations": [
+        [
+          "书",
+          "has_attr",
+          "有意思"
+        ]
+      ]
+    },
+    {
+      "id": "F15",
+      "category": "F 负例",
+      "title": "口语疑问句（真…吗）",
+      "text": "丽江的树真美吗",
+      "entities": [],
+      "relations": [],
+      "expect_empty": true
+    },
+    {
+      "id": "F16",
+      "category": "F 负例",
+      "title": "口语否定句（不…啊）",
+      "text": "丽江的树不美啊",
       "entities": [],
       "relations": [],
       "expect_empty": true

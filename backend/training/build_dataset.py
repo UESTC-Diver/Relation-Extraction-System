@@ -6,6 +6,7 @@
     training/open/cluener_train.jsonl / cluener_dev.jsonl
     training/open/msra_train.jsonl / msra_test.jsonl
     training/labels.jsonl          （DeepSeek 预标，source=generated/keyed/topic/failure）
+    training/template_rows.jsonl   （句型模板合成，source=template/template_neg）
 输出（training/kaggle_data/）：
     ner_train.jsonl / ner_dev.jsonl   句子 + 实体 span
     rel_train.jsonl / rel_dev.jsonl   实体对 + 关系 key（负例 label=NONE）
@@ -31,6 +32,7 @@ TRAIN_DIR = BASE / "training"
 OPEN_DIR = TRAIN_DIR / "open"
 OUT_DIR = TRAIN_DIR / "kaggle_data"
 LABELS_PATH = TRAIN_DIR / "labels.jsonl"
+TEMPLATE_PATH = TRAIN_DIR / "template_rows.jsonl"
 
 SEED = 42
 # 单关系最多保留多少条正样本（防止 action/author/kin 三家独大）
@@ -46,8 +48,10 @@ REL_LABELS = {r.key: r.label for r in RELATION_RULES}
 REL_SPEC = {r.key: r for r in RELATION_RULES}
 # 与推理端 model_extract._TYPE_COMPAT 一致：只有类型组合被某个关系允许的实体对才会进分类器
 TYPE_COMPAT = {(h, t) for r in RELATION_RULES for h in r.head_types for t in r.tail_types}
-# 可进入训练/验证的合成数据来源（labels.jsonl 里的 source 字段）
-SYN_SOURCES = {"generated", "keyed", "topic", "neg"}
+# 可进入训练/验证的合成数据来源（labels.jsonl / template_rows.jsonl 里的 source 字段）
+SYN_SOURCES = {"generated", "keyed", "topic", "neg", "template", "template_neg"}
+# 边界负例来源：关系清空、全部类型兼容实体对都标 NONE
+NEG_SOURCES = {"neg", "template_neg"}
 # 验证集里 MSRA 官方 test 最多取多少句（控制每轮 dev 评估耗时）
 MSRA_DEV_SAMPLE = 1000
 
@@ -200,7 +204,9 @@ def main() -> None:
 
     syn_ner: list[dict] = []
     syn_rel_all: list[dict] = []
-    for r in load_jsonl(LABELS_PATH):
+    syn_inputs = load_jsonl(LABELS_PATH) + load_jsonl(TEMPLATE_PATH)
+    tmpl_rel = tmpl_neg = 0
+    for r in syn_inputs:
         if not r.get("ok") or r.get("source") not in SYN_SOURCES:
             continue
         if _is_eval_text(r.get("text", "")):
@@ -209,12 +215,16 @@ def main() -> None:
         if not ents:
             continue
         src = str(r.get("source") or "syn")
-        # 负例/边界句（neg）由构造保证「按本项目口径不抽关系」，预标模型给的动作/属性关系
+        if src == "template":
+            tmpl_rel += 1
+        elif src == "template_neg":
+            tmpl_neg += 1
+        # 负例/边界句由构造保证「按本项目口径不抽关系」，预标模型给的动作/属性关系
         # 一律清空，只保留实体；这些句子在关系任务里提供 NONE 负样本。
-        rels = [] if src == "neg" else list(r.get("relations") or [])
+        rels = [] if src in NEG_SOURCES else list(r.get("relations") or [])
         row = {"id": r.get("id", ""), "text": r["text"], "entities": ents, "source": src}
         syn_ner.append(row)
-        if rels or src == "neg":
+        if rels or src in NEG_SOURCES:
             syn_rel_all.append({**row, "relations": rels})
     syn_ner = _dedupe(syn_ner)
     syn_rel_all = _dedupe(syn_rel_all)
@@ -246,7 +256,7 @@ def main() -> None:
                 continue
             ents = _norm_ents(r.get("entities", []))
             out.extend(pair_rows(r.get("id", ""), r["text"], ents, r.get("relations", []),
-                                 rng, all_compat_neg=(r.get("source") == "neg")))
+                                 rng, all_compat_neg=(r.get("source") in NEG_SOURCES)))
         return out
 
     rel_train = cap_positives(expand(duie_rel_tr + syn_rel_tr), rng)
@@ -278,6 +288,7 @@ def main() -> None:
             "cluener_train": len(clu_train), "cluener_dev": len(clu_dev),
             "msra_train": len(msra_train), "msra_dev_used": len(msra_dev),
             "synthetic_ner": len(syn_ner), "synthetic_rel_sents": len(syn_rel_all),
+            "template_rel_sents": tmpl_rel, "template_neg_sents": tmpl_neg,
         },
     }
     (OUT_DIR / "stats.json").write_text(

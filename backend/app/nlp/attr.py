@@ -84,6 +84,16 @@ _BAD_ADJ_CHARS = set("不没吗呢吧啊呀哦啦了吗的了着过是在和与�
 _BAD_ADJ_EXACT = {"很", "太", "真", "非常", "特别", "比较", "相当", "十分"}
 _ORG_ENDS = ("公司", "集团", "大学", "学院", "银行", "医院", "学校", "政府", "协会", "组织", "团队", "部门")
 _LOC_ENDS = ("省", "市", "区", "县", "镇", "村", "州", "国", "山", "河", "湖", "海", "岛")
+# 口语感叹句句末语气词：「丽江的树真美啊」「今天天气真好呀」。只剥句末，
+# 不动句中的语气词；「吗 / 呢 / 吧」仍按疑问 / 存疑句在下面整句跳过。
+_TAIL_MODALS = ("啊", "呀", "哇", "啦", "哦", "嘛", "咯", "噢")
+
+
+def _strip_tail_modals(s: str) -> str:
+    """去掉句末语气词（可叠用，如「啦～～」里的「啦」），保留前面的实词。"""
+    while s and s[-1] in _TAIL_MODALS and len(s) > 2:
+        s = s[:-1]
+    return s
 
 
 def _clauses(text: str):
@@ -287,11 +297,14 @@ def attr_extract(
                 continue
             if any(ch in clause for ch in "把被得"):
                 continue
+            # 口语感叹句先剥句末语气词：「丽江的树真美啊」→「丽江的树真美」；
+            # 只削尾，匹配偏移仍与 clause 对齐。
+            core = _strip_tail_modals(clause)
 
             hit_subj: tuple[str, int, int] | None = None
             adjs: list[tuple[str, int, int]] = []
             trigger = ""
-            m = _ATTR_YOU_RE.match(clause)
+            m = _ATTR_YOU_RE.match(core)
             if m:
                 hit_subj = _clean_subject(m.group("subj"))
                 for g in ("a1", "a2"):
@@ -300,7 +313,7 @@ def attr_extract(
                         adjs.append((a, m.start(g), m.end(g)))
                 trigger = "又…又…"
             if not adjs:
-                m = _ATTR_SHIDE_RE.match(clause)
+                m = _ATTR_SHIDE_RE.match(core)
                 if m:
                     hit_subj = _clean_subject(m.group("subj"))
                     a = m.group("adj")
@@ -308,7 +321,7 @@ def attr_extract(
                         adjs.append((a, m.start("adj"), m.end("adj")))
                     trigger = "是…的"
             if not adjs:
-                m = _ATTR_ADV_RE.match(clause)
+                m = _ATTR_ADV_RE.match(core)
                 if m:
                     hit_subj = _clean_subject(m.group("subj"))
                     a = m.group("adj")
