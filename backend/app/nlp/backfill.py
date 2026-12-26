@@ -106,6 +106,29 @@ _FWD_SOCIAL_RE = re.compile(
     r"(?:是|为)(?P<b>[\u4e00-\u9fff]{2,4})"
 )
 # 「小明在清华大学读书」「小明在腾讯工作」
+# 「A 是 [who] [最] 喜欢 之 / 的 B」：书面的喜好判断句，语序是「被喜欢的东西
+# 在前、喜欢的人在后」，交给 copula 的 _PREFER_RE 处理（who 喜欢 A）。
+# 若让回填按触发词两侧就近抓，会把「是」后面的 who 误当被喜欢的人，再把尾侧
+# 的类属名词（英雄 / 老师 / 水果）误当尾实体，抽出「我 喜欢 英雄」这类颠倒
+# 关系；所以触发词落在这类结构里时跳过回填，整句留给 copula 判句。
+_CLEFT_PREFERENCE_RE = re.compile(
+    r"(?:是|为)"
+    r"(?:我|你|您|他|她|我们|你们|他们|她们|大家|自己|[\u4e00-\u9fff]{2,3})"
+    r"(?:生平|一生|平生|平时|向来|一直)?"
+    r"(?:最|非常|特别|十分|很|超级|最为|比较|相当|挺|太)?"
+    r"(?:喜爱|喜欢|热爱|钟爱|偏爱)"
+    r"(?:之|的)"
+)
+
+
+def _in_cleft_preference(text: str, ts: int, te: int) -> bool:
+    """触发词是否落在「A 是 [who] 最 喜欢 的 B」这类倒装喜好判断句里。"""
+    for m in _CLEFT_PREFERENCE_RE.finditer(text):
+        if m.start() <= ts and te <= m.end():
+            return True
+    return False
+
+
 _SCHOOL_WORK_RE = re.compile(
     r"(?P<who>[\u4e00-\u9fff]{2,4}?)在"
     r"(?P<place>[\u4e00-\u9fffA-Za-z0-9]{2,12}?)"
@@ -361,6 +384,10 @@ def backfill_entities(
     if social_rule is not None:
         for regex in (_PAIR_SOCIAL_RE, _REV_SOCIAL_RE, _FWD_SOCIAL_RE):
             for m in regex.finditer(text):
+                # 「小明是我最喜欢的老师」里的「我最喜欢」不是称谓对象，跳过整段，
+                # 交给 copula 的喜好判断句处理
+                if _CLEFT_PREFERENCE_RE.search(m.group(0)):
+                    continue
                 for group in ("a", "b"):
                     s0, s1 = m.span(group)
                     span = m.group(group)
@@ -391,6 +418,10 @@ def backfill_entities(
     for ts, te, rules in occurrences:
         # 触发词落在已有实体内部（如「腾讯控股」里的「控股」）时跳过
         if any(e.start <= ts and te <= e.end for e in occupied):
+            continue
+        # 「猪猪侠是我最喜欢的英雄」：语序倒装，整句交给 copula 的喜好判断句，
+        # 不按触发词左右回填（否则会把「我」当喜欢的人、「英雄」当被喜欢的物）
+        if _in_cleft_preference(text, ts, te):
             continue
         for rule in rules:
             if not getattr(rule, "backfill", False):

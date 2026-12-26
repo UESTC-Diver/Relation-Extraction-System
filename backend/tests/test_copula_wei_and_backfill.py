@@ -74,3 +74,29 @@ def test_backfill_strips_degree_adverb_and_keeps_span_aligned():
 
     # 净短虚构人名仍可由回填产生（不能被「拒造假人名」误伤）
     assert ("灭霸", "kin", "灭建国") in _rels("灭霸的爸爸是灭建国")
+
+
+def test_cleft_preference_does_not_backfill_reversed_pair():
+    """3.23.4：「猪猪侠是我最喜欢的英雄」曾抽成 我-喜欢-英雄（语序倒装）。
+
+    「A 是 [who] 最 喜欢 的 B」的语义是 who 喜欢 A：A 必须是被喜欢的对象，
+    不能把 who 连同程度副词回填成尾实体，也不能把 B（类属名词）当尾实体。
+    """
+    for text, obj, obj_type in (
+        ("猪猪侠是我最喜欢的英雄", "猪猪侠", "PERSON"),
+        ("小明是我最喜欢的老师", "小明", "PERSON"),
+        ("苹果是我最喜欢的水果", "苹果", None),
+        ("《西游记》是我最喜欢的小说", "西游记", "PRODUCT"),
+    ):
+        result = analyze(text)
+        rels = _rels(text)
+        assert ("我", "fond", obj) in rels, (text, rels)
+        assert all(a != "我" or b != "英雄" for a, _, b in rels), (text, rels)
+        ents = {e["text"]: e for e in result["entities"]}
+        assert obj in ents and "我最喜欢" not in ents, (text, ents)
+        if obj_type:
+            assert ents[obj]["type"] == obj_type, (text, ents[obj])
+        for ent in result["entities"]:
+            assert text[ent["start"]:ent["end"]] == ent["text"], ent
+    # 非倒装句仍按触发词回填
+    assert ("猪猪侠", "fond", "棒棒糖") in _rels("猪猪侠喜欢棒棒糖")

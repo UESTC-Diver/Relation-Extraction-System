@@ -52,14 +52,15 @@ _COPULA_WORD = re.compile(
 # 「who 喜欢 A」。直译成 is_a(A, 我生平最喜爱之事) 既不是自然概念也丢了施事，
 # 单独抽出 fond(who, A)。
 _PREFER_RE = re.compile(
-    r"^(?P<obj>[\u4e00-\u9fffA-Za-z0-9]{2,8}?)"
+    r'^(?P<obj>[《“"‘]?[\u4e00-\u9fffA-Za-z0-9]{2,8}?[》”"’]?)'
     r"(?:是|为)"
     r"(?P<who>我|你|您|他|她|我们|你们|他们|她们|大家|自己|[\u4e00-\u9fff]{2,3}?)"
     r"(?:生平|一生|平生|平时|向来|一直)?"
     r"(?:最|非常|特别|十分|很|超级|最为|比较|相当|挺|太)?"
     r"(?P<verb>喜爱|喜欢|热爱|钟爱|偏爱)"
     r"(?:之|的)"
-    r"(?:事|物|东西|事情|活动|爱好|爱好之一|食物|人|类型|一类|事物)?$"
+    r"(?:事|物|东西|事情|活动|爱好|爱好之一|食物|人|类型|一类|事物"
+    r"|[\u4e00-\u9fffA-Za-z0-9]{1,4})?$"
 )
 _PREFER_PRONOUNS = (
     "我", "你", "您", "他", "她", "我们", "你们", "他们", "她们", "大家", "自己",
@@ -80,6 +81,9 @@ _HEAD_ADV_WORDS = (
 _HEAD_ADV_CHARS = "也就还又再却并可才只更最都"
 _PRONOUNS = {"我", "你", "您", "他", "她", "我们", "你们", "他们", "她们", "大家", "人们", "自己"}
 _HEAD_SKIP = {"这", "那", "其", "此", "该", "本", "它", "谁", "什么", "啥", "哪里", "哪儿", "哪"}
+_DEMONSTRATIVES = {
+    "这个", "那个", "这些", "那些", "这样", "那样", "这种", "那种", "这里", "那里",
+}
 _TAIL_TRAIL = "了呢吧啊呀嘛哦啦"
 _TAIL_BAD_CHARS = set("的了着过吗呢吧啊呀嘛哦啦？?！!。，,；;：:、（）()“”\"'")
 _TAIL_BAD_PREFIX = (
@@ -279,8 +283,14 @@ def copula_extract(
             # ①b 喜好判断句：A 是 / 为 [who] [最] 喜爱 之 / 的 B -> who 喜欢 A
             pm = _PREFER_RE.match(clause)
             if pm:
-                obj = pm.group("obj")
+                raw_obj = pm.group("obj")
+                obj_lead = 1 if raw_obj[0] in "《“\"'‘" else 0
+                obj_trail = 1 if raw_obj[-1] in "》”\"'’" else 0
+                obj = raw_obj[obj_lead:len(raw_obj) - obj_trail]
                 who = pm.group("who")
+                # 「这个 / 那个」这类指代词不是被喜欢的对象
+                if obj in _DEMONSTRATIVES or obj in _HEAD_SKIP or obj in _PRONOUNS:
+                    continue
                 # 否定 / 疑问不产出喜好关系（「吃饭不是我生平最喜爱之事」）
                 if any(
                     ch in "不没非未别"
@@ -294,7 +304,8 @@ def copula_extract(
                         if obj.endswith(tuple(KIN_TERMS)) or _looks_person(obj)
                         else "CONCEPT"
                     )
-                    os_, oe_ = clause_start + pm.start("obj"), clause_start + pm.end("obj")
+                    os_ = clause_start + pm.start("obj") + obj_lead
+                    oe_ = clause_start + pm.end("obj") - obj_trail
                     ws_, we_ = clause_start + pm.start("who"), clause_start + pm.end("who")
                     head_ent = place(ws_, we_, who, who_type)
                     tail_ent = place(os_, oe_, obj, obj_type)

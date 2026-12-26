@@ -262,6 +262,13 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 - **修复**：新增 `utils/entry.js` 的 `needsElementReload(pathname, epReady)`；`element-setup.js` 注册完成后置 `window.__RE_EP_READY = true`。App.vue 在站内链接拦截与 `popstate` 中判断：组件库未就绪而目标是 `/app` 时走整页跳转（`location.assign` / `location.reload`），就绪后仍保留 SPA 过渡；`/application` 等形近路径不误触发。
 - 回归：新增 `tests/entry.spec.js` 3 条（前端 18 → 21 tests）；Playwright 复测「首页 → 进入工作台」输入框存在且可输入、示例抽取 18 实体 / 9 关系、浏览器回退再前进仍可用、直接刷新 `/app` 正常、首页 ↔ 原理页 SPA 切换正常，0 JS 报错；规则与后端未改动，金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed 不变。
 
+### 3.23.4 倒装喜好句修复与测试资产（后端规则 + 文档）
+
+- **范围**：`app/nlp/backfill.py`（`_CLEFT_PREFERENCE_RE` 与跳过逻辑）、`app/nlp/copula.py`（`_PREFER_RE` 尾部名词范围、书名号 / 引号、指代词排除）、`tests/test_copula_wei_and_backfill.py`（新增 1 条回归，4 句正例 + 非倒装对照）；新增 `测试文档/实际测试.docx` 与 `测试文档/上传样例/` 五份文件。前端未改，只升 `VERSION`。
+- **根因**：「A 是 [who] 最 喜欢 的 B」语序倒装（被喜欢的对象在「是」前、喜欢的人在「是」后）。旧逻辑按触发词左右就近回填，把「是我最」剥成代词「我」、把尾部「英雄 / 老师 / 水果」当尾实体，产出 `我 —喜欢→ 英雄` 或假人名「我最喜欢」。
+- **修复**：`backfill.py` 识别「是 [who] [最] 喜欢 之 / 的」结构并跳过触发词回填；社交称谓模板对同类片段同样跳过；整句交给 `copula.py` 的 `_PREFER_RE`，其尾部允许 1–4 字类属名词（英雄 / 老师 / 水果 / 小说），支持《》/ 引号对象，排除「这个 / 那个」等指代对象。输出 `猪猪侠(PERSON)`、`我(PERSON)` + `我 —喜欢→ 猪猪侠`（fond, copula 0.62）。
+- **回归**：pytest **163 passed**、ruff clean；金标准 F1 0.955 / Macro 0.972、通用集 145/145 均不变；`/api/extract` 实测修复句与 4 句同类句，跨度均与原文对齐；五个上传样例经 `/api/extract/file` 全部 200（实体 239–394 / 关系 18–103）。
+
 ### 3.23.3 转场、按键与输入手感打磨（前端，无后端改动）
 
 - **范围**：`LandingPage.vue`（标题去句号、按钮按压）、`App.vue`（`handoffTo` 整页交接、`page` 过渡 + `mode=out-in`、`is-arriving`）、`styles.css`（转场类、选区、`.btn-quiet/.btn-icon` 按压）、`element-overrides.css`（按钮按压、聚焦外环）、`TextWorkbench.vue`（`is-typing` 呼吸光与计数变色）、`TheoryPage.vue`（CTA 按压）。后端只改 `VERSION`。
