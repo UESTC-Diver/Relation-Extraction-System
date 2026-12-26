@@ -239,6 +239,14 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 - 实测：散文句不传任何开关 → `你 —action(想要)→ 稳定 / 光亮`（source=llm，0.6）；`use_llm:false` → 0 输出；
   规则已出关系的句子不调用；金标准 **F1 0.955 / Macro 0.972**、通用矩阵 **145/145** 不变，`pytest` **162 passed**。
 
+### 3.19.0 界面精简与异常输入自动分步追踪（仅前端，不改规则与评测）
+
+- **隐藏 AI 兜底开关**：`TextWorkbench.vue` 移除「AI 兜底 开 / 关」按钮与提示行；`App.vue` 仍以 `useLlm = ref(true)` 随请求发送，零关系句默认继续自动调用 DeepSeek（低置信 0.55–0.74），可关闭方式保留在接口 `use_llm:false` / 服务端 `IE_LLM_FALLBACK=0`。
+- **移除领域配置**：删除「领域配置」按钮、`UserConfigDrawer.vue` 与前端 `getUserConfig / saveUserConfig / getDomainPacks` 调用；后端 `/api/user-config` 等接口保留兼容，界面不再暴露。
+- **异常输入自动追踪**：新增 `TraceReport.vue`（`TraceDrawer.vue` 复用同一渲染）；当抽取结果 `relations.length === 0`（含 0 实体）时，`App.vue` 自动调用 `/api/trace` 并在结果区顶部直接内嵌分步追踪，高亮 `error` 断点步骤、默认展开失败步骤，展示每步摘要与中间结果；点「收起」可折叠，有结果时仍可手动打开抽屉。
+- **刷新空白**：`ensureAppReady()` 不再调用 `loadDefaultSample()`，打开 / 刷新 `/app` 时文本框、标题、结果区均为空，仅保留示例芯片供手动点击。
+- 回归：后端 pytest **162 passed**、ruff clean、金标准 F1 0.955、通用矩阵 145/145 不变；前端 `npm test` 18 passed、lint clean、`npm run build` 成功。
+
 ### 模型接入与语义约束
 
 - 模型位置 `backend/models/ie/{ner,rel,label_maps.json,metrics.json}`（环境变量 `IE_MODEL_DIR`

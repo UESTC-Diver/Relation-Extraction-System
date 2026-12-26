@@ -59,10 +59,6 @@ export const traceText = (text, options = {}) =>
     { signal: options.signal },
   )
 
-export const getUserConfig = () => http.get('/user-config')
-export const saveUserConfig = (config) => http.put('/user-config', config)
-export const getDomainPacks = () => http.get('/domain-packs')
-
 export const getSamples = () => http.get('/samples')
 
 export const getSchema = () => http.get('/schema')

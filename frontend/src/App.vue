@@ -80,7 +80,6 @@
           :samples="samples"
           :schema="schema"
           v-model:language-value="language"
-          v-model:use-llm-value="useLlm"
           :loading="loading"
           @run="runExtract"
           @file="onFile"
@@ -140,15 +139,6 @@
                 <span v-if="t.count !== undefined" class="seg-count">{{ t.count }}</span>
               </button>
             </div>
-
-            <button
-              class="btn-quiet"
-              type="button"
-              title="添加用户词与自定义关系，适配通用领域文本"
-              @click="configOpen = true"
-            >
-              领域配置
-            </button>
 
             <button
               v-if="text.trim()"
@@ -219,6 +209,24 @@
           <button class="btn-quiet strip-btn" type="button" :disabled="loading" @click="saveCurrent">
             存入历史
           </button>
+        </div>
+
+        <div v-if="showAutoTrace" class="auto-trace" role="region" aria-label="异常输入分步追踪">
+          <div class="auto-trace-head">
+            <div class="auto-trace-title">
+              <b>未识别出关系 · 分步追踪</b>
+              <span>已自动展开到断点，点开各步可看中间结果</span>
+            </div>
+            <span v-if="autoTraceLoading" class="auto-trace-loading">正在追踪…</span>
+            <button class="btn-quiet auto-trace-close" type="button" @click="autoTraceCollapsed = true">收起</button>
+          </div>
+          <p v-if="autoTraceError" class="auto-trace-error">{{ autoTraceError }}</p>
+          <TraceReport
+            v-else-if="autoTrace"
+            :data="autoTrace"
+            :show-source="false"
+            default-open="errors"
+          />
         </div>
 
         <div v-if="loading && !result" class="result-skeleton" role="status" aria-label="正在抽取">
@@ -364,7 +372,6 @@
 
     <HistoryDrawer v-model="historyOpen" @load="onLoadRecord" />
     <TraceDrawer v-model="traceOpen" :text="text" />
-    <UserConfigDrawer v-model="configOpen" @saved="onConfigSaved" @sample="onConfigSample" />
     <EntityFixDialog
       v-model="entityFixOpen"
       :entities="result?.entities || []"
@@ -414,7 +421,7 @@ const TheoryPage = defineAsyncComponent(() => import('./components/TheoryPage.vu
 const HistoryDrawer = defineAsyncComponent(() => import('./components/HistoryDrawer.vue'))
 const EntityFixDialog = defineAsyncComponent(() => import('./components/EntityFixDialog.vue'))
 const TraceDrawer = defineAsyncComponent(() => import('./components/TraceDrawer.vue'))
-const UserConfigDrawer = defineAsyncComponent(() => import('./components/UserConfigDrawer.vue'))
+import TraceReport from './components/TraceReport.vue'
 // /theory 是原理说明整页：流水线图与 19 类关系例句都不需要组件库，
 // 首页与工作台不为它付体积成本，只在访问该路由时才下载对应 chunk。
 
@@ -509,7 +516,14 @@ const samples = ref([])
 const stats = ref({})
 const historyOpen = ref(false)
 const traceOpen = ref(false)
-const configOpen = ref(false)
+const autoTrace = ref(null)
+const autoTraceLoading = ref(false)
+const autoTraceError = ref('')
+const autoTraceCollapsed = ref(false)
+let traceSeq = 0
+const showAutoTrace = computed(
+  () => !!result.value && (result.value.relations?.length || 0) === 0 && !autoTraceCollapsed.value,
+)
 const activeRecordId = ref(null)
 const graphRef = ref(null)
 const entityFixOpen = ref(false)
@@ -800,9 +814,38 @@ function applyResult(payload, recordId = null) {
   undoStack.value = []
   redoStack.value = []
   syncResultRelations(editableRelations.value)
+  if ((payload.relations || []).length === 0 && text.value.trim()) loadAutoTrace(text.value)
+  else resetAutoTrace()
   refreshStats()
   syncShareUrl()
   nextTick(updateIndicator)
+}
+
+function resetAutoTrace() {
+  traceSeq += 1
+  autoTrace.value = null
+  autoTraceLoading.value = false
+  autoTraceError.value = ''
+  autoTraceCollapsed.value = false
+}
+
+/** 异常输入（规则 / AI 都没抽出关系）时自动拉一次分步追踪，直接展示断点。 */
+async function loadAutoTrace(sourceText) {
+  const seq = ++traceSeq
+  autoTrace.value = null
+  autoTraceError.value = ''
+  autoTraceCollapsed.value = false
+  autoTraceLoading.value = true
+  try {
+    const data = await api.traceText(sourceText)
+    if (seq !== traceSeq) return
+    autoTrace.value = data
+  } catch (err) {
+    if (seq !== traceSeq) return
+    autoTraceError.value = err?.message || '分步追踪失败'
+  } finally {
+    if (seq === traceSeq) autoTraceLoading.value = false
+  }
 }
 
 /**
@@ -815,6 +858,7 @@ async function runExtract({ save = true } = {}) {
     return
   }
   cancelPendingExtract()
+  resetAutoTrace()
   const seq = extractSeq
   const controller = new AbortController()
   extractController = controller
@@ -849,20 +893,6 @@ async function runExtract({ save = true } = {}) {
       extractController = null
     }
   }
-}
-
-/** 用户配置保存后关闭抽屉，用新配置重抽当前文本（不写历史，保持库干净）。 */
-function onConfigSaved() {
-  configOpen.value = false
-  if (text.value.trim()) runExtract({ save: false })
-}
-
-/** 一键导入示例：填入示例文本并用新配置重抽，让效果立即可见。 */
-function onConfigSample(sampleText) {
-  text.value = sampleText
-  title.value = '通用领域示例：猪猪侠爱吃棒棒糖'
-  configOpen.value = false
-  runExtract({ save: false })
 }
 
 /** 保存当前结果快照（含未保存的人工校正），而不是重新跑一遍抽取。 */
@@ -960,6 +990,7 @@ async function onFile(file) {
 
 function onClear() {
   cancelPendingExtract()
+  resetAutoTrace()
   loading.value = false
   result.value = null
   activeRecordId.value = null
@@ -1073,7 +1104,6 @@ async function ensureAppReady() {
     schema.value = schemaData
     stats.value = statData
 
-    await loadDefaultSample(sampleList)
     appReady = true
   } catch (err) {
     loadError.value = `后端未连通：${err.message}`
@@ -1101,14 +1131,6 @@ onMounted(() => {
   document.addEventListener('click', onDocumentLinkClick)
 })
 
-async function loadDefaultSample(sampleList) {
-  if (!sampleList.length) return
-  text.value = sampleList[0].content
-  title.value = sampleList[0].title
-  // 预览模式：只展示抽取效果，不写历史记录
-  await runExtract({ save: false })
-}
-
 onBeforeUnmount(() => {
   window.removeEventListener('popstate', onPopstate)
   document.removeEventListener('click', onDocumentLinkClick)
@@ -1123,7 +1145,7 @@ onBeforeUnmount(() => {
    SPA 转场后这些占位符的懒渲染 slot 会被提前填充，作为 flex 子项把 .layout 挤成 0。
    真正浮层 teleport 到 body，不受这里影响：让占位符脱离 flex 流即可。 */
 .app > :is(el-dialog, el-drawer),
-.app > :is(.history-drawer, .trace-drawer, .uc-drawer, .batch-dialog, .ev-dialog, .an-dialog, .rl-dialog, .ef-dialog, .review-dialog) {
+.app > :is(.history-drawer, .trace-drawer, .batch-dialog, .ev-dialog, .an-dialog, .rl-dialog, .ef-dialog, .review-dialog) {
   position: absolute;
   width: 0;
   height: 0;
@@ -1184,6 +1206,37 @@ onBeforeUnmount(() => {
   padding: 12px 16px 16px;
   overflow: hidden;
 }
+
+/* ---------- 异常输入自动展开的分步追踪 ---------- */
+.auto-trace {
+  flex: none;
+  margin: 10px 16px 0;
+  padding: 10px 12px;
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface-2);
+}
+.auto-trace-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.auto-trace-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.auto-trace-title b { font-size: 12px; color: var(--accent); }
+.auto-trace-title span { font-size: 11px; color: var(--muted); }
+.auto-trace-loading { font-size: 11px; color: var(--muted); flex: none; }
+.auto-trace-close { flex: none; }
+.auto-trace-error { margin: 0; font-size: 12px; color: var(--danger); }
 
 /* ---------- 候选解读（代词歧义）：多结果并列 + 置信度 ---------- */
 .alt-strip {
