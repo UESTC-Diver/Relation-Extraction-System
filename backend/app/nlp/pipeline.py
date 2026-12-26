@@ -159,7 +159,7 @@ def analyze(
     model_mode       —— "fallback"（默认，只给规则零关系的句子补关系）/
                         "union"（规则结果之外再补充模型发现的新关系）。
     use_llm          —— 是否启用零关系句的 LLM 兜底（DeepSeek；默认读环境变量
-                        IE_LLM_FALLBACK，默认关闭）。开启后仅在规则 / 模型 /
+                        IE_LLM_FALLBACK=0 才关闭，默认开启且有密钥）。开启后仅在规则 / 模型 /
                         候选解读都没有产出任何关系时调用一次，结果标记为
                         source="llm" / rule_base="llm"、低置信 0.55–0.74。
 

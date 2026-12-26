@@ -63,7 +63,7 @@
       >
         AI 兜底 {{ useLlmValue ? '开' : '关' }}
       </button>
-      <span class="wb-ai-note">{{ useLlmValue ? '规则 0 关系时调用 DeepSeek（低置信 · 需核对）' : '默认关闭；仅对 0 关系句生效' }}</span>
+      <span class="wb-ai-note">{{ useLlmValue ? '已开启：规则 0 关系时自动调用 DeepSeek（低置信 · 需核对）' : '已关闭：不调用 DeepSeek，仅输出规则结果' }}</span>
     </div>
 
     <el-input
@@ -161,7 +161,7 @@ const props = defineProps({
   samples: { type: Array, default: () => [] },
   schema: { type: Object, default: () => ({}) },
   languageValue: { type: String, default: 'auto' },
-  useLlmValue: { type: Boolean, default: false },
+  useLlmValue: { type: Boolean, default: true },
   loading: { type: Boolean, default: false },
 })
 
@@ -408,7 +408,7 @@ function submit() {
   text-overflow: ellipsis;
 }
 
-/* AI 兜底开关：默认关闭，仅在规则 0 关系时联网补充（低置信） */
+/* AI 兜底开关：默认开启，仅在规则 0 关系时联网补充（低置信），可手动关闭 */
 .wb-ai {
   flex: none;
   display: flex;

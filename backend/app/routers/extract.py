@@ -62,7 +62,7 @@ class ExtractRequest(BaseModel):
     use_user_config: bool = Field(default=True, description="是否应用已保存的通用领域词包与自定义关系配置")
     use_llm: bool | None = Field(
         default=None,
-        description="规则 / 模型零关系时是否用 LLM（DeepSeek）兜底；null 读环境变量 IE_LLM_FALLBACK（默认关闭）",
+        description="规则 / 模型零关系时是否用 LLM（DeepSeek）兜底；默认开启，null 读环境变量 IE_LLM_FALLBACK（设 0 关闭）",
     )
 
 

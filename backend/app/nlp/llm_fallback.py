@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""零关系句的 LLM 兜底（可选，默认关闭）。
+"""零关系句的 LLM 兜底（默认开启，可用开关 / 环境变量关闭）。
 
 问题来源
 --------
@@ -13,7 +13,8 @@
 ----
 只在**规则 + 模型 + 歧义解读都没有产出任何关系**时调用（fallback 语义，
 不覆盖已有高置信结果）：
-1. 开关：单次请求 use_llm=true/false，或环境变量 IE_LLM_FALLBACK=1；默认关；
+1. 开关：单次请求 use_llm=true/false，或环境变量 IE_LLM_FALLBACK=0 关闭；默认开
+   （有 DEEPSEEK_API_KEY 且规则 / 模型 / 候选解读全为 0 关系时自动调用）；
 2. 密钥：环境变量 DEEPSEEK_API_KEY，或 backend/.env 里的同名项；
 3. 输出约束在项目同一套 schema：8 类实体 + 28 类关系（谓词表外走 action +
    中文谓词标签），实体必须是原文逐字子串、由本地重新定位偏移；不合法
@@ -80,7 +81,9 @@ def _api_key() -> str:
 def enabled(requested: bool | None = None) -> bool:
     """本次是否启用 LLM 兜底：显式参数优先，其次环境变量；必须有可用密钥。"""
     if requested is None:
-        requested = _cfg("IE_LLM_FALLBACK").lower() in ("1", "true", "yes", "on")
+        # 默认开启：只有显式设 IE_LLM_FALLBACK=0/false/no/off 才关闭
+        raw = _cfg("IE_LLM_FALLBACK", "1").strip().lower()
+        requested = raw not in ("0", "false", "no", "off")
     return bool(requested) and bool(_api_key())
 
 

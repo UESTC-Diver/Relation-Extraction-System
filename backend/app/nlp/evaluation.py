@@ -78,7 +78,8 @@ def evaluate(
     「没判过的」一律当误抽，P 会被系统性低估；两种口径一起给，才不至于
     用单一数字骗自己。
     """
-    run_analyze = analyzer or analyze
+    # 评测口径固定为规则 + 模型，不走可选 AI 兜底，保证可复现
+    run_analyze = analyzer or (lambda text: analyze(text, use_llm=False))
     total_tp = total_fp = total_fn = 0
     per_case: list[dict] = []
     per_rel: dict[str, dict] = defaultdict(lambda: {"gold": 0, "pred": 0, "tp": 0})

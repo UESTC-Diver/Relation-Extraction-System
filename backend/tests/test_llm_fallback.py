@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""3.16.0 回归：零关系句的 LLM 兜底（默认关闭、可开关、受 schema 校验）。"""
+"""回归：零关系句的 LLM 兜底（默认开启、可关闭、受 schema 校验）。"""
 
 from __future__ import annotations
 
@@ -35,19 +35,36 @@ def _raw():
     }
 
 
-def test_disabled_by_default_no_network(monkeypatch):
+def test_enabled_by_default_auto_calls_llm(monkeypatch):
+    """默认不传任何开关 / 环境变量时，规则 0 关系句自动调用 AI 兜底。"""
     monkeypatch.delenv("IE_LLM_FALLBACK", raising=False)
+    monkeypatch.setattr(llm_fallback, "_api_key", lambda: "test-key")
+    calls: list[int] = []
+    monkeypatch.setattr(llm_fallback, "_post_chat", lambda *a, **k: calls.append(1) or _raw())
+    result = analyze(PROSE)
+    assert len(calls) == 1
+    assert [(r["head"], r["relation"], r["tail"]) for r in result["relations"]] == [
+        ("你", "action", "稳定"),
+        ("你", "action", "光亮"),
+    ]
+
+
+def test_disabled_by_env_or_request_no_network(monkeypatch):
+    monkeypatch.setenv("IE_LLM_FALLBACK", "0")
     calls: list[int] = []
 
     def _boom(*args, **kwargs):
         calls.append(1)
-        raise AssertionError("默认关闭时不应调用 LLM")
+        raise AssertionError("显式关闭时不应调用 LLM")
 
     monkeypatch.setattr(llm_fallback, "_post_chat", _boom)
     result = analyze(PROSE)
     assert calls == []
     assert result["relations"] == []
     assert result["entities"] == []
+    monkeypatch.setenv("IE_LLM_FALLBACK", "1")
+    assert analyze(PROSE, use_llm=False)["relations"] == []
+    assert calls == []
 
 
 def test_enabled_by_env_calls_llm_and_merges_low_confidence(monkeypatch):

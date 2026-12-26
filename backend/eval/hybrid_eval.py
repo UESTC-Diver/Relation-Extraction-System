@@ -30,8 +30,8 @@ from eval.general_eval import check_case, load_cases  # noqa: E402
 
 def make_analyzer(mode: str):
     if mode == "rules":
-        return analyze
-    return lambda text: analyze(text, use_model=True, model_mode=mode)
+        return lambda text: analyze(text, use_llm=False)
+    return lambda text: analyze(text, use_model=True, model_mode=mode, use_llm=False)
 
 
 def run_general(mode: str) -> dict:

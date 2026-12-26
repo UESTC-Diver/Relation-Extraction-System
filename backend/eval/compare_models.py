@@ -81,7 +81,7 @@ def main() -> None:
     for c in cases:
         text = c["text"]
         gold = [(g["head"], g["relation"], g["tail"]) for g in c["relations"]]
-        rule = analyze(text)
+        rule = analyze(text, use_llm=False)
         trace = trace_analyze(text)
         stages = {s["key"]: s for s in trace["stages"]}
         rule_rels = [(r["head"], r["relation"], r["tail"]) for r in rule["relations"]]

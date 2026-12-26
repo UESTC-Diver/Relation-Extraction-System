@@ -17,6 +17,15 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 
+@pytest.fixture(autouse=True)
+def _disable_llm_fallback_in_tests(monkeypatch):
+    """AI 兜底默认开启后，测试统一先关掉，避免零关系用例真实联网。
+
+    需要验证兜底的用例自行改 / 删环境变量或显式传 use_llm=True。
+    """
+    monkeypatch.setenv("IE_LLM_FALLBACK", "0")
+
+
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     """把数据层指到临时目录后再启动应用。"""

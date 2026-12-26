@@ -61,7 +61,8 @@ def _relation_hit(expected: list[str], relations: list[dict]) -> bool:
     return False
 
 
-def check_case(case: dict, analyzer=analyze) -> dict:
+def check_case(case: dict, analyzer=None) -> dict:
+    analyzer = analyzer or (lambda text: analyze(text, use_llm=False))
     result = analyzer(case["text"])
     entities = result.get("entities", [])
     relations = result.get("relations", [])
@@ -103,7 +104,8 @@ def check_case(case: dict, analyzer=analyze) -> dict:
     }
 
 
-def run(analyzer=analyze, path: Path | None = None) -> dict:
+def run(analyzer=None, path: Path | None = None) -> dict:
+    analyzer = analyzer or (lambda text: analyze(text, use_llm=False))
     cases = load_cases(path)
     rows = [check_case(c, analyzer) for c in cases]
     passed = sum(1 for r in rows if r["passed"])

@@ -185,7 +185,7 @@ F1 0.955 保持不变（`pytest` 137 passed，新增 6 条回归在 `tests/test_
    `_valid_span` 禁「是 / 乃 / 系」，单类型 PERSON 回填只接受 2–4 字、不含功能字的干净短名，
    否则放弃回填（「灭霸 / 灭建国」仍可回填，「小明最喜欢吃饭」「我最喜欢吃饭」只留干净实体）；
    同时修「代词截断 / 超 6 字截断后只改了 raw 没重算 start」导致实体跨度偏到「最」的旧 bug。
-3. **可选 AI 兜底**（`app/nlp/llm_fallback.py`，默认关闭）：仅当规则 / 模型 / 候选解读全都没有产出任何关系时，
+3. **可选 AI 兜底**（`app/nlp/llm_fallback.py`，3.18.0 起默认开启、可关闭）：仅当规则 / 模型 / 候选解读全都没有产出任何关系时，
    调 DeepSeek `POST {DEEPSEEK_BASE_URL}/chat/completions`（`json_object`、temperature 0、超时 12s）按同一套
    8 类实体 / 28 类关系 schema 抽三元组。约束与边界：
    - 开关优先级：请求字段 `use_llm` > 环境 `IE_LLM_FALLBACK=1`；密钥只从 `DEEPSEEK_API_KEY` 读（环境或 `backend/.env`），
@@ -224,6 +224,20 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 4. 解释文案同步：关系 `explanation.strategy` 仍为「属性句兜底」，`trigger` 区分「形容词谓语 / 叠词形容词 / 程度副词」；
    金标准 **P 0.974 / R 0.938 / F1 0.955 / Macro 0.972**、通用矩阵 **145/145** 不变，`pytest` **161 passed**
    （新增 `tests/test_attr_literary.py` 9 条）。
+
+### 3.18.0 零关系句自动启用 AI 兜底（默认开启，可关闭）
+
+按约定把 AI 兜底从「手动开关」改为**默认自动**：
+
+- 后端 `llm_fallback.enabled()`：`use_llm` 显式给出时优先；未传时读 `IE_LLM_FALLBACK`，**缺省视为开启**，
+  只有显式 `0 / false / no / off` 才关闭；仍要求存在 `DEEPSEEK_API_KEY`（环境或 `backend/.env`），无密钥静默跳过。
+- 前端工作台「AI 兜底」按钮默认 **开**（`useLlm = ref(true)`），不手动操作时每次抽取都允许零关系句自动调用；
+  想离线 / 可复现可一键关，或调用接口时传 `use_llm: false`；`.env.example` 默认值改为 `IE_LLM_FALLBACK=1`。
+- 评测口径固定不走兜底：`evaluation.evaluate` / `eval/general_eval.py` / `hybrid_eval.py` / `compare_models.py`
+  全部显式 `use_llm=False`；pytest 的 `conftest.py` 新增 autouse 夹具默认设 `IE_LLM_FALLBACK=0`，
+  避免其他零关系用例真实联网，兜底用例再自行 `delenv` 或 `use_llm=True` 验证。
+- 实测：散文句不传任何开关 → `你 —action(想要)→ 稳定 / 光亮`（source=llm，0.6）；`use_llm:false` → 0 输出；
+  规则已出关系的句子不调用；金标准 **F1 0.955 / Macro 0.972**、通用矩阵 **145/145** 不变，`pytest` **162 passed**。
 
 ### 模型接入与语义约束
 
