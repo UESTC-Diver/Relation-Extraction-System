@@ -293,7 +293,7 @@ def trace_analyze(text: str, **kwargs: Any) -> dict:
             "attr", "属性句兜底", "ok" if attr_data else "warn",
             f"{len(attr_data)} 条关系",
             attr_data,
-            "分句没有任何已登记关系时，按「主语 + 很/真/非常 + 形容词」或「X 是 形容词 的」补出 ATTR 属性实体与 has_attr 关系（来源 attr，置信度 0.60）。",
+            "分句没有任何已登记关系时，按「主语 + 很/真/越来越/有点 + 形容词」「X 又 A 又 B」「X 是 A 的」，以及无程度副词的「X + 形容词 / 叠词形容词（的、了、起来）」补出 ATTR 属性实体与 has_attr 关系（来源 attr，置信度 0.60）。",
         ))
 
         deduped = extractor._dedupe(raw_triples)
