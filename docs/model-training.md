@@ -255,6 +255,13 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 - **规则小清理**：`attr.py` 的 `_clean_subject` 主干尾部剥除频度 / 强调状语（大多 / 大都 / 多半 / 通常 / 往往 / 总是 / 本身 / 一直 / 一向），`日子大多平淡，可细碎的专注本身就很有力量。` 从 `日子大多 —属性→ 平淡`、`专注本身 —属性→ 有力量` 修正为 `日子 —属性→ 平淡`、`专注 —属性→ 有力量`；否定 / 疑问 / 无主句守卫不变。
 - 回归：金标准 **P 0.974 / R 0.938 / F1 0.955 / Macro 0.972**、通用矩阵 **145/145**、pytest **162 passed**、ruff clean 均不变；前端 `npm test` 18 passed、lint clean、build 成功；Playwright 复测看板展开 / 收起、能力切换、FAQ 展开 / 收起、接口重跑均 0 JS 报错。
 
+### 3.20.1 修复首页进入工作台后输入框消失（前端）
+
+- **现象**：从 `/` 首页点「进入工作台」后，工作台左侧没有输入框、上传 / 开始抽取按钮变成无样式文字、识别能力面板标题丢失，点击空白处无法输入。
+- **根因**：`App.vue` 的事件委托拦截站内链接，用 `history.pushState` 从 `/` 切到 `/app` 而不整页刷新；但 Element Plus 只在首次加载路径是 `/app`（或 `/index.html#triples` 等直达锚点）时由 `main.js` 动态注册。首页首次加载不注册组件库，切页后 `el-input` / `el-button` / `el-collapse` 退化成未定义自定义标签——输入框变成空标签、按钮失去样式、折叠面板标题槽不渲染。直接访问或刷新 `/app` 不受影响，所以「时好时坏」。
+- **修复**：新增 `utils/entry.js` 的 `needsElementReload(pathname, epReady)`；`element-setup.js` 注册完成后置 `window.__RE_EP_READY = true`。App.vue 在站内链接拦截与 `popstate` 中判断：组件库未就绪而目标是 `/app` 时走整页跳转（`location.assign` / `location.reload`），就绪后仍保留 SPA 过渡；`/application` 等形近路径不误触发。
+- 回归：新增 `tests/entry.spec.js` 3 条（前端 18 → 21 tests）；Playwright 复测「首页 → 进入工作台」输入框存在且可输入、示例抽取 18 实体 / 9 关系、浏览器回退再前进仍可用、直接刷新 `/app` 正常、首页 ↔ 原理页 SPA 切换正常，0 JS 报错；规则与后端未改动，金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed 不变。
+
 ### 模型接入与语义约束
 
 - 模型位置 `backend/models/ie/{ner,rel,label_maps.json,metrics.json}`（环境变量 `IE_MODEL_DIR`

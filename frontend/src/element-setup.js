@@ -50,4 +50,7 @@ export function registerElementPlus(app) {
   }
   app.directive('loading', ElLoadingDirective)
   app.provide(localeContextKey, ref(zhCn))
+  // 标记组件库已就绪：工作台里的 el-* 只有在注册后才是真组件，
+  // App.vue 的站内切页据此决定是否必须整页加载。
+  window.__RE_EP_READY = true
 }

@@ -406,6 +406,7 @@ import {
   safeFilename,
 } from './utils/export'
 import { syncEntities as buildSyncedEntities } from './utils/entities'
+import { needsElementReload } from './utils/entry'
 import LandingPage from './components/LandingPage.vue'
 import BrandMark from './components/BrandMark.vue'
 
@@ -475,8 +476,16 @@ function applyPageMeta() {
   }
 }
 
+/* 工作台的 el-* 组件只在首次加载 /app 时注册（见 main.js 的 needsElementPlus）。
+   从首页 / 原理页经站内切页进入 /app 时组件库尚未注册，必须整页加载一次，
+   判定规则见 utils/entry.js 的 needsElementReload。 */
 function onPopstate() {
-  page.value = resolvePage()
+  const next = resolvePage()
+  if (next === 'app' && needsElementReload(location.pathname, window.__RE_EP_READY)) {
+    location.reload()
+    return
+  }
+  page.value = next
   applyPageMeta()
   window.scrollTo({ top: 0 })
 }
@@ -494,8 +503,13 @@ function onDocumentLinkClick(event) {
   // 纯锚点（如同页 #method）不切页，保留平滑滚动
   if (!anchor.pathname || anchor.pathname === location.pathname) return
   event.preventDefault()
-  if (location.pathname + location.search + location.hash !== anchor.pathname + anchor.search + anchor.hash) {
-    history.pushState({}, '', anchor.pathname + anchor.search + anchor.hash)
+  const target = anchor.pathname + anchor.search + anchor.hash
+  if (needsElementReload(anchor.pathname, window.__RE_EP_READY)) {
+    location.assign(target)
+    return
+  }
+  if (location.pathname + location.search + location.hash !== target) {
+    history.pushState({}, '', target)
   }
   page.value = resolvePage()
   applyPageMeta()
