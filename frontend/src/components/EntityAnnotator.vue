@@ -37,9 +37,9 @@
               :class="{ 'is-flash': flashKey === seg.key, 'is-dim': hidden.includes(seg.type) }"
               :style="{
                 '--c': seg.color,
-                '--c-soft': seg.color + '1c',
-                '--c-hover': seg.color + '30',
-                '--c-line': seg.color + 'a6',
+                '--c-soft': seg.color + '2e',
+                '--c-hover': seg.color + '4a',
+                '--c-line': seg.color + 'd9',
               }"
               :data-type="seg.typeLabel"
               :data-key="seg.key"
@@ -419,14 +419,14 @@ onBeforeUnmount(() => {
 .legend-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 8px;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
   border: 1px solid var(--line);
   background: var(--surface);
   border-radius: var(--r-sm);
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12.5px;
   line-height: 1;
   color: var(--ink-2);
   cursor: pointer;
@@ -442,7 +442,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 /* 已隐藏：虚线框 + 空心点，与「本来就没有实体」区分开 */
@@ -466,17 +466,18 @@ onBeforeUnmount(() => {
 
 .legend-tip {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .dot {
   flex: none;
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 2px;
   background: var(--c);
+  box-shadow: 0 0 8px -1px var(--c);
 }
 
 .dot.is-hollow {
@@ -506,12 +507,12 @@ onBeforeUnmount(() => {
 .sent {
   position: relative;
   margin: 0;
-  padding: 7px 10px 7px 12px;
+  padding: 8px 10px 8px 12px;
   border-left: 2px solid transparent;
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
-  font-size: 14px;
-  line-height: 1.95;
-  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 2;
+  color: var(--ink);
   letter-spacing: 0.2px;
   transition: background var(--dur-swap) var(--ease), border-color var(--dur-swap) var(--ease);
 }
@@ -548,15 +549,16 @@ onBeforeUnmount(() => {
 .ent {
   position: relative;
   display: inline;
-  padding: 1px 2px;
+  padding: 1px 3px;
   margin: 0 -1px;
   border: none;
-  border-radius: 3px;
+  border-radius: 4px;
   font-family: inherit;
   font-size: inherit;
   line-height: 1.5;
   text-align: inherit;
-  color: var(--ink);
+  color: #ffffff;
+  font-weight: 500;
   background: var(--c-soft);
   box-shadow: inset 0 -2px 0 var(--c-line);
   cursor: pointer;
@@ -576,9 +578,9 @@ onBeforeUnmount(() => {
   left: 50%;
   bottom: calc(100% + 5px);
   transform: translateX(-50%);
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: var(--r-xs);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1.5;
   letter-spacing: 0.2px;
@@ -611,11 +613,11 @@ onBeforeUnmount(() => {
 /* 句子角标：这一句抽出了几条关系 */
 .sent-badge {
   margin-left: 6px;
-  padding: 0 6px;
-  height: 17px;
+  padding: 0 7px;
+  height: 20px;
   font-family: inherit;
-  font-size: 10.5px;
-  line-height: 17px;
+  font-size: 11.5px;
+  line-height: 20px;
   color: var(--ink-2);
   background: var(--surface-3);
   border: 1px solid var(--line);
@@ -649,11 +651,11 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 10px;
-  height: 34px;
-  font-size: 11.5px;
+  padding: 0 12px;
+  height: 38px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--ink);
   border-bottom: 1px solid var(--line);
   background: var(--surface-2);
 }
@@ -669,9 +671,9 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 .side-fix {
-  min-height: 24px;
-  padding: 0 7px;
-  font-size: 11px;
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
   font-family: inherit;
   color: var(--muted);
   background: transparent;
@@ -695,14 +697,14 @@ onBeforeUnmount(() => {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 4px 6px;
+  gap: 8px;
+  min-height: 40px;
+  padding: 5px 7px;
   border: none;
   background: transparent;
   border-radius: var(--r-xs);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--ink);
   cursor: pointer;
   text-align: left;
@@ -735,8 +737,8 @@ onBeforeUnmount(() => {
 }
 
 .entity-meta {
-  font-size: 10.5px;
-  line-height: 1.3;
+  font-size: 11.5px;
+  line-height: 1.35;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }

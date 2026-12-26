@@ -555,19 +555,27 @@ function typeLabel(type) {
 
 function tagStyle(type) {
   const color = entityMap.value[type]?.color || '#6b7280'
-  return { color: 'var(--ink)', background: color + '14', borderColor: color + '33' }
+  return { color: 'var(--ink)', background: color + '24', borderColor: color + '52' }
+}
+
+function nightInk(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '')
+  if (!m) return hex || '#eef4ff'
+  const n = parseInt(m[1], 16)
+  const lift = (c) => Math.round(c + (255 - c) * 0.4)
+  return `rgb(${lift((n >> 16) & 255)}, ${lift((n >> 8) & 255)}, ${lift(n & 255)})`
 }
 
 function pillStyle(key) {
   const color = relMap.value[key]?.color || '#4f46e5'
-  return { color, background: color + '12', borderColor: color + '33' }
+  return { color: nightInk(color), background: color + '26', borderColor: color + '59' }
 }
 
 /* 三档，而不是四档绿黄橙 */
 function confColor(v) {
-  if (v >= 0.9) return '#15803d'
-  if (v >= 0.75) return '#b45309'
-  return '#6b7280'
+  if (v >= 0.9) return '#4ade80'
+  if (v >= 0.75) return '#fbbf24'
+  return '#a8b9d6'
 }
 
 const RULE_LABEL = {
@@ -657,19 +665,19 @@ function exportCsv() {
   align-items: center;
   gap: 2px;
   padding: 2px;
-  height: 28px;
+  height: 30px;
   background: var(--surface-3);
   border-radius: var(--r-sm);
 }
 
 .conf-item {
-  height: 24px;
-  padding: 0 8px;
+  height: 26px;
+  padding: 0 9px;
   border: none;
   background: transparent;
   border-radius: var(--r-xs);
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--ink-2);
   cursor: pointer;
   white-space: nowrap;
@@ -693,10 +701,10 @@ function exportCsv() {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 28px;
-  padding: 0 8px;
+  height: 30px;
+  padding: 0 10px;
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--accent);
   background: var(--brand-red-soft);
   border: 1px solid rgba(255, 106, 61, 0.35);
@@ -718,7 +726,7 @@ function exportCsv() {
 }
 
 .dirty-flag {
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--warn);
   background: rgba(243, 191, 92, 0.14);
   border: 1px solid rgba(243, 191, 92, 0.4);
@@ -728,7 +736,7 @@ function exportCsv() {
 
 
 .count {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -736,15 +744,15 @@ function exportCsv() {
 .count b {
   color: var(--ink);
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .tb-left :deep(.el-input__wrapper),
 .tb-right :deep(.el-button),
 .tb-left :deep(.el-select__wrapper) {
-  min-height: 28px;
-  height: 28px;
-  font-size: 12px;
+  min-height: 30px;
+  height: 30px;
+  font-size: 12.5px;
   border-radius: var(--r-sm);
 }
 
@@ -761,7 +769,7 @@ function exportCsv() {
 .opt b {
   color: var(--muted);
   font-weight: 500;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .dot {
@@ -783,21 +791,21 @@ function exportCsv() {
 
 .table-wrap :deep(.el-table) {
   --el-table-row-hover-bg-color: var(--surface-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .table-wrap :deep(.el-table th.el-table__cell) {
-  height: 36px;
+  height: 38px;
   padding: 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
-  color: var(--muted);
+  color: var(--ink-2);
   letter-spacing: 0.2px;
   background: var(--surface-2);
 }
 
 .table-wrap :deep(.el-table td.el-table__cell) {
-  height: 44px;
+  height: 48px;
   padding: 0;
   border-bottom: 1px solid var(--line);
 }
@@ -808,11 +816,11 @@ function exportCsv() {
 }
 
 .table-wrap :deep(.el-table__expand-icon) {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   margin-left: 6px;
   border-radius: var(--r-xs);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   transition: background var(--dur-press) var(--ease), color var(--dur-press) var(--ease);
 }
@@ -833,35 +841,35 @@ function exportCsv() {
 
 .cell-ent {
   display: inline-block;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: var(--r-xs);
   border: 1px solid transparent;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 
 .cell-type {
-  margin-left: 5px;
-  font-size: 10.5px;
+  margin-left: 6px;
+  font-size: 11.5px;
   color: var(--muted);
 }
 
 .rel-pill {
   display: inline-block;
-  padding: 1px 8px;
+  padding: 2px 9px;
   border-radius: var(--r-xs);
   border: 1px solid transparent;
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .manual-tag {
   display: inline-block;
   margin-left: 4px;
-  padding: 0 5px;
+  padding: 0 6px;
   border-radius: var(--r-xs);
-  font-size: 10px;
+  font-size: 11px;
   color: #c4b0ff;
   background: rgba(179, 136, 255, 0.14);
   border: 1px solid rgba(179, 136, 255, 0.36);
@@ -875,9 +883,9 @@ function exportCsv() {
 }
 
 .row-actions :deep(.el-button) {
-  height: 22px;
-  padding: 0 3px;
-  font-size: 11.5px;
+  height: 24px;
+  padding: 0 4px;
+  font-size: 12.5px;
 }
 
 .row-actions :deep(.r-del:hover) {
@@ -897,10 +905,10 @@ function exportCsv() {
 
 .conf-num {
   flex: none;
-  width: 28px;
+  width: 30px;
   text-align: right;
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -911,19 +919,19 @@ function exportCsv() {
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: middle;
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: var(--r-xs);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-2);
   background: var(--surface-3);
 }
 
 /* 【创新点 1】定位原文：把“这关系凭什么抽出来”压到一次点击 */
 .locate-btn {
-  height: 22px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 9px;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-2);
   background: var(--surface);
   border: 1px solid var(--line-strong);

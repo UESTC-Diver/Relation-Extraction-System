@@ -15,7 +15,7 @@
           <a href="#pipeline">处理流程</a>
           <a href="#relations">关系类型</a>
           <a href="#engine">引擎取舍</a>
-          <a href="/app" class="tp-try">进入工作台 <span aria-hidden="true">→</span></a>
+          <a href="/app" class="tp-try">进入工作台 <ArrowNib dir="right" :size="15" /></a>
         </nav>
       </nav>
     </header>
@@ -157,7 +157,7 @@
         <p class="tp-eyebrow"><i aria-hidden="true"></i>下一步</p>
         <h2>道理讲完了，<br />不如亲手贴一段。</h2>
         <p>工作台支持粘贴文本或上传 .txt / .pdf / .docx，结果可以带走 CSV / JSON / Markdown / GraphML / Cypher。</p>
-        <a href="/app" class="tp-cta">进入工作台 <span aria-hidden="true">→</span></a>
+        <a href="/app" class="tp-cta">进入工作台 <ArrowNib dir="right" :size="17" /></a>
       </section>
     </main>
 
@@ -167,7 +167,7 @@
         <span>电子科技大学 · 求实求真 · 大气大为</span>
       </div>
       <div class="tp-footer-links">
-        <a href="/">← 返回首页</a>
+        <a href="/"><ArrowNib dir="left" :size="14" /> 返回首页</a>
         <span>全程本机处理 · 1956 · 成都</span>
       </div>
     </footer>
@@ -177,6 +177,7 @@
 <script setup>
 import BrandMark from './BrandMark.vue'
 import { useReveal } from '../composables/useReveal'
+import ArrowNib from './ArrowNib.vue'
 import examples from '../data/relation-examples.json'
 
 useReveal('.theory')
@@ -442,4 +443,10 @@ const relationRows = order.map(([key, label]) => {
   .tp-engine-grid { grid-template-columns: 1fr; }
   .tp-section { padding: 52px 0; }
 }
+
+/* ---------- 3.23.0 箭头的轻位移与对齐 ---------- */
+.tp-try, .tp-cta, .tp-footer a { display: inline-flex; align-items: center; gap: 6px; }
+.tp-try:hover .arrow-nib--right,
+.tp-cta:hover .arrow-nib--right { transform: translateX(4px); }
+.tp-footer a:hover .arrow-nib--left { transform: translateX(-4px); }
 </style>

@@ -262,6 +262,15 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 - **修复**：新增 `utils/entry.js` 的 `needsElementReload(pathname, epReady)`；`element-setup.js` 注册完成后置 `window.__RE_EP_READY = true`。App.vue 在站内链接拦截与 `popstate` 中判断：组件库未就绪而目标是 `/app` 时走整页跳转（`location.assign` / `location.reload`），就绪后仍保留 SPA 过渡；`/application` 等形近路径不误触发。
 - 回归：新增 `tests/entry.spec.js` 3 条（前端 18 → 21 tests）；Playwright 复测「首页 → 进入工作台」输入框存在且可输入、示例抽取 18 实体 / 9 关系、浏览器回退再前进仍可用、直接刷新 `/app` 正常、首页 ↔ 原理页 SPA 切换正常，0 JS 报错；规则与后端未改动，金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed 不变。
 
+### 3.23.0 可读性提升、诗意标题与手写箭头（前端，无后端改动）
+
+- **范围**：`LandingPage.vue`（标题与箭头）、新增 `components/ArrowNib.vue`、`TheoryPage.vue`（CTA / 返回箭头）、`App.vue`（空状态排版、返回箭头、页脚）、`styles.css` 全局文字色板与玻璃面板、`TextWorkbench.vue / EntityAnnotator.vue / TripleTable.vue / StatsOverview.vue / RelationGraph.vue` 的字号与配色、`public/media/view-*.png` 四张工作台视图重拍。后端只改 `VERSION`。
+- **标题**：章节标题 → 落笔之处，先识其名 / 句读之间，牵丝成线 / 一言既出，有迹可循 / 中英异语，同归一卷 / 落笔可改，行远可携；区块标题 → 牵丝成网，落笔有痕 / 灯下对账，一格一格重算 / 方寸一屏，四望皆明 / 启程之前，先替你问几句 / 不妨，把一段文字放进来。释义仍在各段描述内，数字口径不变。
+- **箭头**：`ArrowNib.vue` 以固定路径绘制略带弧度的细线箭头（`stroke-linecap: round`、`stroke-width: 1.7`、`vector-effect: non-scaling-stroke`），支持 `dir=right|down|left` 与 `size`；首页导航 / 首屏双 CTA / 演示卡两处流程 / 底部 CTA、原理页导航与结尾 CTA、返回首页、工作台页脚「返回首页」统一替换；父级 hover 时 `translateX(4px)`（down 为 `Y`，left 为 `-X`）。
+- **视图截图**：以 Playwright 在 1440×900 下对 `/app` 跑一遍内置示例后按四个页签截屏，覆盖 `public/media/view-*.png`，并把 `.gl-window-img` 的占位底色从纸色 `#f4f1e8` 改为 `#071a38`。
+- **对比度与字号**：`--brand-ink #f7faff / --brand-ink-2 #dbe6f9 / --brand-muted #b6c7e3 / --faint #93a7c9`；`--glass` 0.82/0.90 → 0.92/0.95，`--line` 0.14→0.18、`--line-strong` 0.26→0.32。输入框 14.5px、实体句子 15px（改用 `--ink`）与 `--c-soft/--c-hover/--c-line` 提深（`1c/30/a6` → `2e/4a/d9`）、实体清单行高 40px 字号 13.5px、三元组表格 13.5px / 行高 48px / 关系色提亮 `nightInk()` / 置信度亮色三档、统计卡数字 22px 与条形图字号 +1、图谱节点 12.5px / 边 11px / tooltip 12.5px、工作台空状态改衬线 23px 标题。
+- 回归：lint clean、21 tests、build 成功无警告；Playwright 1440 / 390 两档 0 溢出 0 报错，首页 / 工作台 / 原理页 / 移动端截图复核；后端 ruff clean、pytest 162 passed。
+
 ### 3.22.0 内页夜空主题与文案润色（前端，无后端改动）
 
 - **范围**：工作台（`App.vue` 及 `TextWorkbench / EntityAnnotator / TripleTable / RelationGraph / StatsOverview / HistoryDrawer / TraceReport`）、原理页（`TheoryPage.vue`）、404 与全局样式；后端、规则与评测未动，只改展示与文案。

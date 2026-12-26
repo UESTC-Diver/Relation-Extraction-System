@@ -18,9 +18,9 @@
   --brand-paper-2: #0a1e40;        /* 浅一档的夜 */
   --brand-paper-3: #14305c;        /* hover / 强分隔 */
   --brand-surface: #081b3b;        /* 仪器面板 */
-  --brand-ink: #eef4ff;            /* 星尘白：正文与标题 */
-  --brand-ink-2: #c2d2ee;          /* 淡白：次级文字 */
-  --brand-muted: #8ea3c6;          /* 雾蓝：元信息，深底实测 ≥5.5:1 */
+  --brand-ink: #f7faff;            /* 星尘白：正文与标题 */
+  --brand-ink-2: #dbe6f9;          /* 淡白：次级文字 */
+  --brand-muted: #b6c7e3;          /* 雾蓝：元信息，深底实测 ≥7:1 */
   --brand-red: #ff6a3d;            /* 轨道橘：品牌强调 / 证据 / 主行动 */
   --brand-red-soft: rgba(255, 106, 61, 0.14); /* 橘晕：浅底与错误提示 */
   --brand-dark: #102c56;           /* 深蓝块 */
@@ -37,14 +37,14 @@
   --surface: var(--tone-0);
   --surface-2: var(--tone-1);
   --surface-3: var(--tone-2);
-  --line: rgba(148, 180, 255, 0.14);
-  --line-strong: rgba(148, 180, 255, 0.26);
+  --line: rgba(148, 180, 255, 0.18);
+  --line-strong: rgba(148, 180, 255, 0.32);
 
   /* ---------- 文字 ---------- */
   --ink: var(--brand-ink);
   --ink-2: var(--brand-ink-2);
   --muted: var(--brand-muted);
-  --faint: #667ea6;
+  --faint: #93a7c9;
 
   /* ---------- 主色与强调：深蓝负责结构，橘红负责「这一条凭什么」 ---------- */
   --brand: #9fc0ff;
@@ -302,8 +302,8 @@ h1.u-serif, h2.u-serif, h3.u-serif {
 }
 
 .appbar-sub {
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   color: var(--muted);
   padding-left: 12px;
   border-left: 1px solid var(--line-strong);
@@ -467,7 +467,7 @@ h1.u-serif, h2.u-serif, h3.u-serif {
 
 .panel-title small {
   font-weight: 400;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -763,7 +763,7 @@ html.reveal-anim .reveal[data-reveal="in"] {
 :root {
   --r: 10px;
   --r-panel: 16px;
-  --glass: linear-gradient(180deg, rgba(13, 36, 74, 0.82) 0%, rgba(7, 23, 50, 0.9) 100%);
+  --glass: linear-gradient(180deg, rgba(13, 36, 74, 0.92) 0%, rgba(7, 23, 50, 0.95) 100%);
   --glass-soft: rgba(148, 180, 255, 0.07);
   --grad-warm: linear-gradient(120deg, #ff7a45 0%, #f3bf5c 100%);
 }

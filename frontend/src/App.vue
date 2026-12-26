@@ -378,7 +378,7 @@
     </main>
 
     <footer class="footer">
-      <a href="/" class="footer-home">← 返回首页</a>
+      <a href="/" class="footer-home"><ArrowNib dir="left" :size="13" /> 返回首页</a>
     </footer>
 
     <HistoryDrawer v-model="historyOpen" @load="onLoadRecord" />
@@ -420,6 +420,7 @@ import { syncEntities as buildSyncedEntities } from './utils/entities'
 import { needsElementReload } from './utils/entry'
 import LandingPage from './components/LandingPage.vue'
 import BrandMark from './components/BrandMark.vue'
+import ArrowNib from './components/ArrowNib.vue'
 import SpaceBackdrop from './components/SpaceBackdrop.vue'
 
 // 首页是默认入口，保持同步渲染，避免首屏闪烁。工作台组件拆成异步 chunk：
@@ -1198,7 +1199,8 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 16px;
 }
-.footer-home { color: var(--muted); text-decoration: none; }
+.footer-home { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); text-decoration: none; transition: color var(--dur-color) var(--ease); }
+.footer-home:hover .arrow-nib--left { transform: translateX(-4px); }
 .footer-home:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
 .missing {
@@ -1539,23 +1541,26 @@ onBeforeUnmount(() => {
 
 .hero h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.4;
   color: var(--ink);
-  letter-spacing: 0.2px;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 36px rgba(74, 134, 255, 0.25);
 }
 
 .hero-sub {
-  margin: 8px 0 0;
-  max-width: 540px;
-  font-size: 16px;
-  line-height: 1.5;
-  color: var(--muted);
+  margin: 14px 0 0;
+  max-width: 560px;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--ink-2);
 }
 
 .hero-sub b {
-  color: var(--ink-2);
-  font-weight: 500;
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .hero-steps {
@@ -1577,16 +1582,16 @@ onBeforeUnmount(() => {
 }
 
 .step b {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--ink);
 }
 
 .step p {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--muted);
+  margin: 5px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-2);
 }
 
 @media (max-width: 1120px) {

@@ -209,13 +209,13 @@ function countBySentence(idx) {
 }
 
 .metric-label {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   letter-spacing: 0.2px;
 }
 
 .metric-value {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 500;
   line-height: 1.2;
   color: var(--ink);
@@ -226,7 +226,7 @@ function countBySentence(idx) {
 .metric-value i {
   margin-left: 2px;
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted);
 }
@@ -259,13 +259,13 @@ function countBySentence(idx) {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 11px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--ink);
 }
 
 .stat-sub {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -280,13 +280,13 @@ function countBySentence(idx) {
 
 .bar-row {
   display: grid;
-  grid-template-columns: 58px 1fr 26px;
+  grid-template-columns: 68px 1fr 28px;
   align-items: center;
   gap: 9px;
 }
 
 .bar-name {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
@@ -294,7 +294,7 @@ function countBySentence(idx) {
 }
 
 .bar-track {
-  height: 5px;
+  height: 6px;
   border-radius: 999px;
   background: var(--surface-3);
   overflow: hidden;
@@ -307,7 +307,7 @@ function countBySentence(idx) {
 }
 
 .bar-num {
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--ink-2);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -332,7 +332,7 @@ function countBySentence(idx) {
 }
 
 .global-item b {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -342,13 +342,13 @@ function countBySentence(idx) {
 .global-item b i {
   margin-left: 1px;
   font-style: normal;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 400;
   color: var(--muted);
 }
 
 .global-item span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -361,7 +361,7 @@ function countBySentence(idx) {
 }
 
 .hot-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   margin-right: 2px;
 }
@@ -370,9 +370,9 @@ function countBySentence(idx) {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: var(--r-xs);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-2);
   background: var(--surface-3);
 }

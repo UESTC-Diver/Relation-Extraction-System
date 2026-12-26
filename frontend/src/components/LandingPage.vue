@@ -48,7 +48,7 @@
           >{{ item.label }}</a>
         </div>
 
-        <a class="gl-nav-cta" href="/app">进入工作台 <span aria-hidden="true">→</span></a>
+        <a class="gl-nav-cta" href="/app">进入工作台 <ArrowNib dir="right" :size="15" /></a>
 
         <button
           class="gl-menu-btn"
@@ -77,8 +77,8 @@
             把一段中英文交给它：八类实体在字里亮起，二十八类关系在句间连成线。每一条线索都系着证据句，顺着它，走回原文那一行。
           </p>
           <div class="gl-hero-cta reveal">
-            <a class="gl-btn gl-btn--primary" href="/app">进入工作台 <span aria-hidden="true">→</span></a>
-            <a class="gl-btn gl-btn--ghost" href="#features">先看看它能做什么 <span aria-hidden="true">↓</span></a>
+            <a class="gl-btn gl-btn--primary" href="/app">进入工作台 <ArrowNib dir="right" :size="16" /></a>
+            <a class="gl-btn gl-btn--ghost" href="#features">先看看它能做什么 <ArrowNib dir="down" :size="16" /></a>
           </div>
           <ul class="gl-hero-chips reveal" aria-label="核心特性">
             <li v-for="chip in heroChips" :key="chip.label">
@@ -150,7 +150,7 @@
                     <em class="gl-conf">{{ r.confidence.toFixed(2) }}</em>
                   </li>
                 </ul>
-                <p class="gl-card-foot">句式模板与触发词锚定 → 类型约束校验 → 输出带证据句的三元组</p>
+                <p class="gl-card-foot">句式模板与触发词锚定 <ArrowNib dir="right" :size="11" /> 类型约束校验 <ArrowNib dir="right" :size="11" /> 输出带证据句的三元组</p>
               </template>
 
               <template v-else-if="ch.demo === 'evidence'">
@@ -166,7 +166,7 @@
                 </p>
                 <dl class="gl-ev-meta">
                   <div><dt>触发词</dt><dd>{{ evidenceRel.trigger }}</dd></div>
-                  <div><dt>解释链</dt><dd>句式模板 → 类型校验 → 触发词命中 → 置信度合成</dd></div>
+                  <div><dt>解释链</dt><dd>句式模板 <ArrowNib dir="right" :size="11" /> 类型校验 <ArrowNib dir="right" :size="11" /> 触发词命中 <ArrowNib dir="right" :size="11" /> 置信度合成</dd></div>
                   <div><dt>位置</dt><dd>第 {{ (evidenceRel.sentence_index ?? 0) + 1 }} 句 · 可点击回跳原文</dd></div>
                 </dl>
               </template>
@@ -216,7 +216,7 @@
         <div class="gl-wrap">
           <header class="gl-sec-head reveal">
             <p class="gl-kicker">功能一览</p>
-            <h2 id="gl-bento-title" class="gl-h2">抽得出关系，<br />也守得住来路。</h2>
+            <h2 id="gl-bento-title" class="gl-h2">牵丝成网，<br />落笔有痕。</h2>
             <p class="gl-sec-sub">输入、抽取、核对、校正、导出——五件事，连成一条顺手的工作流。</p>
           </header>
 
@@ -290,7 +290,7 @@
         <div class="gl-wrap">
           <header class="gl-sec-head reveal">
             <p class="gl-kicker">可验证的评测</p>
-            <h2 id="gl-numbers-title" class="gl-h2">说它好不算数，<br />数字摊开给你重算。</h2>
+            <h2 id="gl-numbers-title" class="gl-h2">灯下对账，<br />一格一格重算。</h2>
             <p class="gl-sec-sub">评测脚本放在仓库里，一条命令就能在本机重跑；指标不靠界面上的好看。</p>
           </header>
 
@@ -312,7 +312,7 @@
         <div class="gl-wrap">
           <header class="gl-sec-head reveal">
             <p class="gl-kicker">工作台</p>
-            <h2 id="gl-demo-title" class="gl-h2">一个工作台，<br />四种看法。</h2>
+            <h2 id="gl-demo-title" class="gl-h2">方寸一屏，<br />四望皆明。</h2>
             <p class="gl-sec-sub">实体高亮、三元组、关系图谱、统计洞察——同一份结果的四个侧面，点哪边，另一边都跟着转身。</p>
           </header>
 
@@ -356,7 +356,7 @@
         <div class="gl-wrap gl-faq-grid">
           <header class="gl-sec-head reveal">
             <p class="gl-kicker">常见问题</p>
-            <h2 id="gl-faq-title" class="gl-h2">动手之前，<br />先替你问几句。</h2>
+            <h2 id="gl-faq-title" class="gl-h2">启程之前，<br />先替你问几句。</h2>
           </header>
 
           <div class="gl-faq-list reveal">
@@ -405,9 +405,9 @@
         </span>
         <div class="gl-wrap gl-cta-inner reveal">
           <p class="gl-kicker">开始使用</p>
-          <h2 id="gl-cta-title" class="gl-cta-title">现在，贴一段新闻试试。</h2>
+          <h2 id="gl-cta-title" class="gl-cta-title">不妨，把一段文字放进来。</h2>
           <p class="gl-cta-sub">无需注册 · 打开即用 · 数据只留在本机</p>
-          <a class="gl-btn gl-btn--primary gl-btn--big" href="/app">进入工作台 <span aria-hidden="true">→</span></a>
+          <a class="gl-btn gl-btn--primary gl-btn--big" href="/app">进入工作台 <ArrowNib dir="right" :size="18" /></a>
         </div>
       </section>
     </main>
@@ -451,6 +451,7 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useReveal } from '../composables/useReveal'
+import ArrowNib from './ArrowNib.vue'
 import demoData from '../data/landing-demo.json'
 
 const demo = demoData.sample
@@ -477,31 +478,31 @@ const heroChips = [
 const chapters = [
   {
     id: 'ch-entity', step: '01', kicker: '识别', demo: 'entities',
-    title: '先认出谁是谁',
+    title: '落笔之处，先识其名',
     desc: '人物、机构、地点、时间、金额、产品、概念、属性——八类实体，逐字亮起。原文里每一个名字，都不会被当作普通文字滑过去。',
     points: ['词典、词法规则与上下文线索一起判断', '机构名剥掉后缀，再归一', '按类型显隐，点名字回到原文'],
   },
   {
     id: 'ch-relation', step: '02', kicker: '抽取', demo: 'relation',
-    title: '再连出关系',
+    title: '句读之间，牵丝成线',
     desc: '二十八类关系，商业与日常各占一片：收购、投资、任职、合作，也认喜欢、居住、亲属与属性。每条结果都带着置信度和触发词。',
     points: ['句式模板与触发词，两头锚定', '指代消解与主语链，让「它」有了名字', '八类实体、二十八类关系，一次看全'],
   },
   {
     id: 'ch-evidence', step: '03', kicker: '追溯', demo: 'evidence',
-    title: '每条关系都有出处',
+    title: '一言既出，有迹可循',
     desc: '点开任意一条，视线落回证据句并亮起；命中策略、触发词、模板骨架与置信度层层摊开。答案从何而来，摊在纸上给你看。',
     points: ['证据句与三元组，点哪边都找得到对方', '四步判定链，答一句「为什么」', '改过的结果写回历史，留下人的手迹'],
   },
   {
     id: 'ch-bilingual', step: '04', kicker: '双语', demo: 'bilingual',
-    title: '中文英文，一套输出',
+    title: '中英异语，同归一卷',
     desc: '中文走自研词典与触发词，英文借 spaCy 认实体、拆句法；两条路，最后落到同一套三元组。语言自动分辨，也可由你指定。',
     points: ['按 CJK 占比分流，结果可复现', '中英的实体、关系、解释字段一一对上', '英文被动句，方向也不会倒'],
   },
   {
     id: 'ch-output', step: '05', kicker: '闭环', demo: 'export',
-    title: '改得了，也带得走',
+    title: '落笔可改，行远可携',
     desc: '三元组能增、能删、能改，撤销重做都在手边；实体边界与类型也可单独校正。六种格式导出，历史里搜一个词，旧记录就回来。',
     points: ['CSV 带 BOM，Excel 打开不乱码', 'GraphML / Cypher 直进 Gephi、Neo4j', 'FTS5 全文检索，一键复现'],
   },
@@ -809,8 +810,8 @@ onBeforeUnmount(() => {
   --gl-bg: #041228;
   --gl-bg-2: #051b3a;
   --gl-ink: #eef4ff;
-  --gl-ink-2: #c6d6f1;
-  --gl-muted: #93a8c9;
+  --gl-ink-2: #d2dff5;
+  --gl-muted: #a8bcdc;
   --gl-blue: #4a86ff;
   --gl-orange: #ff6a3d;
   --gl-gold: #f3bf5c;
@@ -1007,9 +1008,10 @@ onBeforeUnmount(() => {
   font-family: var(--font-serif);
   font-weight: 500;
   font-size: clamp(2.1rem, 4.2vw, 3.6rem);
-  line-height: 1.14;
-  letter-spacing: -0.01em;
-  color: #f5f9ff;
+  line-height: 1.2;
+  letter-spacing: 0.005em;
+  color: #f8fbff;
+  text-shadow: 0 0 46px rgba(74, 134, 255, 0.22);
 }
 .gl-sec-sub {
   margin: 18px 0 0;
@@ -1308,9 +1310,9 @@ onBeforeUnmount(() => {
 .gl-points li {
   position: relative;
   padding-left: 18px;
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--gl-muted);
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: #b9cbe8;
 }
 .gl-points li::before {
   content: '';
@@ -1833,7 +1835,7 @@ onBeforeUnmount(() => {
   background: rgba(79, 208, 140, 0.12);
   border: 1px solid rgba(79, 208, 140, 0.25);
 }
-.gl-window-img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; background: #f4f1e8; }
+.gl-window-img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; background: #071a38; }
 .gl-view-caption { margin: 16px 0 0; font-size: 13px; color: var(--gl-muted); }
 
 .gl-fade-enter-active, .gl-fade-leave-active { transition: opacity 0.25s ease; }
@@ -2062,6 +2064,20 @@ onBeforeUnmount(() => {
 }
 
 
+/* ---------- 3.23.0 箭头：细线弯钩，hover 时轻轻滑出 ---------- */
+.gl-nav-cta .arrow-nib,
+.gl-btn .arrow-nib { margin-left: 2px; }
+.gl-nav-cta:hover .arrow-nib--right,
+.gl-btn:hover .arrow-nib--right { transform: translateX(4px); }
+.gl-btn:hover .arrow-nib--down { transform: translateY(4px); }
+.gl-card-foot .arrow-nib,
+.gl-ev-meta dd .arrow-nib {
+  margin: 0 2px;
+  color: var(--gl-gold);
+  opacity: 0.85;
+  vertical-align: -0.12em;
+}
+
 /* ---------- 3.22.0 加一点流动的细节：进度线、跟随光、飘带、扫光 ---------- */
 .gl-progress {
   position: fixed;
@@ -2174,5 +2190,6 @@ onBeforeUnmount(() => {
   .gl-grad { animation: none; }
   .gl-hero::after { display: none; }
   .gl-btn--primary::after { display: none; }
+  .gl-btn:hover .arrow-nib { transform: none; }
 }
 </style>

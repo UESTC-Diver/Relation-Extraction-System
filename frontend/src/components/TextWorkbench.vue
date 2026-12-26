@@ -292,7 +292,7 @@ function submit() {
 
 .wb-count {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.2px;
@@ -309,10 +309,10 @@ function submit() {
 
 /* 清空移到标题行：不再紧贴主按钮，降低误点概率 */
 .wb-clear {
-  height: 20px;
-  padding: 0 6px;
+  height: 22px;
+  padding: 0 7px;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   background: transparent;
   border: 1px solid transparent;
@@ -334,10 +334,10 @@ function submit() {
 
 /* ---------- 示例芯片 ---------- */
 .sample-chip {
-  height: 26px;
-  padding: 0 11px;
+  height: 28px;
+  padding: 0 12px;
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--ink-2);
   background: rgba(148, 180, 255, 0.07);
   border: 1px solid var(--line);
@@ -370,7 +370,7 @@ function submit() {
 
 .wb-label {
   flex: none;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
   margin-right: 3px;
 }
@@ -392,10 +392,10 @@ function submit() {
   overflow: hidden;
 }
 .wb-lang-btn {
-  height: 26px;
-  padding: 0 12px;
+  height: 28px;
+  padding: 0 13px;
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
   background: var(--surface-2);
   border: 0;
@@ -411,7 +411,7 @@ function submit() {
 }
 .wb-lang-note {
   min-width: 0;
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--muted);
   overflow: hidden;
   white-space: nowrap;
@@ -427,10 +427,11 @@ function submit() {
 
 .wb-textarea :deep(.el-textarea__inner) {
   height: 100%;
-  padding: 12px 13px;
+  padding: 13px 14px;
   font-family: inherit;
-  font-size: 13.5px;
-  line-height: 1.9;
+  font-size: 14.5px;
+  line-height: 1.95;
+  letter-spacing: 0.01em;
   color: var(--ink);
   background: var(--surface);
   border-radius: var(--r-sm);
@@ -440,8 +441,8 @@ function submit() {
 
 .wb-textarea :deep(.el-textarea__inner::placeholder) {
   color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.9;
+  font-size: 13.5px;
+  line-height: 1.95;
 }
 
 /* ---------- 标题 + 操作：吸附在面板底部 ---------- */
@@ -460,7 +461,7 @@ function submit() {
 }
 
 .wb-title :deep(.el-input__inner) {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .wb-actions {
@@ -470,9 +471,9 @@ function submit() {
 }
 
 .wb-actions :deep(.el-button) {
-  height: 32px;
-  padding: 0 12px;
-  font-size: 12.5px;
+  height: 34px;
+  padding: 0 13px;
+  font-size: 13px;
 }
 
 .wb-actions :deep(.el-upload) {
@@ -486,7 +487,7 @@ function submit() {
 
 .wb-hint {
   margin: -2px 0 0;
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--muted);
   text-align: right;
 }
@@ -499,9 +500,9 @@ function submit() {
 }
 
 .wb-ability :deep(.el-collapse-item__header) {
-  height: 28px;
+  height: 32px;
   border-bottom: none;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
   background: transparent;
 }
@@ -528,7 +529,7 @@ function submit() {
 }
 
 .ability-label {
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--muted);
   letter-spacing: 0.8px;
   margin-bottom: 5px;
@@ -542,9 +543,9 @@ function submit() {
 }
 
 .ability-tag {
-  font-size: 11px;
-  line-height: 1.6;
-  padding: 1px 7px;
+  font-size: 12px;
+  line-height: 1.65;
+  padding: 1px 8px;
   border-radius: var(--r-xs);
   border: 1px solid transparent;
   cursor: default;
@@ -552,7 +553,7 @@ function submit() {
 
 .ability-note {
   margin: 4px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.75;
   color: var(--muted);
 }
