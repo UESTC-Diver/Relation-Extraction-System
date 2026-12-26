@@ -4,8 +4,8 @@
 
   <!-- 页面转场：key 随路由变化，out-in 保证旧页淡出后新页才进场；
        wrapper 承担高度链，让工作台 .app 的 height:100% 仍然成立。 -->
-  <Transition>
-    <div :key="page" class="page-shell" :class="{ 'page-shell--app': page === 'app' }">
+  <Transition name="page" mode="out-in">
+    <div :key="page" class="page-shell" :class="{ 'page-shell--app': page === 'app', 'is-arriving': arriving }">
       <LandingPage v-if="page === 'landing'" />
 
       <TheoryPage v-else-if="page === 'theory'" />
@@ -455,6 +455,32 @@ function resolvePage() {
 }
 const page = ref(resolvePage())
 
+/* ---------- 步入工作台的转场 ----------
+   /app 首次进入必须整页加载（Element Plus 未注册），因此没法靠 Vue 的
+   <Transition> 做交接：改为离开前把首页压暗、放大、虚化 300ms，落地后
+   工作台从下方轻托上来，中间由 sessionStorage 的一次性标记衔接。 */
+const HANDOFF_KEY = 're.handoff'
+const arriving = ref(false)
+let handoffTimer = 0
+let handoffInFlight = false
+
+function handoffTo(target) {
+  if (handoffInFlight) return
+  handoffInFlight = true
+  try {
+    sessionStorage.setItem(HANDOFF_KEY, '1')
+  } catch {
+    /* 隐私模式下 sessionStorage 不可用，仍继续跳转 */
+  }
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (reduce) {
+    location.assign(target)
+    return
+  }
+  document.documentElement.classList.add('is-handoff')
+  handoffTimer = window.setTimeout(() => location.assign(target), 300)
+}
+
 /* SPA 共用一个 index.html，标题与 robots 必须跟着路由走：工作台和 404
    不该被搜索引擎当内容页收录，静态试用页则应当可以索引。 */
 const PAGE_META = {
@@ -495,7 +521,7 @@ function applyPageMeta() {
 function onPopstate() {
   const next = resolvePage()
   if (next === 'app' && needsElementReload(location.pathname, window.__RE_EP_READY)) {
-    location.reload()
+    handoffTo(location.pathname + location.search + location.hash)
     return
   }
   page.value = next
@@ -518,7 +544,7 @@ function onDocumentLinkClick(event) {
   event.preventDefault()
   const target = anchor.pathname + anchor.search + anchor.hash
   if (needsElementReload(anchor.pathname, window.__RE_EP_READY)) {
-    location.assign(target)
+    handoffTo(target)
     return
   }
   if (location.pathname + location.search + location.hash !== target) {
@@ -1153,12 +1179,27 @@ watch(
 )
 
 onMounted(() => {
+  if (arriving.value === false) {
+    try {
+      if (sessionStorage.getItem(HANDOFF_KEY)) {
+        sessionStorage.removeItem(HANDOFF_KEY)
+        arriving.value = true
+        window.setTimeout(() => {
+          arriving.value = false
+        }, 900)
+      }
+    } catch {
+      /* 忽略隐私模式异常 */
+    }
+  }
+
   applyPageMeta()
   window.addEventListener('popstate', onPopstate)
   document.addEventListener('click', onDocumentLinkClick)
 })
 
 onBeforeUnmount(() => {
+  window.clearTimeout(handoffTimer)
   window.removeEventListener('popstate', onPopstate)
   document.removeEventListener('click', onDocumentLinkClick)
   window.removeEventListener('keydown', onGlobalKeydown)

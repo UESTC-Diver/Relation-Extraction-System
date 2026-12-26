@@ -262,6 +262,15 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 - **修复**：新增 `utils/entry.js` 的 `needsElementReload(pathname, epReady)`；`element-setup.js` 注册完成后置 `window.__RE_EP_READY = true`。App.vue 在站内链接拦截与 `popstate` 中判断：组件库未就绪而目标是 `/app` 时走整页跳转（`location.assign` / `location.reload`），就绪后仍保留 SPA 过渡；`/application` 等形近路径不误触发。
 - 回归：新增 `tests/entry.spec.js` 3 条（前端 18 → 21 tests）；Playwright 复测「首页 → 进入工作台」输入框存在且可输入、示例抽取 18 实体 / 9 关系、浏览器回退再前进仍可用、直接刷新 `/app` 正常、首页 ↔ 原理页 SPA 切换正常，0 JS 报错；规则与后端未改动，金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed 不变。
 
+### 3.23.3 转场、按键与输入手感打磨（前端，无后端改动）
+
+- **范围**：`LandingPage.vue`（标题去句号、按钮按压）、`App.vue`（`handoffTo` 整页交接、`page` 过渡 + `mode=out-in`、`is-arriving`）、`styles.css`（转场类、选区、`.btn-quiet/.btn-icon` 按压）、`element-overrides.css`（按钮按压、聚焦外环）、`TextWorkbench.vue`（`is-typing` 呼吸光与计数变色）、`TheoryPage.vue`（CTA 按压）。后端只改 `VERSION`。
+- **进入工作台**：`/app` 首次进入仍需整页加载，点击时 `html.is-handoff` 让 `#app` 在 280ms 内 `opacity→0`、`scale→1.015`，随后 `location.assign`；落地后靠 `sessionStorage` 的一次性标记挂 `is-arriving`，`.page-shell` 播 `pageArrive`（`translateY(18px) scale(.99)` → 终态，620ms）。只动 `opacity/transform`，不加 `filter`，避免 WebGL 画布重栅格化；reduced-motion 直接跳转。
+- **SPA 切页**：`<Transition name="page" mode="out-in">`，旧页向上淡出、新页向下 14px 淡入，各 260ms。
+- **按键**：`.gl-btn / .gl-nav-cta / .tp-cta / .tp-try` 与 Element 按钮、`.btn-quiet / .btn-icon`、`.sample-chip / .wb-lang-btn / .wb-clear` 统一 `:active` 压到 0.92–0.96；主按钮按下加径向暖光与 `brightness(.94)`。
+- **输入**：聚焦 3px 橘色外环；`bumpTyping()` 在 `@input` 挂 `is-typing`，输入框亮橘线 + 柔光、计数变 `#ffb38f`，停手 480ms 回落；placeholder 聚焦降透明；`::selection` 改橘色。
+- 回归：lint clean、21 tests、build 无警告；Playwright 复核离场/落地/SPA 转场、输入光晕与回落、按压矩阵，0 报错；后端 ruff clean、pytest 162 passed。
+
 ### 3.23.2 首页四视图换图与缓存失效（前端 + 静态缓存头）
 
 - **根因**：`public/media/view-*.png` 在 3.23.0 已重拍为夜空版，但 URL 不变且后端 `/media/` 给 1 天缓存，旧浏览器缓存让首页仍显示米白旧图。

@@ -167,6 +167,38 @@ body.lp-active #app { height: auto; min-height: 100%; }
 body:not(.lp-active) #app { position: relative; z-index: 1; }
 .page-shell { position: relative; z-index: 1; min-height: 100%; }
 
+/* ---------- 页面转场：SPA 切页（首页 ↔ 原理页）淡出上浮 ---------- */
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.26s var(--ease), transform 0.26s var(--ease);
+}
+.page-leave-active { pointer-events: none; }
+.page-enter-from { opacity: 0; transform: translateY(14px) scale(0.994); }
+.page-leave-to { opacity: 0; transform: translateY(-10px) scale(0.994); }
+
+/* 整页 reload 进工作台：旧页先收拢压暗 300ms，落地后新页轻托上来 */
+html.is-handoff #app {
+  opacity: 0;
+  transform: scale(1.015);
+  transition: opacity 0.28s var(--ease), transform 0.28s var(--ease);
+  pointer-events: none;
+}
+
+@keyframes pageArrive {
+  from { opacity: 0; transform: translateY(18px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.page-shell.is-arriving { animation: pageArrive 0.62s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* 文本选区：选中文字时泛一点轨道橘 */
+::selection { background: rgba(255, 106, 61, 0.35); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter-active, .page-leave-active { transition: none; }
+  .page-shell.is-arriving { animation: none; }
+  html.is-handoff #app { opacity: 1; transform: none; }
+}
+
 /* ---------- 焦点可见性：全局兜底 ----------
    自定义的 chip / 分段控件 / 列表行 / 图标按钮都不是 Element 组件，
    必须自己给焦点环，否则键盘用户完全无法判断焦点在哪 */
@@ -376,7 +408,9 @@ h1.u-serif, h2.u-serif, h3.u-serif {
 }
 
 .btn-quiet:active {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.955);
+  background: var(--tone-4);
+  transition-duration: 0.08s;
 }
 
 /* 结果面板：方形图标按钮 */
@@ -400,7 +434,9 @@ h1.u-serif, h2.u-serif, h3.u-serif {
 }
 
 .btn-icon:active {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.92);
+  background: var(--tone-4);
+  transition-duration: 0.08s;
 }
 
 /* 导出菜单：每项两行（格式名 + 用途说明） */

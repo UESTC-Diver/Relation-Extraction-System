@@ -6,7 +6,7 @@
         <small>贴一段文字，或递进来一个 .txt / .pdf / .docx</small>
       </div>
       <div class="wb-head-right">
-        <span class="wb-count" :class="{ 'is-warn': charCount > 18000 }">
+        <span class="wb-count" :class="{ 'is-warn': charCount > 18000, 'is-typing': typing }">
           {{ charCount }}<i>/20000</i>
         </span>
         <button
@@ -53,12 +53,14 @@
     <el-input
       v-model="text"
       class="wb-textarea"
+      :class="{ 'is-typing': typing }"
       type="textarea"
       :rows="11"
       resize="none"
       maxlength="20000"
       aria-label="待分析的文本"
       placeholder="例如：9月5日，腾讯控股宣布以每股58美元的价格收购搜狗公司全部流通股，交易总金额约为35亿美元。搜狗公司成立于2004年，总部位于北京，创始人为王小川……"
+      @input="bumpTyping"
       @keydown.ctrl.enter="submit"
       @keydown.meta.enter="submit"
     />
@@ -135,7 +137,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { InfoFilled, MagicStick, Upload } from '@element-plus/icons-vue'
 
@@ -199,6 +201,18 @@ const abilityNote = computed(() =>
 
 const opened = ref([])
 const activeSample = ref('')
+
+/* 键入时输入框亮一圈橘色呼吸光，停手 480ms 后缓缓退回，让打字有落笔感 */
+const typing = ref(false)
+let typingTimer = 0
+function bumpTyping() {
+  typing.value = true
+  window.clearTimeout(typingTimer)
+  typingTimer = window.setTimeout(() => {
+    typing.value = false
+  }, 480)
+}
+onBeforeUnmount(() => window.clearTimeout(typingTimer))
 
 const text = computed({
   get: () => props.modelValue,
@@ -296,6 +310,7 @@ function submit() {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.2px;
+  transition: color 0.22s var(--ease);
 }
 
 .wb-count i {
@@ -305,6 +320,10 @@ function submit() {
 
 .wb-count.is-warn {
   color: var(--warn);
+}
+
+.wb-count.is-typing {
+  color: #ffb38f;
 }
 
 /* 清空移到标题行：不再紧贴主按钮，降低误点概率 */
@@ -319,6 +338,10 @@ function submit() {
   border-radius: var(--r-xs);
   cursor: pointer;
   transition: color var(--dur-press) var(--ease), background var(--dur-press) var(--ease), border-color var(--dur-press) var(--ease);
+}
+
+.wb-clear:active:not(:disabled) {
+  transform: scale(0.93);
 }
 
 .wb-clear:hover:not(:disabled) {
@@ -344,7 +367,12 @@ function submit() {
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
-  transition: color var(--dur-color) var(--ease), border-color var(--dur-color) var(--ease), background var(--dur-color) var(--ease), box-shadow var(--dur-color) var(--ease);
+  transition: color var(--dur-color) var(--ease), border-color var(--dur-color) var(--ease), background var(--dur-color) var(--ease), box-shadow var(--dur-color) var(--ease), transform 0.16s var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+.sample-chip:active {
+  transform: scale(0.94);
+  transition-duration: 0.07s;
 }
 .sample-chip:hover {
   color: #f6d79a;
@@ -403,6 +431,10 @@ function submit() {
   transition: background var(--dur-press) var(--ease), color var(--dur-press) var(--ease);
 }
 .wb-lang-btn + .wb-lang-btn { border-left: 1px solid var(--line-strong); }
+.wb-lang-btn:active {
+  transform: scale(0.96);
+  filter: brightness(0.92);
+}
 .wb-lang-btn:hover { color: var(--ink); }
 .wb-lang-btn.is-active {
   color: #1a0c06;
@@ -443,6 +475,22 @@ function submit() {
   color: var(--muted);
   font-size: 13.5px;
   line-height: 1.95;
+}
+
+/* 正在输入：内圈橘线 + 外圈柔光呼吸；停手后由 .is-typing 移除，自然回落 */
+.wb-textarea.is-typing :deep(.el-textarea__inner) {
+  background: rgba(8, 22, 48, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(255, 106, 61, 0.62), 0 0 0 3px rgba(255, 106, 61, 0.09),
+    0 0 34px -10px rgba(255, 106, 61, 0.55);
+}
+
+.wb-textarea :deep(.el-textarea__inner:focus::placeholder) {
+  opacity: 0.55;
+  transition: opacity 0.2s ease;
+}
+
+.wb-textarea :deep(.el-textarea__inner::placeholder) {
+  transition: opacity 0.2s ease;
 }
 
 /* ---------- 标题 + 操作：吸附在面板底部 ---------- */

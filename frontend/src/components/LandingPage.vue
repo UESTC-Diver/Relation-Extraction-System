@@ -71,7 +71,7 @@
             <i aria-hidden="true"></i>电子科技大学 · UESTC<i aria-hidden="true">·</i>1956 · 成都
           </p>
           <h1 id="gl-title" class="gl-h1 reveal">
-            从一段文字里，<br /><span class="gl-grad">看见关系。</span>
+            从一段文字里，<br /><span class="gl-grad">看见关系</span>
           </h1>
           <p class="gl-hero-lede reveal">
             把一段中英文交给它：八类实体在字里亮起，二十八类关系在句间连成线。每一条线索都系着证据句，顺着它，走回原文那一行。
@@ -972,6 +972,12 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .gl-nav-cta:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 12px 34px rgba(255, 130, 70, 0.4); }
+.gl-nav-cta:active {
+  transform: translateY(1px) scale(0.955);
+  filter: brightness(0.94);
+  box-shadow: 0 4px 14px rgba(255, 130, 70, 0.34);
+  transition-duration: 0.09s;
+}
 
 .gl-menu-btn {
   display: none;
@@ -2128,6 +2134,25 @@ onBeforeUnmount(() => {
 
 /* 主按钮：hover 时一道高光从左边扫到右边 */
 .gl-btn--primary { position: relative; overflow: hidden; }
+.gl-btn { position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+/* 按下时先压下去再回弹，主按钮补一层从指尖扩散的暖光 */
+.gl-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(130px circle at 50% 50%, rgba(255, 255, 255, 0.55), transparent 68%);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  pointer-events: none;
+}
+.gl-btn:active { transform: translateY(1px) scale(0.955); transition-duration: 0.09s; }
+.gl-btn--primary:active {
+  box-shadow: 0 4px 14px rgba(255, 125, 65, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  filter: brightness(0.94) saturate(1.06);
+}
+.gl-btn--primary:active::before { opacity: 0.75; }
+.gl-btn--ghost:active { background: rgba(20, 52, 100, 0.8); border-color: rgba(243, 191, 92, 0.7); }
 .gl-btn--primary::after {
   content: '';
   position: absolute;

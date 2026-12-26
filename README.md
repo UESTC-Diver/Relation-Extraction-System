@@ -61,6 +61,7 @@
 | **介绍页交互修复与动效升级**（3.20.0） | 修首页「点一下元素就消失、再也收不回来」的根因：`useReveal` 原先给 `.reveal` 加 `class="is-in"`，而 Vue 在 `:class`（`is-open / is-selected / is-done`）变化时会整体覆盖 `className`，把 `is-in` 擦掉 → 元素回到 `opacity: 0` 且仍占位拦截点击（看板行、能力列表项、FAQ、接口示例卡都会中招）；改用 `data-reveal="in"` 属性选择器后点击 / 切换 / 收起全部即时生效，「复原不了」不再出现。看板详情与 FAQ 改为 `grid-template-rows 0fr→1fr` 手风琴动画，配朱线自上而下绘制、内容上移淡入、＋→− 图标旋转；接口示例面板重跑时红色扫描带、首屏红线描绘、处理流程点阵分三段（散乱 → 收束 → 有序）依次入场；`prefers-reduced-motion` 全部关闭；`/theory` 原理页保持静态。顺带 `attr.py` 主语尾部剥「大多 / 本身…」——`日子大多平淡，可细碎的专注本身就很有力量。` → `日子 —属性→ 平淡`、`专注 —属性→ 有力量`（旧版头实体为 `日子大多 / 专注本身`）；金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed、前端 18 tests 不变 |
 | **工作台入口组件库注册修复**（3.20.1） | 修「首页点『进入工作台』后没有输入框、上传 / 开始抽取没有样式、怎么都输入不了」：站内链接拦截把 `/` → `/app` 改成 `pushState` SPA 切页，但 `main.js` 只在首次加载 `/app` 时注册 Element Plus，组件库未注册让 `el-input` 退化成空标签（`el-button` 失样式、`el-collapse` 标题槽不渲染）。新增 `utils/entry.js` 的 `needsElementReload`：组件库未就绪（`window.__RE_EP_READY`）时进入 `/app` 走整页加载，`popstate` 回流同理；就绪后仍保留站内过渡；`/application` 等形近路径不误触发。新增 `tests/entry.spec.js` 3 条（前端 21 tests）；Playwright 复测首页进工作台可输入、示例抽取 18 实体 / 9 关系、回退前进与直接刷新正常、首页 ↔ 原理页仍 SPA；后端与评测口径未变 |
 | **首页重写：双轨 · GINKGO ORBIT**（3.21.0） | 首页从「纸色校样」改为深蓝夜空的 3D 产品落地页，只讲功能、不写原理：Three.js（0.188）实时场景把两条电子轨道 + 96 片银杏叶 + 真实示例（腾讯收购搜狗）的实体关系图谱放在同一画面，滚动驱动 6 个镜头（首屏 + 五个功能章节：识别实体 / 抽取关系 / 证据追溯 / 中英双语 / 校正导出），聚焦阶段主关系弧线加亮、其余变暗；右侧 5 个分镜演示卡随章节切换（实体高亮 / 三元组置信度 / 证据句与判定链 / 双语 schema / 六种导出格式）。融入电子科技大学元素：导航与页脚校徽、`求实求真 · 大气大为 · 1956 · 成都` 与英文校名。下方依次是 7 张 Bento 功能卡（含 28 类关系云）、进入视口后滚动的评测数字（0.955 / 145/145 / 28 / 8 / 0）、工作台四视图截屏切换、FAQ 手风琴、银杏叶 CTA 与成电页脚；导航玻璃化、锚点偏移避让吸顶栏。性能与降级：`three` 单独成块、`orbitScene.js` 仅首页动态 import，WebGL 失败自动降级 SVG 静态海报，`prefers-reduced-motion` 只渲染静态帧；构建无体积警告。同步把工作台 / 页头过时的「19 类关系」改为「28 类关系」；后端与评测口径未变（F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed、前端 21 tests） |
+| **转场、按键与输入手感打磨**（3.23.3） | 首屏标题去掉句号（「从一段文字里，/ 看见关系」）；进入工作台改为「旧页压暗收拢 280ms → 新页自下而上 620ms 托起」的整页交接（`sessionStorage` 单手交接标记，尊重 reduced-motion），SPA 切页补 `page` 过渡（淡出上浮，`mode=out-in`）；首页按钮 / 导航 CTA / 原理页 CTA / Element 按钮 / 输入芯片 / 图标按钮统一按压缩放 + 主按钮指尖暖光 + 回弹；输入框聚焦加 3px 橘色外环，键入时亮起橘色呼吸光、停手 480ms 回落，计数同步变色，选区改橘色。前端 lint clean、21 tests、build 无警告；Playwright 复核转场类名与落地动画、输入光晕与按压 `scale(0.955)`、0 报错；后端仅升版本号（F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed） |
 | **首页四视图换图与缓存失效**（3.23.2） | 首页 `views` 四张视图与 `@font-face` URL 统一带 `?v=3.23.2`，发版即换新 URL；后端 `/media/` 缓存由 1 天降到 5 分钟、`/fonts/` 改 `immutable` 长缓存，修复旧浏览器缓存导致首页仍显示米白旧图的问题。前端 lint clean、21 tests、build 无警告；Playwright 复核首页 `.gl-window` 已加载夜空新图（1440×900）、0 溢出 0 报错；后端仅缓存头与版本号改动（F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed） |
 | **全站字体换成思源宋体**（3.23.1） | 正文、标题、表单、表格统一换成思源宋体（Noto Serif SC，随站点打包常用字 woff2 子集，离线可用、缺字回落系统宋体），横细竖粗一改此前的无衬线观感；首页主标题 / 区块标题字重 500→600 立气势；`index.html` 的 `theme-color` / `color-scheme` 同步改深色（`#041228` / `dark`）。前端 lint clean、21 tests、build 无警告，Playwright 1440 两档 0 溢出 0 报错；后端仅升版本号（F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed） |
 | **可读性、诗意标题与手写箭头**（3.23.0） | 首页五个功能章节与区块标题改为带诗意的短句（「落笔之处，先识其名」「一言既出，有迹可循」「灯下对账，一格一格重算」等），释义仍由正文承担；新增 `ArrowNib.vue` 手写感 SVG 细线弯钩箭头，替换首页导航 / 首屏 / 演示卡流程 / CTA 与原理页、工作台的字符箭头，hover 轻滑、reduced-motion 不动；`public/media/view-*.png` 四张工作台视图重拍为夜空主题并加深图片窗口底色；`:root` 文字色整体提亮（次级文字 ≥7:1）、玻璃面板加厚，输入框 13.5→14.5px、实体句子 14→15px、三元组表格 12.5→13.5px、实体清单 12→13.5px、统计与图谱标签同步放大，实体高亮与关系标签底色加深、关系色向白提亮 40%、置信度换亮色三档；工作台空状态改衬线大标题。前端 lint clean、21 tests、build 无警告，Playwright 1440 / 390 无溢出无报错；后端仅升版本号（F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed） |
@@ -143,6 +144,19 @@
 - **动效统一**：`styles.css` 的 `:root` 是全站唯一节奏源 —— 单一曲线 `cubic-bezier(0.22, 1, 0.36, 1)`、六档时长（按压 140 / 交换 200 / 状态 300 / 位移 500 / 显现 700 / 扫光 600ms）；只动 `transform` 与 `opacity`，`prefers-reduced-motion` 下只留终态。3.3.0 起首页按「一屏一屏」排：每屏 `min-height: 100svh`、内容垂直居中，首屏只放标题、说明和两个动作，翻下去才见到示例屏（3.3.1 删掉了首屏底部那个「往下看」按钮，翻页交给浏览器原生滚动）；入场以 `[data-screen]` 为单位整组触发（`useReveal`），屏顶进到视口 62% 才启动，屏内按 DOM 顺序各错开 90ms、最多五级。首屏高度扣掉吸顶导航的实际高度，打开时下一屏一个像素都不露出。自带 transform 的区块（价值段主视觉、倾斜的边界卡）挂在外层容器上显现，避免与入场 transform 打架。
 - **跨页签名**：朱线是唯一贯穿的签名细节——品牌标记（朱笔圈住一行原文，牵出关系线到朱色节点）、首页朱笔下划线、工作台证据定位的句下朱线、首页价值段的朱圈批注；三处字标共用同一个 `BrandMark.vue`。页签指示条按真实 `offsetLeft` 单条滑动，高频列表（句子 / 表格 / 下拉项）不做 stagger，切页签不重播入场。
 - 3.23.1 起全站（正文、标题、表单、表格）统一用思源宋体（Noto Serif SC），以常用字子集 `fonts/noto-serif-sc-ui.woff2` 随站点打包、离线可用，缺字回落系统宋体；数字统一 `tabular-nums`。
+
+### 转场、按键与输入手感打磨（3.23.3）
+
+- **首屏标题**：`从一段文字里，看见关系。` → `从一段文字里，看见关系`，去掉收尾句号，让大字留白更干净。
+- **进入工作台的交接**：`/` 到 `/app` 必须整页加载（Element Plus 未注册），改用两段式转场——点击时给 `<html>` 加 `is-handoff`，`#app` 在 280ms 内压暗到 0 并轻放大 `1.015`，随后 `location.assign`；落地后 `sessionStorage` 里的一次性标记让 `App.vue` 挂 `is-arriving`，`.page-shell` 以 `pageArrive`（上移 18px + 缩放 0.99 → 终态，620ms 指数缓出）托起。只动 `opacity / transform`，不叠 `filter`，避免整屏 WebGL 画布重栅格化卡顿；`prefers-reduced-motion` 下直接跳转、不做缩放。
+- **SPA 切页**：`<Transition name="page" mode="out-in">`，旧页 260ms 向上淡出、新页自下 14px 淡入（同样只动透明与位移）。
+- **按键反馈**：首页 `.gl-btn`、`.gl-nav-cta`、原理页 `.tp-cta / .tp-try` 按下时 `translateY(1px) scale(0.955)`，主按钮再加径向暖光与 `brightness(.94)`，松手弹回；Element Plus 按钮（含「开始抽取」主按钮）、`.btn-quiet / .btn-icon`、示例芯片、语言切换、清空按钮统一补 `:active` 按压档（0.92–0.96 缩放），并加 `-webkit-tap-highlight-color: transparent`。
+- **输入手感**：聚焦态加 `0 0 0 3px rgba(255,106,61,.1)` 橘色外环；`TextWorkbench` 新增 `bumpTyping()`，`@input` 时给 `.wb-textarea` 挂 `is-typing`（内圈橘线 0.62 + 外圈柔光），停手 480ms 自动淡出，字符计数同步变暖橘；占位符在聚焦时降到 55% 透明度，选区改为半透轨道橘。
+- **验证**：`npm run lint` clean、`npm test` 21 passed、`build` 无警告；Playwright 复核首屏标题无句号、离场透明度曲线（0→0.31→0.05→0）、落地 `pageArrive` 动画、输入 `is-typing` 光晕与 750ms 后回落、按压 `matrix(0.955, …, scaleY 0.955)` 与 `brightness(0.94)`、SPA `page-leave-active` 出现；0 JS 报错；后端仅升 `VERSION`，ruff clean、pytest 162 passed，评测口径未动。
+
+![首屏标题去掉句号（3.23.3）](docs/screenshots/100-landing-title-1440-3.23.3.png)
+
+![输入时的橘色呼吸光与计数反馈（3.23.3）](docs/screenshots/101-app-input-feedback-1440-3.23.3.png)
 
 ### 首页四视图换图与缓存失效（3.23.2）
 
@@ -361,7 +375,7 @@ python -m spacy download en_core_web_sm
 国内网络下载模型卡住时，可改用镜像直装 wheel（命令见 `requirements-en.txt` 注释）。未装模型时 `health` 报 `engines.en.available=false`，英文抽取返回 503 提示，**中文与其它功能完全不受影响**——两个引擎按语言分流，互不拖累。
 
 - 接口文档：<http://127.0.0.1:8000/docs>
-- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `3.23.2`）
+- 健康检查：<http://127.0.0.1:8000/api/health>（`version` 为 `3.23.3`）
 
 ### 3A. 前端开发模式（热更新）
 
@@ -552,7 +566,7 @@ npm run build
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/health` | 健康检查：版本（3.23.2）、关系类型总数（28）、记录数、库大小、FTS5 是否启用、并发上限、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
+| `GET` | `/api/health` | 健康检查：版本（3.23.3）、关系类型总数（28）、记录数、库大小、FTS5 是否启用、并发上限、双引擎状态（`engines.zh` / `engines.en`，`engine=dual-engine` 表示两引擎都可用） |
 | `POST` | `/api/extract` | 请求体 `{text, title, save, language, use_llm}`，返回 `{record_id, result}`；`language` 取 `auto`（默认）/ `zh`（自研规则引擎）/ `en`（spaCy 引擎），结果里回显 `language` / `language_detection`，每条关系带 `explanation`；`use_llm`（可选，布尔）只在规则零关系句上调用 AI 兜底（省略时读环境 `IE_LLM_FALLBACK`，默认开；显式 `false` 关闭）；英文模型缺失返回 503、并发超额返回 429 |
 | `POST` | `/api/extract/file` | `multipart/form-data` 上传 `.txt/.md/.text/.pdf/.docx`（≤2MB），可选 `language` / `use_llm` query 参数；纯文本自动识别编码，PDF / DOCX 走本地解析库 |
 | `POST` | `/api/trace` | 请求体 `{text, use_user_config}`，返回 9 个阶段中间快照（分句 / 分词 / 五路实体候选与消解 / 指代 / 模板 / 触发词 / 系词属性兜底 / 属性句兜底 / 去重）及最终 `result`；不落库，用于定位断点 |
@@ -749,7 +763,7 @@ CREATE TABLE relations (
 - 视觉改动可用 `design-taste-frontend` 的 `lint.mjs`（源码静态检查）与 `inspect.mjs`（生产构建 1440 / 768 / 390 渲染检查）复核，当前结论见「首页：可交互的产品入口」。
 - `npm run build` 会清空 `frontend/dist/`，截图辅助文件之类的临时内容不要留在 `dist/` 里。
 
-### 交付基线（2026-12-26 实测，3.23.2）
+### 交付基线（2026-12-26 实测，3.23.3）
 
 | 项目 | 结论 |
 | --- | --- |

@@ -267,6 +267,7 @@ const relationRows = order.map(([key, label]) => {
   transition: transform var(--dur-color) var(--ease), box-shadow var(--dur-color) var(--ease) !important;
 }
 .tp-try:hover { transform: translateY(-1px); box-shadow: 0 14px 30px -12px rgba(255, 130, 89, 0.9); }
+.tp-try:active { transform: translateY(1px) scale(0.955); filter: brightness(0.94); transition-duration: 0.09s; }
 
 /* ---------- 主体 ---------- */
 .tp-main { max-width: 1120px; margin: 0 auto; padding: 0 24px 72px; }
@@ -422,6 +423,7 @@ const relationRows = order.map(([key, label]) => {
   transition: transform var(--dur-color) var(--ease), box-shadow var(--dur-color) var(--ease);
 }
 .tp-cta:hover { transform: translateY(-2px); box-shadow: 0 22px 52px -18px rgba(255, 130, 89, 0.95); }
+.tp-cta:active { transform: translateY(1px) scale(0.955); box-shadow: 0 8px 24px -14px rgba(255, 130, 89, 0.9); filter: brightness(0.94); transition-duration: 0.09s; }
 
 .tp-footer {
   max-width: 1120px; margin: 0 auto; padding: 28px 24px 40px;
