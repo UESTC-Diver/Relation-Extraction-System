@@ -262,6 +262,12 @@ ATTR 实体 / has_attr 关系 / 置信度 0.60 / 来源 attr 不变）：
 - **修复**：新增 `utils/entry.js` 的 `needsElementReload(pathname, epReady)`；`element-setup.js` 注册完成后置 `window.__RE_EP_READY = true`。App.vue 在站内链接拦截与 `popstate` 中判断：组件库未就绪而目标是 `/app` 时走整页跳转（`location.assign` / `location.reload`），就绪后仍保留 SPA 过渡；`/application` 等形近路径不误触发。
 - 回归：新增 `tests/entry.spec.js` 3 条（前端 18 → 21 tests）；Playwright 复测「首页 → 进入工作台」输入框存在且可输入、示例抽取 18 实体 / 9 关系、浏览器回退再前进仍可用、直接刷新 `/app` 正常、首页 ↔ 原理页 SPA 切换正常，0 JS 报错；规则与后端未改动，金标准 F1 0.955 / Macro 0.972、通用矩阵 145/145、pytest 162 passed 不变。
 
+### 3.23.2 首页四视图换图与缓存失效（前端 + 静态缓存头）
+
+- **根因**：`public/media/view-*.png` 在 3.23.0 已重拍为夜空版，但 URL 不变且后端 `/media/` 给 1 天缓存，旧浏览器缓存让首页仍显示米白旧图。
+- **修复**：`LandingPage.vue` 的 `views` 与 `styles.css` 字体 URL 统一带 `?v=3.23.2`（`MEDIA_V` 常量）；`main.py` 静态缓存改为 `/fonts/` `max-age=31536000, immutable`、`/media/` `max-age=300`、`favicon.svg` 1 天、其余 `no-cache`。
+- 回归：curl 核对缓存头；Playwright 首页视图图 `naturalWidth 1440`、为新夜空图，1440 / 390 0 溢出 0 报错；lint clean、21 tests、build 无警告；后端 ruff clean、pytest 162 passed。
+
 ### 3.23.1 全站字体换为思源宋体（前端，无后端改动）
 
 - **范围**：`styles.css` 字体令牌与 `@font-face`、`index.html` 主题色、`LandingPage.vue` 标题字重、`public/fonts/noto-serif-sc-ui.woff2`。后端只改 `VERSION`。

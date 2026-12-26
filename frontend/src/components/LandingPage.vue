@@ -560,24 +560,28 @@ const stats = [
   { value: 0, decimals: 0, suffix: '', label: '云端调用', note: '全程本机处理，断网也能运行' },
 ]
 
+// 媒体文件名不带内容 hash，而 /media/ 走浏览器缓存；发版时给 URL 带版本号，
+// 旧缓存立刻失效，换图后用户刷新就能看到新图。
+const MEDIA_V = '3.23.2'
+
 const views = [
   {
-    id: 'entities', label: '实体标注', src: '/media/view-entities.png',
+    id: 'entities', label: '实体标注', src: `/media/view-entities.png?v=${MEDIA_V}`,
     caption: '正文里八类实体各自亮着颜色，右侧清单可按类型显隐，点一个名字，原文跟着定位。',
     alt: '实体标注视图截图：正文彩色高亮，右侧为实体清单',
   },
   {
-    id: 'triples', label: '关系三元组', src: '/media/view-triples.png',
+    id: 'triples', label: '关系三元组', src: `/media/view-triples.png?v=${MEDIA_V}`,
     caption: '按关系与置信度筛一筛，展开就能看见证据句和它被留下的理由。',
     alt: '三元组表格视图截图：含关系类型筛选、置信度与原文定位',
   },
   {
-    id: 'graph', label: '关系图谱', src: '/media/view-graph.png',
+    id: 'graph', label: '关系图谱', src: `/media/view-graph.png?v=${MEDIA_V}`,
     caption: '力导向与环形，两种摆法；点一个节点，就能下钻到对应三元组。',
     alt: '关系图谱视图截图：节点与连线展示实体间关系',
   },
   {
-    id: 'stats', label: '统计洞察', src: '/media/view-stats.png',
+    id: 'stats', label: '统计洞察', src: `/media/view-stats.png?v=${MEDIA_V}`,
     caption: '实体与关系怎么分布、每句落了几条、库里的累计数。',
     alt: '统计洞察视图截图：分布卡片与句级关系数',
   },

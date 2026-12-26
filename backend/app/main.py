@@ -27,7 +27,7 @@ from .nlp.tokenizer import warmup
 from .routers import config, extract, meta, quality
 
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
-VERSION = "3.23.1"
+VERSION = "3.23.2"
 
 
 @asynccontextmanager
@@ -171,10 +171,17 @@ if FRONTEND_DIST.exists():
         # 避免把 backend 源码、README 或 SQLite 数据库当静态文件发出去。
         target = (FRONTEND_DIST / full_path).resolve()
         if target.is_file() and target.is_relative_to(DIST_ROOT):
-            # 媒体与字体不带内容 hash，给一天缓存；HTML 入口每次回源，
-            # 保证重新构建后访问者立刻拿到新的资源引用。
-            long_lived = full_path.startswith(("media/", "fonts/")) or full_path == "favicon.svg"
-            cache = "public, max-age=86400" if long_lived else "no-cache"
+            # 字体 URL 带 ?v= 版本号，可以长缓存；媒体图（首页四视图）同样带
+            # ?v=，但直接访问 /media/ 的旧链接仍存在，给 5 分钟短缓存避免长期
+            # 看到旧图；其余静态文件（含 HTML 入口）每次回源。
+            if full_path.startswith("fonts/"):
+                cache = "public, max-age=31536000, immutable"
+            elif full_path.startswith("media/"):
+                cache = "public, max-age=300"
+            elif full_path == "favicon.svg":
+                cache = "public, max-age=86400"
+            else:
+                cache = "no-cache"
             return FileResponse(target, headers={"Cache-Control": cache})
         return FileResponse(
             FRONTEND_DIST / "index.html", headers={"Cache-Control": "no-cache"}
